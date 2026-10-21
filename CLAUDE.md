@@ -1,0 +1,35 @@
+# CLAUDE.md
+
+Guidance for Claude Code when working in this repository. Project description, architecture and roadmap: [README.md](README.md).
+
+## Context
+
+- A public hobby project: a voice-controlled companion bot for Minecraft Java with local AI models.
+- Languages: code, identifiers, comments, docs and commit messages in English. Bot messages in game chat and voice commands are in Polish. The maintainer usually talks to Claude in Polish — reply in the language they use.
+- `.work/` holds notes from earlier research (git-ignored). Some of it was inaccurate — the decisions in README are authoritative.
+
+## Stack and environment
+
+- Node.js 24, CommonJS (`"type": "commonjs"`), entry point `index.js` (not created yet).
+- Dependencies: `mineflayer` ^4.39 (tested up to MC 1.21.11 / 26.1), `mineflayer-pathfinder`, `mineflayer-pvp`. `mineflayer-collectblock` is planned.
+- Basal 1.5 is a Python service (`basal-serve`, HTTP `/v1/systemone`); the bot talks to it over HTTP. Whisper and the optional LLM (Ollama) are separate processes too.
+- The bot runs on a PC with an RTX 3060 12 GB / 16 GB RAM, alongside the Minecraft client. The Minecraft server runs on another PC on the LAN (`online-mode=false`).
+
+## Design rules
+
+- **The model decides, the code executes.** Models choose from a closed list of behaviors; never execute arbitrary model output. Validate LLM responses against a JSON schema.
+- The movement loop, combat and critical reactions (`stop`, low health, enemy close by) must never wait for a model. Query models only on a new command or a meaningful state change.
+- Priorities: bot safety → defending the player → current task → following.
+- Every behavior must be interruptible and, where it makes sense, resumable.
+- Keep the decision layer behind an interface so rules and Basal are interchangeable and can be compared.
+- Prefer existing Mineflayer plugins (pathfinder, pvp, collectblock); write custom code only for edge cases.
+- Resource budget: Basal on GPU, Whisper on CPU, LLM at most ~4B. Don't propose larger models without checking VRAM/RAM.
+
+## Order of work
+
+Follow the README roadmap stages (rules → voice → Basal → skills/LLM). Each stage must end with something testable in game.
+
+## Testing
+
+- No automated tests yet. Verifying behaviors requires a running Minecraft server — if there isn't one, say so plainly instead of claiming it works.
+- Measure real VRAM usage with `nvidia-smi`, not estimates.
