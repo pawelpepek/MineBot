@@ -6,6 +6,7 @@ Guidance for Claude Code when working in this repository. Project overview and r
 
 Read the relevant document before working on that part, and update it when a design decision changes:
 
+- [doc/plan.md](doc/plan.md) — work plan: tasks per stage, done criteria; tick tasks off when they land.
 - [doc/architecture.md](doc/architecture.md) — processes, layers, priorities, task queue, resource budget.
 - [doc/command-tree.md](doc/command-tree.md) — command classification with Basal, action vocabulary, LLM fallback.
 - [doc/voice.md](doc/voice.md) — speech input/output, jokes.
@@ -39,7 +40,7 @@ For Mineflayer API questions use the `mineflayer` skill (`.claude/skills/minefla
 
 ## Order of work
 
-Follow the README roadmap stages (rules → voice → Basal → skills/LLM). Each stage must end with something testable in game.
+Follow the stages in [doc/plan.md](doc/plan.md) (groundwork → rules → voice → Basal → skills/LLM). Each stage must end with something testable in game.
 
 ## Testing
 

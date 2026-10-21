@@ -1,0 +1,79 @@
+# Work plan
+
+The README roadmap broken into tasks. Tick tasks off as they land; each stage ends with something playable. The current stage is detailed; later stages get refined when we reach them.
+
+## Stage 0 — Groundwork
+
+Goal: a server to test against and a project skeleton.
+
+- [ ] Local test server in `server/` per [server.md](server.md#test-server-for-development): pinned 1.21.11, flat world, peaceful, `online-mode=false`, `allow-flight=true`, bot opped.
+- [ ] Config file (`config.json`, git-ignored, with a committed `config.example.json`): server host/port, bot username, owner's player name, Polish chat messages.
+- [ ] Source layout:
+  ```
+  index.js            entry point: load config, create bot, wire modules
+  src/bot.js          createBot, plugins, reconnect, logging
+  src/commands/       text → action (chat parser now, voice/Basal later)
+  src/decision/       decide(input, state) → actions[]  (rules now, Basal later)
+  src/tasks/          task queue and priority arbiter
+  src/behaviors/      one file per action: start / stop / resume
+  ```
+- [ ] `npm start` script; `standard` (the style Mineflayer uses) as linter with `npm run lint`.
+
+**Done when:** `npm start` connects the bot to the test server and it says hello in chat.
+
+## Stage 1 — Rule-based bot
+
+Goal: a useful companion controlled by game chat, no AI. Action names follow the [command tree](command-tree.md#action-vocabulary).
+
+- [ ] **Connection** — reconnect on disconnect, clean shutdown, log kicks and errors.
+- [ ] **Chat commands** — Polish keywords → actions: `chodź` → `FOLLOW`, `stój` → `STOP`, `do mnie` → `COME_HERE`, `zostań` → `STAY`, `broń mnie` → `DEFEND_PLAYER`, `atakuj` → `ATTACK_NEAREST`, `uciekaj` → `FLEE`. Only the owner's messages count.
+- [ ] **Behavior framework** — common interface (`start`, `stop`, `resume`), task queue, arbiter with the priorities from [architecture.md](architecture.md#priorities); `STOP` clears everything instantly.
+- [ ] **Movement** — `FOLLOW` (`GoalFollow`, dynamic), `COME_HERE`, `STAY`; `canDig = false` so it doesn't dig through builds.
+- [ ] **Combat** — `ATTACK_NEAREST`, `DEFEND_PLAYER` (hostiles near the owner, `type === 'hostile'`), `FLEE`; return to the interrupted task after `stoppedAttacking`.
+- [ ] **Bot safety** — eat when hungry (`mineflayer-auto-eat`), flee at low health, report and reset on death.
+- [ ] **Decision interface** — chat parsing and priority rules behind `decide(input, state)` (`RuleDecider`), so Basal can replace it in stage 3.
+- [ ] **Utterance log** — every command with what the bot did, as a seed for the evaluation set.
+
+**Done when:** on the main server, at night in survival, the bot follows the player for 15 minutes, defends them from mobs, obeys `stój` instantly and doesn't die of hunger.
+
+## Stage 2 — Voice
+
+Goal: stage 1 controlled by voice, with spoken replies. Design: [voice.md](voice.md).
+
+- [ ] Voice service (Python): push-to-talk hotkey, `faster-whisper` small on CPU, vocabulary `initial_prompt`.
+- [ ] Bot ↔ voice service protocol (local WebSocket): recognized text in, reply ids out.
+- [ ] Spoken commands go through the same `src/commands/` path as chat.
+- [ ] Reply clips generated with Piper (`voices/<reply-id>/*.wav`, several variants), playback, microphone muted while the bot speaks.
+- [ ] Measure recognition on real commands; switch to `large-v3-turbo` only if needed.
+- [ ] Start script launching the bot and the voice service together.
+
+**Done when:** a full play session works with voice only.
+
+## Stage 3 — Basal
+
+Goal: the command tree and situational decisions on Basal, proven against the rules. Design: [command-tree.md](command-tree.md).
+
+- [ ] Install `basal-serve` with basal-1.5-mini; check `fast` mode on Windows (fallback WSL2 / `llamacpp`); measure latency and VRAM with `nvidia-smi` next to the running game.
+- [ ] Evaluation set `test/commands.jsonl`: 100–200 real utterances labelled with leaf and parameters (from the stage 1–2 logs).
+- [ ] `BasalDecider`: level-0 keywords, two-level tree, `UNKNOWN` and confidence threshold, game state in the request.
+- [ ] Parameter extractor (numbers, Polish → Minecraft item names).
+- [ ] Compound-command check (yes/no question).
+- [ ] Compare `BasalDecider` vs `RuleDecider` on the set; tune the threshold.
+- [ ] Autonomy questions (interrupt the task? with what?) on game events.
+
+**Done when:** Basal beats the rules on the evaluation set and plays at least as well in game.
+
+## Stage 4 — Skills and LLM
+
+Refined when stage 3 is done.
+
+- [ ] `COLLECT` with `mineflayer-collectblock` (any log type, counts, tall trees, full inventory, resume after interruption).
+- [ ] Ollama with a ~4B model; LLM fallback for `UNKNOWN` returning a spoken reply or a scenario validated against a JSON schema.
+- [ ] Piper live for dynamic replies.
+- [ ] Jokes: curated list first, then LLM-generated with the safety filter.
+- [ ] Further skills as leaves: `GIVE_FOOD`, `REPORT_INVENTORY`, `EQUIP_BEST`, `SHOOT_BOW`, …
+
+## Throughout
+
+- Keep [README.md](../README.md) and the design docs in sync with decisions.
+- No feature counts as done until it was tried in game — see the testing rules in [CLAUDE.md](../CLAUDE.md#testing).

@@ -38,6 +38,7 @@ Principle: **the model decides, the code executes.** Models only pick from a clo
 
 ## Documentation
 
+- [Work plan](doc/plan.md) — tasks per stage with done criteria and progress.
 - [Architecture](doc/architecture.md) — processes, layers, priorities, task queue, environment, resource budget.
 - [Command tree](doc/command-tree.md) — how Basal classifies commands, action vocabulary, LLM fallback, parameters, evaluation.
 - [Voice](doc/voice.md) — push-to-talk and Whisper, voice replies, jokes.
@@ -56,7 +57,7 @@ Principle: **the model decides, the code executes.** Models only pick from a clo
 3. **Basal** — the command tree and situational decisions; compared against the rules from stage 1.
 4. **Skills and LLM** — resource gathering, LLM fallback and scenarios, Piper for dynamic replies, jokes.
 
-Every stage ends with something playable.
+Every stage ends with something playable. Task breakdown and progress: [doc/plan.md](doc/plan.md).
 
 ## Getting started
 
