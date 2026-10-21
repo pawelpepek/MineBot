@@ -67,7 +67,7 @@ Models are queried only on a new command or a meaningful state change, never eve
 
 ## Environment
 
-- **Minecraft server** — a separate PC on the LAN, vanilla Java, `online-mode=false` (the bot has no Microsoft account; the server is never exposed to the internet), port 25565/TCP open for the private network. Version supported by Mineflayer, e.g. 1.21.x (requires Java 21).
+- **Minecraft server** — a separate PC on the LAN, vanilla Java, `online-mode=false` (the bot has no Microsoft account; the server is never exposed to the internet), port 25565/TCP open for the private network. Pinned to 1.21.11 (requires Java 21). Everyone plays Java Edition. Details and setup: [server.md](server.md).
 - **Bot PC** — RTX 3060 12 GB (compute capability 8.6), i5-11400F 6C/12T, 16 GB RAM. It also runs the Minecraft client the player uses, so the microphone and speakers are here.
 
 ## Resource budget

@@ -19,7 +19,7 @@ Findings that shaped the design, with sources. Checked in October 2026; verify b
 
 ## Mineflayer
 
-- `mineflayer` 4.39.0 is tested up to MC 1.21.11 and 26.1. Java Edition only; Bedrock players would need Geyser on the server.
+- `mineflayer` 4.39.0 is tested up to MC 1.21.11 and 26.1. Java Edition only (Bedrock players would need Geyser on the server) — not an issue, everyone plays Java Edition.
 - It is a protocol client: the bot doesn't need a Minecraft installation.
 - Without a Microsoft account the bot can join only servers with `online-mode=false`.
 - Ready-made plugins cover most basic skills: `mineflayer-pathfinder` (navigation, `GoalFollow`), `mineflayer-pvp` (melee combat, not actively maintained), `mineflayer-collectblock` (find, dig and pick up blocks), `mineflayer-auto-eat`, `mineflayer-tool`, `mineflayer-armor-manager`. Crafting chains and building need custom code.

@@ -9,6 +9,7 @@ Read the relevant document before working on that part, and update it when a des
 - [doc/architecture.md](doc/architecture.md) — processes, layers, priorities, task queue, resource budget.
 - [doc/command-tree.md](doc/command-tree.md) — command classification with Basal, action vocabulary, LLM fallback.
 - [doc/voice.md](doc/voice.md) — speech input/output, jokes.
+- [doc/server.md](doc/server.md) — server requirements, pinned Minecraft version, test server.
 - [doc/research.md](doc/research.md) — external findings with sources.
 
 For Mineflayer API questions use the `mineflayer` skill (`.claude/skills/mineflayer`).
@@ -24,7 +25,7 @@ For Mineflayer API questions use the `mineflayer` skill (`.claude/skills/minefla
 - Node.js 24, CommonJS (`"type": "commonjs"`), entry point `index.js` (not created yet).
 - Dependencies: `mineflayer` ^4.39 (tested up to MC 1.21.11 / 26.1), `mineflayer-pathfinder`, `mineflayer-pvp`. `mineflayer-collectblock` is planned.
 - Basal 1.5 is a Python service (`basal-serve`, HTTP `/v1/systemone`); the bot talks to it over HTTP. Whisper and the optional LLM (Ollama) are separate processes too.
-- The bot runs on a PC with an RTX 3060 12 GB / 16 GB RAM, alongside the Minecraft client. The Minecraft server runs on another PC on the LAN (`online-mode=false`).
+- The bot runs on a PC with an RTX 3060 12 GB / 16 GB RAM, alongside the Minecraft client. The Minecraft server runs on another PC on the LAN (vanilla Java Edition 1.21.11, `online-mode=false`). During development a throwaway test server may run locally in `server/` (git-ignored).
 
 ## Design rules
 

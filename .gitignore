@@ -148,3 +148,6 @@ vite.config.ts.timestamp-*
 # Turbo Repo
 .turbo
 .work/
+
+# Local Minecraft test server
+server/

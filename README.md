@@ -41,11 +41,12 @@ Principle: **the model decides, the code executes.** Models only pick from a clo
 - [Architecture](doc/architecture.md) — processes, layers, priorities, task queue, environment, resource budget.
 - [Command tree](doc/command-tree.md) — how Basal classifies commands, action vocabulary, LLM fallback, parameters, evaluation.
 - [Voice](doc/voice.md) — push-to-talk and Whisper, voice replies, jokes.
+- [Server](doc/server.md) — server requirements, Windows setup, test server for development.
 - [Research notes](doc/research.md) — Basal 1.5, prior art, Mineflayer findings, hardware checks.
 
 ## Requirements
 
-- Minecraft Java server on the LAN with `online-mode=false`, version supported by Mineflayer (e.g. 1.21.x).
+- Minecraft Java Edition. A vanilla server on the LAN with `online-mode=false`, pinned to version 1.21.11 — see [doc/server.md](doc/server.md).
 - Bot PC: Node.js 24, Python (for Basal and Whisper), NVIDIA GPU with compute capability 8.0+ for Basal's fast mode. Developed on an RTX 3060 12 GB / 16 GB RAM.
 
 ## Roadmap
