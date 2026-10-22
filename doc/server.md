@@ -14,6 +14,19 @@ Everyone plays **Minecraft Java Edition**, so a plain vanilla server is enough �
 | Bot permissions | `/op MineBot` **or** `spawn-protection=0` | Spawn protection silently blocks digging, placing and opening chests for non-op players near spawn. Op also allows test commands (`/give`, `/tp`, `/summon`). |
 | Network | LAN, port 25565/TCP open in the firewall for the private network | The bot runs on another PC. |
 
+### Hardware
+
+The server renders nothing, so GPU/VRAM doesn't matter (the server PC has only 2 GB VRAM, which limits only a game client run on the same machine). What counts:
+
+| Resource | Need (a few players + the bot, vanilla) |
+|---|---|
+| RAM | 2–4 GB for the server (`-Xmx3G`) plus the OS; the server PC has 16 GB, plenty of headroom. |
+| CPU | Single-core speed — the main server loop (ticks) runs on one thread. Any reasonably modern CPU is enough. |
+| Disk | SSD preferred — faster world generation and saves. |
+| Network | Wired LAN preferred; Wi-Fi works. |
+
+If someone also plays on the server PC, keep the server at `-Xmx3G` and leave the rest for the client.
+
 Check the tested versions of the installed Mineflayer with:
 
 ```bash
@@ -40,7 +53,23 @@ enforce-whitelist=true
 
 Then on the server console: `whitelist add <player>`, `whitelist add MineBot`, `op MineBot`.
 
-## Setting up on Windows
+## Automatic setup
+
+[scripts/setup-server.ps1](../scripts/setup-server.ps1) does all the steps below: installs Java with winget if missing, downloads the pinned `server.jar` and checks its SHA-1, asks to accept the EULA, writes `server.properties`, writes `whitelist.json`/`ops.json` with offline UUIDs (the bot is opped), adds the firewall rule and creates `start.bat`. It can be run again safely; it updates files and never touches the world.
+
+Player names, bot name, version and port come from `config.json` — the same git-ignored config the bot uses. Copy `config.example.json` to `config.json` and fill in `players` and `owner`; real names never go into the repo. The script looks for `config.json` next to itself first, then in the repo root, so the server PC needs either the repo with `config.json` copied in, or just `setup-server.ps1` and `config.json` in one folder.
+
+Player names are case-sensitive — in offline mode the UUID is derived from the exact name.
+
+On the server PC, in a PowerShell **run as administrator** (needed for the firewall rule), from the repo folder:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\setup-server.ps1
+```
+
+(Or `.\setup-server.ps1` in place of `scripts\setup-server.ps1` when the script was copied on its own.) Then start the server with `C:\MinecraftServer\start.bat`. Options: `-Path`, `-Memory`, `-Start`, `-Config`; `-Players`, `-BotName`, `-Version`, `-Port` override `config.json`; `-Test` sets up the dev test server (below).
+
+## Setting up on Windows by hand
 
 On the PC that hosts the server:
 
@@ -68,4 +97,4 @@ Testing a behavior needs a running server, but starting the other PC for every c
 - Lives in `server/` in the repo folder (git-ignored), `-Xmx2G`.
 - A separate world: `level-type=minecraft:flat`, `difficulty=peaceful`, `spawn-monsters=false`; mobs are summoned on demand (`/summon zombie ~5 ~ ~`) so each test is repeatable.
 - Same pinned version and the same `online-mode`, `spawn-protection` and `allow-flight` settings as the main server.
-- Possible later addition: a start script in `scripts/` that downloads the pinned `server.jar` and writes the test `server.properties`.
+- Set up with `scripts\setup-server.ps1 -Test`: every player from `config.json` is opped, no firewall rule, `-Xmx2G`.

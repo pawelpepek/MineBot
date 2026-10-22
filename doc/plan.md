@@ -6,8 +6,8 @@ The README roadmap broken into tasks. Tick tasks off as they land; each stage en
 
 Goal: a server to test against and a project skeleton.
 
-- [ ] Local test server in `server/` per [server.md](server.md#test-server-for-development): pinned 1.21.11, flat world, peaceful, `online-mode=false`, `allow-flight=true`, bot opped.
-- [ ] Config file (`config.json`, git-ignored, with a committed `config.example.json`): server host/port, bot username, owner's player name, Polish chat messages.
+- [ ] Local test server in `server/` per [server.md](server.md#test-server-for-development): pinned 1.21.11, flat world, peaceful, `online-mode=false`, `allow-flight=true`, bot opped. Set up with `scripts\setup-server.ps1 -Test`.
+- [ ] Config file (`config.json`, git-ignored, with a committed `config.example.json`): server host/port, bot username, owner's player name, Polish chat messages. Template started (server, bot, owner, `players` — used by `scripts/setup-server.ps1`); chat messages still to add.
 - [ ] Source layout:
   ```
   index.js            entry point: load config, create bot, wire modules

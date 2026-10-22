@@ -151,3 +151,6 @@ vite.config.ts.timestamp-*
 
 # Local Minecraft test server
 server/
+
+# Local config with real player names and addresses; config.example.json is the template
+config.json
