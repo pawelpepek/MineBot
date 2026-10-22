@@ -54,6 +54,35 @@ Basal picks the leaf, not its arguments ("zbierz **16** drewna"). The model card
 
 "Zbierz drewno i wróć do mnie" contains two actions; a single-choice classifier would drop one. Before the tree, Basal answers a yes/no question — *does the command contain several steps?* — and if yes, the command goes straight to the LLM, which returns a scenario: `[COLLECT(log, 16), COME_HERE]`.
 
+## Incomplete commands
+
+Commands sometimes arrive in pieces — "Atakuj pierwszego" … "zombiaka" — when the player releases push-to-talk mid-thought, presses it twice, or (later) when continuous listening splits speech on pauses. Waiting for silence alone can't tell a pause from the end of a command; Basal judges whether the sentence is finished.
+
+**1. Is the command complete?** Each new fragment gets a yes/no question: *is this a complete command?* "Atakuj pierwszego" is grammatically unfinished (an adjective without its noun), so:
+
+- **complete** → classify and act as usual;
+- **incomplete** → wait for a continuation (window ~1.5 s, to be tuned);
+- **timeout without a continuation** → act on what was said, with defaults (`ATTACK_NEAREST` with no target filter).
+
+**2. How does the next fragment relate?** A fragment arriving within ~2 s of the previous one gets a choice question:
+
+| Option | Example | Effect |
+|---|---|---|
+| `CONTINUATION` | "Atakuj pierwszego" + "zombiaka" | merge into one command and classify it |
+| `NEW_COMMAND` | "Chodź za mną" + "stój" | handle separately |
+| `CORRECTION` | "Atakuj tego…" + "nie, tamtego szkieleta" | replace the previous command |
+
+A fragment after the window is always a new command.
+
+**3. Starting early.** Every leaf has a flag saying whether it may start before the command is known to be complete:
+
+- **safe to start early** — movement and following (`FOLLOW`, `COME_HERE`, `GO_TO`): if a continuation arrives, the bot just changes its goal;
+- **irreversible** — attacking, dropping items, digging (`ATTACK_*`, `SHOOT_BOW`, `DROP_ITEMS`, `COLLECT`): wait until the command is complete or the window times out. The "first" mob might be a wolf, an iron golem or a villager — one hit is enough to do damage.
+
+**4. Revising the task.** A continuation or correction **updates the current task in place** (`ATTACK_NEAREST` → `ATTACK_NEAREST(target: zombie)`) instead of queueing a new one. Behaviors already support stop/resume, so the behavior restarts with the new parameters.
+
+Both questions ride in the same `/v1/systemone` request as the tree classification, so they add no extra round trip. Critical keywords (level 0) skip all of this — `stój` never waits for a continuation.
+
 ## Autonomy is a separate tree
 
 The command tree answers "what did the player ask for?". Reacting to the situation without a command ("a zombie appeared", "health is low") is a different question — *should the current task be interrupted, and with what?* — with a different input (game state, no text). It uses its own Basal questions but the **same leaves**. The two must not be mixed into one tree.
@@ -65,5 +94,6 @@ The command tree answers "what did the player ask for?". Reacting to the situati
 ## Evaluation
 
 - Collect 100–200 real utterances (e.g. "zabij go", "daj coś do jedzenia", "chodź tu szybko") and label each with the expected leaf and parameters → `test/commands.jsonl`.
+- Add fragment pairs labelled with the expected relation ("atakuj pierwszego" + "zombiaka" → `CONTINUATION`, "chodź za mną" + "stój" → `NEW_COMMAND`) and single fragments labelled complete/incomplete.
 - Measure: correct leaf, sent to LLM, wrong leaf. A wrong leaf is worse than a fallback.
 - Use the same set to compare Basal with the rule-based classifier (roadmap stage 3) and to tune the confidence threshold.

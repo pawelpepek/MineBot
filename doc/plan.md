@@ -32,7 +32,7 @@ Goal: a useful companion controlled by game chat, no AI. Action names follow the
 - [ ] **Combat** — `ATTACK_NEAREST`, `DEFEND_PLAYER` (hostiles near the owner, `type === 'hostile'`), `FLEE`; return to the interrupted task after `stoppedAttacking`.
 - [ ] **Bot safety** — eat when hungry (`mineflayer-auto-eat`), flee at low health, report and reset on death.
 - [ ] **Decision interface** — chat parsing and priority rules behind `decide(input, state)` (`RuleDecider`), so Basal can replace it in stage 3.
-- [ ] **Utterance log** — every command with what the bot did, as a seed for the evaluation set.
+- [ ] **Utterance log** — every command with what the bot did, as a seed for the evaluation set. Keep timestamps so commands split into fragments can be spotted later.
 
 **Done when:** on the main server, at night in survival, the bot follows the player for 15 minutes, defends them from mobs, obeys `stój` instantly and doesn't die of hunger.
 
@@ -58,6 +58,9 @@ Goal: the command tree and situational decisions on Basal, proven against the ru
 - [ ] `BasalDecider`: level-0 keywords, two-level tree, `UNKNOWN` and confidence threshold, game state in the request.
 - [ ] Parameter extractor (numbers, Polish → Minecraft item names).
 - [ ] Compound-command check (yes/no question).
+- [ ] [Incomplete commands](command-tree.md#incomplete-commands): completeness check, wait for a continuation (~1.5 s) and act with defaults on timeout; `CONTINUATION` / `NEW_COMMAND` / `CORRECTION` for the next fragment; continuations and corrections update the current task in place.
+- [ ] Mark every leaf as safe-to-start-early (movement) or irreversible (attack, drop, dig) — irreversible ones wait for a complete command or the timeout.
+- [ ] Add fragment pairs and complete/incomplete labels to the evaluation set; tune the wait window.
 - [ ] Compare `BasalDecider` vs `RuleDecider` on the set; tune the threshold.
 - [ ] Autonomy questions (interrupt the task? with what?) on game events.
 
