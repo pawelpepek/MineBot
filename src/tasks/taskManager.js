@@ -28,6 +28,7 @@ class TaskManager {
     this.reflexPauseUntil = 0
     this.nextTaskId = 1
     this.timer = null
+    this.waking = false
   }
 
   start () {
@@ -118,10 +119,23 @@ class TaskManager {
     if (key === this.runningKey) return
 
     this.stopRunning()
+    // Nothing but sleeping works from a bed: get up first and start once the server confirms.
+    if (bot.isSleeping && selection.task?.action !== ACTIONS.SLEEP) {
+      this.wakeUp()
+      return
+    }
     this.running = this.createBehavior(selection)
     this.runningKey = key
     this.running.task = selection.task ?? null
     this.running.start()
+  }
+
+  wakeUp () {
+    if (this.waking) return
+    this.waking = true
+    this.ctx.bot.wake()
+      .catch(() => {}) // already awake — the next tick sees it
+      .finally(() => { this.waking = false })
   }
 
   finishRunning () {
