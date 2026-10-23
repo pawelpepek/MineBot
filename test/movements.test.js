@@ -1,0 +1,81 @@
+const test = require('node:test')
+const assert = require('node:assert')
+const { Vec3 } = require('vec3')
+const { Movements, goals } = require('mineflayer-pathfinder')
+const AStar = require('mineflayer-pathfinder/lib/astar')
+const Move = require('mineflayer-pathfinder/lib/move')
+const { CompanionMovements, isHandOpenable } = require('../src/movements')
+
+const VERSION = '1.21.11'
+const registry = require('prismarine-registry')(VERSION)
+const Block = require('prismarine-block')(registry)
+
+// A 3×3 stone hut on a stone floor, with a closed door (or a wall) in the east wall.
+// The bot starts inside; the goal is outside.
+function hutBot (doorName) {
+  const blocks = new Map()
+  const set = (x, y, z, name, properties = {}) => {
+    const block = Block.fromProperties(name, properties, 0)
+    block.position = new Vec3(x, y, z)
+    blocks.set(`${x},${y},${z}`, block)
+  }
+  for (let x = -6; x <= 6; x++) {
+    for (let z = -6; z <= 6; z++) set(x, 63, z, 'stone')
+  }
+  for (let x = -2; x <= 2; x++) {
+    for (let z = -2; z <= 2; z++) {
+      const wall = Math.abs(x) === 2 || Math.abs(z) === 2
+      for (let y = 64; y <= 66; y++) if (wall || y === 66) set(x, y, z, 'stone')
+    }
+  }
+  if (doorName) {
+    set(2, 64, 0, doorName, { half: 'lower', open: false, facing: 'east' })
+    set(2, 65, 0, doorName, { half: 'upper', open: false, facing: 'east' })
+  }
+  const air = name => pos => {
+    const block = Block.fromProperties(name, {}, 0)
+    block.position = pos
+    return block
+  }
+  return {
+    registry,
+    version: VERSION,
+    game: { minY: -64, height: 384 },
+    entity: { position: new Vec3(0, 64, 0), height: 1.8 },
+    blockAt: pos => blocks.get(`${pos.x},${pos.y},${pos.z}`) ?? air('air')(pos.clone())
+  }
+}
+
+function findPath (movements) {
+  const start = new Move(0, 64, 0, 0, 0)
+  const astar = new AStar(start, movements, new goals.GoalBlock(5, 64, 0), 2000)
+  return astar.compute()
+}
+
+function noDig (movements) {
+  movements.canDig = false
+  movements.allow1by1towers = false
+  return movements
+}
+
+test('stock no-dig movements cannot leave a house through a closed door', () => {
+  assert.notStrictEqual(findPath(noDig(new Movements(hutBot('oak_door')))).status, 'success')
+})
+
+test('companion movements plan a path through a closed door', () => {
+  const result = findPath(new CompanionMovements(hutBot('oak_door')))
+  assert.strictEqual(result.status, 'success')
+  assert.ok(result.path.some(node => node.x === 2 && node.y === 64 && node.z === 0), 'path goes through the door')
+})
+
+test('iron doors stay walls', () => {
+  assert.notStrictEqual(findPath(new CompanionMovements(hutBot('iron_door'))).status, 'success')
+})
+
+test('which blocks open by hand', () => {
+  assert.ok(isHandOpenable('oak_door'))
+  assert.ok(isHandOpenable('copper_door'))
+  assert.ok(isHandOpenable('spruce_fence_gate'))
+  assert.ok(!isHandOpenable('iron_door'))
+  assert.ok(!isHandOpenable('oak_trapdoor'))
+})

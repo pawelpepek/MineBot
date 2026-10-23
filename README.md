@@ -90,7 +90,7 @@ Only the player named `owner` in `config.json` can give commands.
 | `ustaw spawn` | walks to the nearest free bed (32 blocks) and sets its respawn point there |
 | `idź spać`, `śpij` | sleeps in the nearest free bed (at night) |
 
-On its own the bot also fights hostile mobs near you or itself, eats when hungry, and flees at low health or from a warden. When you are too far away to see, it asks the server for your position (`/data get entity` — the bot must be op) and walks there, however far. It can't follow you into another dimension. When you lie down in a bed, it goes to sleep too — otherwise the night couldn't be skipped while the bot is online.
+On its own the bot also fights hostile mobs near you or itself, eats when hungry, and flees at low health or from a warden. When you are too far away to see, it asks the server for your position (`/data get entity` — the bot must be op) and walks there, however far. It can't follow you into another dimension. It opens wooden doors and gates on its way and closes them behind itself (iron doors stay closed). When you lie down in a bed, it goes to sleep too — otherwise the night couldn't be skipped while the bot is online.
 
 ## License
 

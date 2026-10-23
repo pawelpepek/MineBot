@@ -1,5 +1,5 @@
 const mineflayer = require('mineflayer')
-const { pathfinder, Movements } = require('mineflayer-pathfinder')
+const { pathfinder } = require('mineflayer-pathfinder')
 const pvp = require('mineflayer-pvp').plugin
 const { createSay } = require('./chat')
 const { RuleDecider } = require('./decision/ruleDecider')
@@ -7,6 +7,8 @@ const { TaskManager } = require('./tasks/taskManager')
 const { logCommand } = require('./commandLog')
 const { isLocatorReply } = require('./ownerLocator')
 const { ACTIONS } = require('./actions')
+const { CompanionMovements } = require('./movements')
+const { attachDoorHandler } = require('./doors')
 
 function createBot (config) {
   const bot = mineflayer.createBot({
@@ -19,6 +21,7 @@ function createBot (config) {
 
   bot.loadPlugin(pathfinder)
   bot.loadPlugin(pvp)
+  attachDoorHandler(bot)
 
   const say = createSay(bot)
   const decider = new RuleDecider({ owner: config.owner })
@@ -29,9 +32,7 @@ function createBot (config) {
   bot.on('spawn', () => {
     if (firstSpawn) {
       firstSpawn = false
-      const movements = new Movements(bot)
-      movements.canDig = false // never dig through the player's builds
-      movements.allow1by1towers = false // don't pillar up with the player's blocks
+      const movements = new CompanionMovements(bot)
       bot.pathfinder.setMovements(movements)
       bot.pvp.movements = movements // pvp otherwise chases with its own movements, which may dig
       console.log(`Spawned on ${config.server.host}:${config.server.port} (${bot.version}) at ${bot.entity.position}`)
