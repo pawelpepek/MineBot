@@ -1,9 +1,11 @@
 {
   "name": "minebot",
   "version": "1.0.0",
-  "description": "",
+  "description": "Local voice-controlled companion bot for Minecraft Java Edition",
   "main": "index.js",
   "scripts": {
+    "start": "node index.js",
+    "lint": "standard",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "repository": {
@@ -12,7 +14,7 @@
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "MIT",
   "type": "commonjs",
   "bugs": {
     "url": "https://github.com/pawelpepek/MineBot/issues"
@@ -22,5 +24,13 @@
     "mineflayer": "^4.39.0",
     "mineflayer-pathfinder": "^2.4.5",
     "mineflayer-pvp": "^1.3.2"
+  },
+  "devDependencies": {
+    "standard": "^17.1.2"
+  },
+  "standard": {
+    "ignore": [
+      ".claude/"
+    ]
   }
 }

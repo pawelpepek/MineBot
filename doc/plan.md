@@ -8,19 +8,21 @@ Goal: a server to test against and a project skeleton.
 
 - [x] Main server running on the LAN: vanilla 1.21.11, offline mode — the bot logged in and spawned from the bot PC.
 - [ ] Optional: local test server in `server/` per [server.md](server.md#test-server-for-development) (flat world, peaceful) for repeatable tests without the other PC. Set up with `scripts\setup-server.ps1 -Test`.
-- [ ] Config file (`config.json`, git-ignored, with a committed `config.example.json`): server host/port, bot username, owner's player name, Polish chat messages. Template started (server, bot, owner, `players` — used by `scripts/setup-server.ps1`); chat messages still to add.
-- [ ] Source layout:
+- [x] Config file (`config.json`, git-ignored, with a committed `config.example.json`): server host/port/version, bot username, owner, `players` (also used by `scripts/setup-server.ps1`). Loaded by `src/config.js`. Chat messages live in code (`src/messages.js`), not in the config.
+- [x] Source layout:
   ```
-  index.js            entry point: load config, create bot, wire modules
-  src/bot.js          createBot, plugins, reconnect, logging
-  src/commands/       text → action (chat parser now, voice/Basal later)
-  src/decision/       decide(input, state) → actions[]  (rules now, Basal later)
-  src/tasks/          task queue and priority arbiter
-  src/behaviors/      one file per action: start / stop / resume
+  index.js            entry point: load config, create bot, graceful shutdown
+  src/config.js       load and validate config.json
+  src/bot.js          createBot, logging (plugins and reconnect in stage 1)
+  src/messages.js     Polish chat messages
+  src/commands/       text → action (chat parser now, voice/Basal later)     — stage 1
+  src/decision/       decide(input, state) → actions[]  (rules now, Basal later) — stage 1
+  src/tasks/          task queue and priority arbiter                         — stage 1
+  src/behaviors/      one file per action: start / stop / resume              — stage 1
   ```
-- [ ] `npm start` script; `standard` (the style Mineflayer uses) as linter with `npm run lint`.
+- [x] `npm start` script; `standard` (the style Mineflayer uses) as linter with `npm run lint`.
 
-**Done when:** `npm start` connects the bot to the server and it says hello in chat.
+**Done when:** `npm start` connects the bot to the server and it says hello in chat. ✅ Verified on the LAN server (1.21.11): the bot spawned, its greeting came back in chat, and shutdown disconnects cleanly.
 
 ## Stage 1 — Rule-based bot
 

@@ -2,7 +2,7 @@
 
 A local, voice-controlled companion bot for Minecraft Java Edition, taking commands in Polish. The bot joins a server as a separate player, follows the player, defends them, carries out simple tasks (e.g. collecting wood) and answers by voice. All AI models run locally — no cloud, no API costs.
 
-> Status: early stage. Node.js dependencies are installed; there is no bot code yet.
+> Status: early stage. The bot connects to the server and greets in chat; behaviors come next (stage 1).
 
 ## Architecture
 
@@ -61,11 +61,18 @@ Every stage ends with something playable. Task breakdown and progress: [doc/plan
 
 ## Getting started
 
-```bash
-npm install
-```
+1. Set up the server — see [doc/server.md](doc/server.md).
+2. Install dependencies:
+   ```bash
+   npm install
+   ```
+3. Copy `config.example.json` to `config.json` and fill in the server address and player names.
+4. Start the bot (Ctrl+C disconnects it):
+   ```bash
+   npm start
+   ```
 
-The bot code (`index.js`) doesn't exist yet.
+Lint with `npm run lint` ([standard](https://standardjs.com/) style).
 
 ## License
 
