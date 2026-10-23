@@ -19,7 +19,11 @@ const cases = [
   ['pilnuj mnie', ACTIONS.DEFEND_PLAYER],
   ['atakuj', ACTIONS.ATTACK_NEAREST],
   ['zabij go', ACTIONS.ATTACK_NEAREST],
-  ['uciekaj!', ACTIONS.FLEE]
+  ['uciekaj!', ACTIONS.FLEE],
+  ['ustaw spawn', ACTIONS.SET_SPAWN],
+  ['ustaw sobie spawn na łóżku', ACTIONS.SET_SPAWN],
+  ['idź spać', ACTIONS.SLEEP],
+  ['śpij', ACTIONS.SLEEP]
 ]
 
 for (const [text, expected] of cases) {

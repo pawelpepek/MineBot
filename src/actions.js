@@ -7,7 +7,9 @@ const ACTIONS = Object.freeze({
   STAY: 'STAY',
   ATTACK_NEAREST: 'ATTACK_NEAREST',
   DEFEND_PLAYER: 'DEFEND_PLAYER',
-  FLEE: 'FLEE'
+  FLEE: 'FLEE',
+  SET_SPAWN: 'SET_SPAWN',
+  SLEEP: 'SLEEP'
 })
 
 module.exports = { ACTIONS }

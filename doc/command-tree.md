@@ -35,6 +35,7 @@ Initial tree (to be refined as skills are built):
 | Category | Leaves |
 |---|---|
 | `MOVEMENT` | `FOLLOW`, `STOP`, `COME_HERE`, `STAY`, `GO_TO` |
+| `REST` | `SET_SPAWN`, `SLEEP` |
 | `COMBAT` | `ATTACK_NEAREST`, `ATTACK_STRONGEST`, `DEFEND_PLAYER`, `SHOOT_BOW`, `FLEE` |
 | `FOOD` | `EAT`, `GIVE_FOOD`, `FIND_FOOD` |
 | `MINING` | `COLLECT`, `MINE_DOWN`, `RETURN_ITEMS` |

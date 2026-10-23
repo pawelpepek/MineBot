@@ -6,6 +6,7 @@ const { RuleDecider } = require('./decision/ruleDecider')
 const { TaskManager } = require('./tasks/taskManager')
 const { logCommand } = require('./commandLog')
 const { isLocatorReply } = require('./ownerLocator')
+const { ACTIONS } = require('./actions')
 
 function createBot (config) {
   const bot = mineflayer.createBot({
@@ -47,6 +48,11 @@ function createBot (config) {
     console.log('Died')
     died = true
     tasks.reset()
+  })
+
+  // With the bot online the night only skips if it sleeps too, so it goes to bed with the owner.
+  bot.on('entitySleep', entity => {
+    if (entity.username === config.owner && !bot.isSleeping) tasks.handle([{ action: ACTIONS.SLEEP, params: {} }])
   })
 
   bot.on('chat', (username, message) => {

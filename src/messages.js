@@ -16,5 +16,12 @@ module.exports = {
   cantReach: 'Nie mogę do ciebie dojść.',
   walkingToYou: 'Jesteś daleko, idę do ciebie.',
   otherDimension: 'Jesteś w innym wymiarze, tam nie dojdę.',
-  respawned: 'Zginąłem... Już wracam.'
+  respawned: 'Zginąłem... Już wracam.',
+  noBed: 'Nie widzę wolnego łóżka w pobliżu.',
+  settingSpawn: 'Idę ustawić spawn na łóżku.',
+  spawnSet: 'Spawn ustawiony!',
+  cantSetSpawn: 'Nie udało się ustawić spawnu.',
+  goingToSleep: 'Idę spać.',
+  notNight: 'Jeszcze nie jest noc.',
+  cantSleep: 'Nie mogę teraz spać.'
 }

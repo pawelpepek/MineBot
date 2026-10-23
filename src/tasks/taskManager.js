@@ -7,6 +7,7 @@ const { ComeHere } = require('../behaviors/comeHere')
 const { Attack } = require('../behaviors/attack')
 const { Flee, SAFE_DISTANCE } = require('../behaviors/flee')
 const { Eat } = require('../behaviors/eat')
+const { UseBed } = require('../behaviors/useBed')
 
 const TICK_MS = 250
 const REFLEX_PAUSE_MS = 10000 // after "stój" the bot doesn't pick new fights for a while
@@ -175,6 +176,10 @@ class TaskManager {
         say(threat ? 'fleeing' : 'nothingToFlee')
         return new Flee(ctx, threat)
       }
+      case ACTIONS.SET_SPAWN:
+        return new UseBed(ctx, 'spawn')
+      case ACTIONS.SLEEP:
+        return new UseBed(ctx, 'sleep')
       default:
         throw new Error(`No behavior for action ${task.action}`)
     }
