@@ -18,6 +18,19 @@ function isAvoided (entity) {
   return AVOID.has(entity.name)
 }
 
+function isDroppedItem (entity) {
+  return entity.name === 'item'
+}
+
+// A player-thrown item appears at the thrower's eye height, straight above their feet.
+// Blocks they mine drop at the block's centre, at least ~1 block away sideways.
+function isThrownBy (item, player) {
+  const dx = item.position.x - player.position.x
+  const dz = item.position.z - player.position.z
+  const dy = item.position.y - player.position.y
+  return Math.hypot(dx, dz) < 0.6 && dy > 1 && dy < 2
+}
+
 function ownerEntity (bot, owner) {
   return bot.players[owner]?.entity ?? null
 }
@@ -52,4 +65,4 @@ function bestFood (bot) {
   return best
 }
 
-module.exports = { isHostile, isAvoided, ownerEntity, nearestEntity, distanceTo, bestFood }
+module.exports = { isHostile, isAvoided, isDroppedItem, isThrownBy, ownerEntity, nearestEntity, distanceTo, bestFood }

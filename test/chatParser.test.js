@@ -23,7 +23,10 @@ const cases = [
   ['ustaw spawn', ACTIONS.SET_SPAWN],
   ['ustaw sobie spawn na łóżku', ACTIONS.SET_SPAWN],
   ['idź spać', ACTIONS.SLEEP],
-  ['śpij', ACTIONS.SLEEP]
+  ['śpij', ACTIONS.SLEEP],
+  ['weź to', ACTIONS.PICK_UP],
+  ['podnieś', ACTIONS.PICK_UP],
+  ['łap!', ACTIONS.PICK_UP]
 ]
 
 for (const [text, expected] of cases) {

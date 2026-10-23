@@ -9,6 +9,7 @@ const { isLocatorReply } = require('./ownerLocator')
 const { ACTIONS } = require('./actions')
 const { CompanionMovements } = require('./movements')
 const { attachDoorHandler } = require('./doors')
+const { ownerEntity, isThrownBy } = require('./world')
 
 function createBot (config) {
   const bot = mineflayer.createBot({
@@ -55,6 +56,16 @@ function createBot (config) {
   bot.on('entitySleep', entity => {
     if (entity.username === config.owner && !bot.isSleeping) tasks.handle([{ action: ACTIONS.SLEEP, params: {} }])
   })
+
+  // An item the owner throws is a gift: go and pick it up.
+  const seenItems = new Set()
+  bot.on('itemDrop', item => {
+    if (seenItems.has(item.id)) return // emitted again on every metadata update
+    seenItems.add(item.id)
+    const owner = ownerEntity(bot, config.owner)
+    if (owner && isThrownBy(item, owner)) tasks.handle([{ action: ACTIONS.PICK_UP, params: { entityId: item.id } }])
+  })
+  bot.on('entityGone', entity => seenItems.delete(entity.id))
 
   bot.on('chat', (username, message) => {
     if (username === bot.username) return
