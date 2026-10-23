@@ -45,5 +45,6 @@ Follow the stages in [doc/plan.md](doc/plan.md) (groundwork → rules → voice 
 
 ## Testing
 
-- No automated tests yet. Verifying behaviors requires a running Minecraft server — if there isn't one, say so plainly instead of claiming it works.
+- `npm test` runs unit tests (`node:test`, `test/`) for logic that doesn't need a server: command parsing, deciders, behavior selection. Keep selection logic pure so it stays testable.
+- Verifying behaviors requires a running Minecraft server — if there isn't one, say so plainly instead of claiming it works. The main server is shared with other players: don't run in-game tests there (bot chat, `/summon`) without asking.
 - Measure real VRAM usage with `nvidia-smi`, not estimates.

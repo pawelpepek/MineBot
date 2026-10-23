@@ -1,0 +1,71 @@
+const test = require('node:test')
+const assert = require('node:assert')
+const { selectBehavior, selectionKey, LOW_HEALTH, HUNGRY } = require('../src/tasks/selector')
+
+const zombie = { id: 1, name: 'zombie' }
+const warden = { id: 2, name: 'warden' }
+const task = { id: 7, action: 'COME_HERE', params: {} }
+
+function state (overrides = {}) {
+  return {
+    health: 20,
+    food: 20,
+    hasFood: true,
+    danger: null,
+    threat: null,
+    threatClose: false,
+    defending: null,
+    fighting: false,
+    reflexesPaused: false,
+    task: null,
+    base: 'FOLLOW',
+    ...overrides
+  }
+}
+
+test('base mode when nothing else is going on', () => {
+  assert.deepStrictEqual(selectBehavior(state()), { kind: 'FOLLOW' })
+  assert.deepStrictEqual(selectBehavior(state({ base: 'STAY' })), { kind: 'STAY' })
+})
+
+test('a queued task beats the base mode', () => {
+  assert.deepStrictEqual(selectBehavior(state({ task })), { kind: 'TASK', task })
+})
+
+test('defending the player beats the current task', () => {
+  assert.deepStrictEqual(selectBehavior(state({ task, threat: zombie })), { kind: 'DEFEND', target: zombie })
+})
+
+test('no new fight while already fighting or after stop', () => {
+  assert.strictEqual(selectBehavior(state({ threat: zombie, fighting: true, task })).kind, 'TASK')
+  assert.strictEqual(selectBehavior(state({ threat: zombie, reflexesPaused: true })).kind, 'FOLLOW')
+})
+
+test('a fight in progress continues after the enemy leaves the threat radius', () => {
+  assert.deepStrictEqual(selectBehavior(state({ defending: zombie, threat: null, task })), { kind: 'DEFEND', target: zombie })
+})
+
+test('a fight in progress is abandoned at low health', () => {
+  assert.deepStrictEqual(selectBehavior(state({ defending: zombie, health: LOW_HEALTH })), { kind: 'FLEE', target: zombie })
+})
+
+test('flees from a threat at low health', () => {
+  assert.deepStrictEqual(selectBehavior(state({ threat: zombie, health: LOW_HEALTH })), { kind: 'FLEE', target: zombie })
+})
+
+test('always flees from avoided mobs, even with reflexes paused', () => {
+  assert.deepStrictEqual(selectBehavior(state({ danger: warden, reflexesPaused: true, task })), { kind: 'FLEE', target: warden })
+})
+
+test('eats when hungry, unless an enemy is right next to it', () => {
+  assert.deepStrictEqual(selectBehavior(state({ food: HUNGRY - 1, task })), { kind: 'EAT' })
+  assert.strictEqual(selectBehavior(state({ food: HUNGRY - 1, hasFood: false })).kind, 'FOLLOW')
+  assert.strictEqual(selectBehavior(state({ food: HUNGRY - 1, threat: zombie, threatClose: true })).kind, 'DEFEND')
+})
+
+test('keys identify the same selection across ticks', () => {
+  assert.strictEqual(selectionKey({ kind: 'FOLLOW' }), 'FOLLOW')
+  assert.strictEqual(selectionKey({ kind: 'TASK', task }), 'TASK:7')
+  assert.strictEqual(selectionKey({ kind: 'DEFEND', target: zombie }), 'DEFEND:1')
+  assert.notStrictEqual(selectionKey({ kind: 'DEFEND', target: zombie }), selectionKey({ kind: 'DEFEND', target: warden }))
+})

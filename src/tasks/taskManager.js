@@ -1,0 +1,184 @@
+const { ACTIONS } = require('../actions')
+const { selectBehavior, selectionKey } = require('./selector')
+const world = require('../world')
+const { Follow } = require('../behaviors/follow')
+const { Stay } = require('../behaviors/stay')
+const { ComeHere } = require('../behaviors/comeHere')
+const { Attack } = require('../behaviors/attack')
+const { Flee, SAFE_DISTANCE } = require('../behaviors/flee')
+const { Eat } = require('../behaviors/eat')
+
+const TICK_MS = 250
+const REFLEX_PAUSE_MS = 10000 // after "stój" the bot doesn't pick new fights for a while
+const THREAT_RADIUS_BOT = 8
+const THREAT_RADIUS_OWNER = 10
+const THREAT_CLOSE = 4
+const TARGET_SEARCH_RADIUS = 16
+
+// Owns the task queue and the base mode, and runs exactly one behavior at a time:
+// whatever selectBehavior() picks. A pre-empted task stays queued and restarts later.
+class TaskManager {
+  constructor (ctx) {
+    this.ctx = ctx
+    this.queue = []
+    this.base = ACTIONS.FOLLOW
+    this.running = null
+    this.runningKey = null
+    this.reflexPauseUntil = 0
+    this.nextTaskId = 1
+    this.timer = null
+  }
+
+  start () {
+    if (!this.timer) this.timer = setInterval(() => this.tick(), TICK_MS)
+  }
+
+  stop () {
+    clearInterval(this.timer)
+    this.timer = null
+    this.stopRunning()
+  }
+
+  // Applies commands coming from a decider.
+  handle (actions) {
+    const { say } = this.ctx
+    for (const { action, params } of actions) {
+      switch (action) {
+        case ACTIONS.STOP:
+          this.stopRunning()
+          this.queue = []
+          this.base = ACTIONS.STAY
+          this.reflexPauseUntil = Date.now() + REFLEX_PAUSE_MS
+          say('stopping')
+          break
+        case ACTIONS.FOLLOW:
+          this.queue = []
+          this.base = ACTIONS.FOLLOW
+          say('following')
+          break
+        case ACTIONS.STAY:
+          this.queue = []
+          this.base = ACTIONS.STAY
+          say('staying')
+          break
+        case ACTIONS.DEFEND_PLAYER:
+          this.reflexPauseUntil = 0
+          this.base = ACTIONS.FOLLOW
+          say('defending')
+          break
+        default:
+          // Stage 1 runs one command task at a time: a new one replaces the old.
+          this.queue = [{ id: this.nextTaskId++, action, params }]
+      }
+    }
+    this.tick()
+  }
+
+  // Called on death: forget everything, keep the base mode.
+  reset () {
+    this.stopRunning()
+    this.queue = []
+  }
+
+  snapshot () {
+    const { bot, owner } = this.ctx
+    const ownerEntity = world.ownerEntity(bot, owner)
+    const nearBot = world.nearestEntity(bot, world.isHostile, THREAT_RADIUS_BOT)
+    const nearOwner = ownerEntity
+      ? world.nearestEntity(bot, world.isHostile, THREAT_RADIUS_OWNER, ownerEntity.position)
+      : null
+    const threat = nearBot ?? nearOwner
+    return {
+      health: bot.health,
+      food: bot.food,
+      hasFood: world.bestFood(bot) !== null,
+      danger: world.nearestEntity(bot, world.isAvoided, SAFE_DISTANCE),
+      threat,
+      threatClose: threat !== null && world.distanceTo(bot, threat) < THREAT_CLOSE,
+      defending: this.running instanceof Attack && !this.running.done && !this.running.task ? this.running.target : null,
+      fighting: this.running instanceof Attack && !this.running.done && Boolean(this.running.task),
+      reflexesPaused: Date.now() < this.reflexPauseUntil,
+      task: this.queue[0] ?? null,
+      base: this.base
+    }
+  }
+
+  tick () {
+    const { bot } = this.ctx
+    if (!bot.entity || bot.health <= 0) return
+
+    if (this.running) {
+      this.running.update?.()
+      if (this.running.done) this.finishRunning()
+    }
+
+    const selection = selectBehavior(this.snapshot())
+    const key = selectionKey(selection)
+    if (key === this.runningKey) return
+
+    this.stopRunning()
+    this.running = this.createBehavior(selection)
+    this.runningKey = key
+    this.running.task = selection.task ?? null
+    this.running.start()
+  }
+
+  finishRunning () {
+    if (this.running.task && this.queue[0] === this.running.task) this.queue.shift()
+    this.running = null
+    this.runningKey = null
+  }
+
+  stopRunning () {
+    if (!this.running) return
+    this.running.stop()
+    this.running = null
+    this.runningKey = null
+  }
+
+  createBehavior (selection) {
+    const { ctx } = this
+    const { say } = ctx
+    switch (selection.kind) {
+      case 'FLEE':
+        say('fleeing')
+        return new Flee(ctx, selection.target)
+      case 'EAT':
+        say('eating')
+        return new Eat(ctx)
+      case 'DEFEND':
+        say('enemySpotted', selection.target.name)
+        return new Attack(ctx, selection.target)
+      case 'TASK':
+        return this.createTaskBehavior(selection.task)
+      case ACTIONS.STAY:
+        return new Stay(ctx)
+      default:
+        return new Follow(ctx)
+    }
+  }
+
+  createTaskBehavior (task) {
+    const { ctx } = this
+    const { bot, say } = ctx
+    const nearest = filter => world.nearestEntity(bot, filter, TARGET_SEARCH_RADIUS)
+    switch (task.action) {
+      case ACTIONS.COME_HERE:
+        return new ComeHere(ctx)
+      case ACTIONS.ATTACK_NEAREST: {
+        const target = nearest(world.isHostile)
+        say(target ? 'attacking' : 'noEnemies')
+        return new Attack(ctx, target)
+      }
+      case ACTIONS.FLEE: {
+        const threat = nearest(e => world.isHostile(e) || world.isAvoided(e))
+        say(threat ? 'fleeing' : 'nothingToFlee')
+        return new Flee(ctx, threat)
+      }
+      default:
+        throw new Error(`No behavior for action ${task.action}`)
+    }
+  }
+}
+
+module.exports = { TaskManager }

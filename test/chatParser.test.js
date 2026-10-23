@@ -1,0 +1,45 @@
+const test = require('node:test')
+const assert = require('node:assert')
+const { parseCommand } = require('../src/commands/chatParser')
+const { ACTIONS } = require('../src/actions')
+
+const cases = [
+  ['chodź', ACTIONS.FOLLOW],
+  ['Chodź za mną!', ACTIONS.FOLLOW],
+  ['za mną', ACTIONS.FOLLOW],
+  ['chodź tu', ACTIONS.COME_HERE],
+  ['do mnie', ACTIONS.COME_HERE],
+  ['wróć do mnie', ACTIONS.COME_HERE],
+  ['stój', ACTIONS.STOP],
+  ['STOP', ACTIONS.STOP],
+  ['przestań', ACTIONS.STOP],
+  ['zostań tutaj', ACTIONS.STAY],
+  ['czekaj', ACTIONS.STAY],
+  ['broń mnie', ACTIONS.DEFEND_PLAYER],
+  ['pilnuj mnie', ACTIONS.DEFEND_PLAYER],
+  ['atakuj', ACTIONS.ATTACK_NEAREST],
+  ['zabij go', ACTIONS.ATTACK_NEAREST],
+  ['uciekaj!', ACTIONS.FLEE]
+]
+
+for (const [text, expected] of cases) {
+  test(`"${text}" → ${expected}`, () => {
+    assert.deepStrictEqual(parseCommand(text), { action: expected, params: {} })
+  })
+}
+
+test('unknown text is not a command', () => {
+  assert.strictEqual(parseCommand('jaka ładna pogoda'), null)
+  assert.strictEqual(parseCommand(''), null)
+})
+
+test('keywords inside other words do not match', () => {
+  assert.strictEqual(parseCommand('bijatyka'), null)
+  assert.strictEqual(parseCommand('stopień'), null)
+})
+
+test('negated commands are ignored, except stop', () => {
+  assert.strictEqual(parseCommand('nie atakuj'), null)
+  assert.strictEqual(parseCommand('nie uciekaj'), null)
+  assert.deepStrictEqual(parseCommand('nie, stój'), { action: ACTIONS.STOP, params: {} })
+})

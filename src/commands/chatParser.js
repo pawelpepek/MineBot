@@ -1,0 +1,38 @@
+const { ACTIONS } = require('../actions')
+
+// Polish keywords, matched on normalized text (lowercase, no diacritics).
+// Order matters: more specific phrases first ("chodz tu" before "chodz").
+const PATTERNS = [
+  [ACTIONS.STOP, /\b(stoj|stop|przestan|zatrzymaj sie)\b/],
+  [ACTIONS.COME_HERE, /\b(do mnie|chodz tu|chodz tutaj|wracaj|wroc)\b/],
+  [ACTIONS.DEFEND_PLAYER, /\b(bron mnie|pilnuj mnie|ochraniaj mnie)\b/],
+  [ACTIONS.FOLLOW, /\b(chodz|za mna)\b/],
+  [ACTIONS.STAY, /\b(zostan|czekaj)\b/],
+  [ACTIONS.FLEE, /\b(uciekaj)\b/],
+  [ACTIONS.ATTACK_NEAREST, /\b(atakuj|zaatakuj|zabij|bij)\b/]
+]
+
+function normalize (text) {
+  return text
+    .toLowerCase()
+    .replace(/ł/g, 'l')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9 ]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+// Returns { action, params } or null when the text is not a known command.
+function parseCommand (text) {
+  const normalized = normalize(text)
+  for (const [action, pattern] of PATTERNS) {
+    if (!pattern.test(normalized)) continue
+    // "nie atakuj" must not trigger an attack; only STOP is safe to act on when negated.
+    if (action !== ACTIONS.STOP && /\bnie\b/.test(normalized)) return null
+    return { action, params: {} }
+  }
+  return null
+}
+
+module.exports = { parseCommand, normalize }

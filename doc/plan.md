@@ -28,14 +28,15 @@ Goal: a server to test against and a project skeleton.
 
 Goal: a useful companion controlled by game chat, no AI. Action names follow the [command tree](command-tree.md#action-vocabulary).
 
-- [ ] **Connection** — reconnect on disconnect, clean shutdown, log kicks and errors.
-- [ ] **Chat commands** — Polish keywords → actions: `chodź` → `FOLLOW`, `stój` → `STOP`, `do mnie` → `COME_HERE`, `zostań` → `STAY`, `broń mnie` → `DEFEND_PLAYER`, `atakuj` → `ATTACK_NEAREST`, `uciekaj` → `FLEE`. Only the owner's messages count.
-- [ ] **Behavior framework** — common interface (`start`, `stop`, `resume`), task queue, arbiter with the priorities from [architecture.md](architecture.md#priorities); `STOP` clears everything instantly.
-- [ ] **Movement** — `FOLLOW` (`GoalFollow`, dynamic), `COME_HERE`, `STAY`; `canDig = false` so it doesn't dig through builds.
-- [ ] **Combat** — `ATTACK_NEAREST`, `DEFEND_PLAYER` (hostiles near the owner, `type === 'hostile'`), `FLEE`; return to the interrupted task after `stoppedAttacking`.
-- [ ] **Bot safety** — eat when hungry (`mineflayer-auto-eat`), flee at low health, report and reset on death.
-- [ ] **Decision interface** — chat parsing and priority rules behind `decide(input, state)` (`RuleDecider`), so Basal can replace it in stage 3.
-- [ ] **Utterance log** — every command with what the bot did, as a seed for the evaluation set. Keep timestamps so commands split into fragments can be spotted later.
+- [x] **Connection** — reconnect on disconnect with backoff (5 s → 60 s), clean shutdown, log kicks and errors. (`index.js`, `src/bot.js`)
+- [x] **Chat commands** — Polish keywords → actions: `chodź` → `FOLLOW`, `stój` → `STOP`, `do mnie` / `chodź tu` → `COME_HERE`, `zostań` → `STAY`, `broń mnie` → `DEFEND_PLAYER`, `atakuj` → `ATTACK_NEAREST`, `uciekaj` → `FLEE`. Only the owner's messages count; negated commands ("nie atakuj") are ignored except stop. (`src/commands/chatParser.js`)
+- [x] **Behavior framework** — behaviors with `start` / `stop` / `update` and a `done` flag; one command task at a time; `selectBehavior()` picks by priority every 250 ms; a pre-empted task stays queued and restarts (resume = restart). `STOP` stops everything instantly, switches to stay mode and pauses reflexes for 10 s. (`src/tasks/`)
+- [ ] **Movement** — `FOLLOW` (`GoalFollow`, dynamic), `COME_HERE`, `STAY`; `canDig = false`, no pillaring. When the owner is out of entity-tracking range (~128 blocks with `view-distance=8`), the bot asks the server for their position and dimension with `/data get entity` every 5 s (needs op) and walks there, however far — no teleporting. Another dimension: it says so and waits. Implemented; the first in-game try hit the out-of-range case, the long walk is not yet tried.
+- [ ] **Combat** — `ATTACK_NEAREST`, `DEFEND_PLAYER`, `FLEE`; the defend reflex fights hostiles within 8 blocks of the bot or 10 of the owner, never neutral mobs (enderman, piglins) and always flees from wardens/creakings; a fight continues until the mob dies or is 24+ blocks away. pvp chases with the bot's no-dig movements. Implemented; the reflex fired on a summoned zombie, a full fight not yet observed.
+- [ ] **Bot safety** — eats the best food when food < 14 (own `EAT` behavior instead of `mineflayer-auto-eat`, which is ESM-only and wouldn't go through the priority arbiter), flees at ≤ 3 hearts, resets tasks on death and reports after respawn. Implemented; not yet tried in game.
+- [x] **Decision interface** — chat parsing behind `decide(input, state)` (`RuleDecider`), so Basal can replace it in stage 3. Priority rules live in `selectBehavior()`.
+- [x] **Utterance log** — every owner message with the actions it produced, timestamped, in `logs/commands.jsonl` (git-ignored).
+- [x] **Unit tests** — parser, decider and selector (`npm test`, `node:test`).
 
 **Done when:** on the main server, at night in survival, the bot follows the player for 15 minutes, defends them from mobs, obeys `stój` instantly and doesn't die of hunger.
 

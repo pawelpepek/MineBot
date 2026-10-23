@@ -1,0 +1,13 @@
+// Action vocabulary: the leaves of the command tree (doc/command-tree.md#action-vocabulary).
+// Commands, deciders and the task manager only ever deal in these names.
+const ACTIONS = Object.freeze({
+  FOLLOW: 'FOLLOW',
+  STOP: 'STOP',
+  COME_HERE: 'COME_HERE',
+  STAY: 'STAY',
+  ATTACK_NEAREST: 'ATTACK_NEAREST',
+  DEFEND_PLAYER: 'DEFEND_PLAYER',
+  FLEE: 'FLEE'
+})
+
+module.exports = { ACTIONS }

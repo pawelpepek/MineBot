@@ -2,7 +2,7 @@
 
 A local, voice-controlled companion bot for Minecraft Java Edition, taking commands in Polish. The bot joins a server as a separate player, follows the player, defends them, carries out simple tasks (e.g. collecting wood) and answers by voice. All AI models run locally — no cloud, no API costs.
 
-> Status: early stage. The bot connects to the server and greets in chat; behaviors come next (stage 1).
+> Status: stage 1 — a rule-based companion controlled by game chat. Not yet play-tested end to end.
 
 ## Architecture
 
@@ -72,7 +72,23 @@ Every stage ends with something playable. Task breakdown and progress: [doc/plan
    npm start
    ```
 
-Lint with `npm run lint` ([standard](https://standardjs.com/) style).
+Lint with `npm run lint` ([standard](https://standardjs.com/) style), unit tests with `npm test`.
+
+### Chat commands (stage 1)
+
+Only the player named `owner` in `config.json` can give commands.
+
+| Say | Bot |
+|---|---|
+| `chodź`, `za mną` | follows you |
+| `chodź tu`, `do mnie`, `wróć` | comes to where you stand |
+| `zostań`, `czekaj` | waits in place |
+| `stój`, `stop`, `przestań` | stops everything at once, waits, doesn't pick fights for 10 s |
+| `broń mnie` | follows and defends you |
+| `atakuj`, `zabij` | attacks the nearest hostile mob |
+| `uciekaj` | runs away from the nearest hostile mob |
+
+On its own the bot also fights hostile mobs near you or itself, eats when hungry, and flees at low health or from a warden. When you are too far away to see, it asks the server for your position (`/data get entity` — the bot must be op) and walks there, however far. It can't follow you into another dimension.
 
 ## License
 
