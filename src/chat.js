@@ -33,4 +33,21 @@ function tellHeard (bot, owner, text, understood) {
   bot.chat(`/tellraw ${owner} ${JSON.stringify(message)}`)
 }
 
-module.exports = { createSay, tellHeard }
+// Resolves to true when a chat/system message matching pattern arrives within timeoutMs, else false.
+function waitForMessage (bot, pattern, timeoutMs) {
+  return new Promise(resolve => {
+    const onMessage = message => {
+      if (!pattern.test(message)) return
+      clearTimeout(timer)
+      bot.removeListener('messagestr', onMessage)
+      resolve(true)
+    }
+    const timer = setTimeout(() => {
+      bot.removeListener('messagestr', onMessage)
+      resolve(false)
+    }, timeoutMs)
+    bot.on('messagestr', onMessage)
+  })
+}
+
+module.exports = { createSay, tellHeard, waitForMessage }

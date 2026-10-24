@@ -1,4 +1,6 @@
 const { goals } = require('mineflayer-pathfinder')
+const { waitForMessage } = require('../chat')
+const { SetSpawnPoint } = require('./setSpawnPoint')
 
 const BED_SEARCH_RADIUS = 32
 const REACH = 2
@@ -6,6 +8,7 @@ const SPAWN_REPLY_TIMEOUT_MS = 2000
 
 // Walks to the nearest free bed and either sets the respawn point there (mode 'spawn':
 // right-clicking a bed does that at any time of day) or sleeps in it until morning (mode 'sleep').
+// For 'spawn' without a usable bed it falls back to /spawnpoint where the owner stands.
 class UseBed {
   constructor (ctx, mode) {
     this.ctx = ctx
@@ -22,6 +25,7 @@ class UseBed {
       maxDistance: BED_SEARCH_RADIUS
     })
     if (!bed) {
+      if (this.mode === 'spawn') return this.spawnPointInstead()
       say('noBed')
       this.done = true
       return
@@ -36,8 +40,8 @@ class UseBed {
       .catch(err => {
         if (this.stopped) return
         console.log(`Bed (${this.mode}) failed: ${err.message}`)
-        if (this.mode === 'spawn') say('cantSetSpawn')
-        else say(/not night/.test(err.message) ? 'notNight' : 'cantSleep')
+        if (this.mode === 'spawn') return this.spawnPointInstead()
+        say(/not night/.test(err.message) ? 'notNight' : 'cantSleep')
         this.done = true
       })
   }
@@ -46,8 +50,18 @@ class UseBed {
     const { bot, say } = this.ctx
     const confirmed = waitForMessage(bot, /Respawn point set/i, SPAWN_REPLY_TIMEOUT_MS)
     await bot.activateBlock(bed)
-    say(await confirmed ? 'spawnSet' : 'cantSetSpawn')
+    if (!await confirmed) return this.spawnPointInstead()
+    say('spawnSet')
     this.done = true
+  }
+
+  spawnPointInstead () {
+    this.fallback = new SetSpawnPoint(this.ctx)
+    this.fallback.start()
+  }
+
+  update () {
+    if (this.fallback?.done) this.done = true
   }
 
   async sleep (bed) {
@@ -64,22 +78,6 @@ class UseBed {
     bot.pathfinder.setGoal(null)
     if (bot.isSleeping) bot.wake().catch(() => {})
   }
-}
-
-function waitForMessage (bot, pattern, timeoutMs) {
-  return new Promise(resolve => {
-    const onMessage = message => {
-      if (!pattern.test(message)) return
-      clearTimeout(timer)
-      bot.removeListener('messagestr', onMessage)
-      resolve(true)
-    }
-    const timer = setTimeout(() => {
-      bot.removeListener('messagestr', onMessage)
-      resolve(false)
-    }, timeoutMs)
-    bot.on('messagestr', onMessage)
-  })
 }
 
 module.exports = { UseBed }

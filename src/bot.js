@@ -9,6 +9,7 @@ const { isLocatorReply } = require('./ownerLocator')
 const { ACTIONS } = require('./actions')
 const { CompanionMovements } = require('./movements')
 const { attachDoorHandler } = require('./doors')
+const { attachWaterHandler } = require('./water')
 const { ownerEntity, isThrownBy } = require('./world')
 
 // voice: the link to the voice service (src/voiceLink.js), or null when running without voice.
@@ -37,6 +38,7 @@ function createBot (config, voice = null) {
       const movements = new CompanionMovements(bot)
       bot.pathfinder.setMovements(movements)
       bot.pvp.movements = movements // pvp otherwise chases with its own movements, which may dig
+      attachWaterHandler(bot) // here, not earlier: its physicsTick handler must run after pathfinder's
       console.log(`Spawned on ${config.server.host}:${config.server.port} (${bot.version}) at ${bot.entity.position}`)
       say('greeting')
     }

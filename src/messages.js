@@ -24,6 +24,7 @@ module.exports = {
   noBed: 'Nie widzę wolnego łóżka w pobliżu.',
   settingSpawn: 'Idę ustawić spawn na łóżku.',
   spawnSet: 'Spawn ustawiony!',
+  spawnSetHere: 'Spawn ustawiony tutaj.',
   cantSetSpawn: 'Nie udało się ustawić spawnu.',
   goingToSleep: 'Idę spać.',
   notNight: 'Jeszcze nie jest noc.',

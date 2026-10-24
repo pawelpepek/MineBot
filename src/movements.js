@@ -13,7 +13,20 @@ class CompanionMovements extends Movements {
     super(bot)
     this.canDig = false
     this.allow1by1towers = false
+    this.liquidCost = 3 // swim only when there's no reasonable way around: getting out of water is fiddly
     this.handOpenable = new Set(bot.registry.blocksArray.filter(b => isHandOpenable(b.name)).map(b => b.id))
+  }
+
+  // Straight through doorways only: cutting a corner into or out of a door catches the bot on the
+  // door panel or the frame, and it gets stuck in an open doorway.
+  getMoveDiagonal (node, dir, neighbors) {
+    const cells = [[0, 0], [dir.x, dir.z], [dir.x, 0], [0, dir.z]]
+    if (cells.some(([dx, dz]) => this.isDoorway(node, dx, dz))) return
+    super.getMoveDiagonal(node, dir, neighbors)
+  }
+
+  isDoorway (node, dx, dz) {
+    return [0, 1].some(dy => this.handOpenable.has(this.bot.blockAt(node.offset(dx, dy, dz), false)?.type))
   }
 
   getBlock (pos, dx, dy, dz) {

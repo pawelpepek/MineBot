@@ -68,6 +68,23 @@ test('companion movements plan a path through a closed door', () => {
   assert.ok(result.path.some(node => node.x === 2 && node.y === 64 && node.z === 0), 'path goes through the door')
 })
 
+test('paths go straight through a doorway, never diagonally', () => {
+  const movements = new CompanionMovements(hutBot('oak_door'))
+  const astar = new AStar(new Move(1, 64, 1, 0, 0), movements, new goals.GoalBlock(5, 64, 3), 2000)
+  const result = astar.compute()
+  assert.strictEqual(result.status, 'success')
+  const nodes = [{ x: 1, y: 64, z: 1 }, ...result.path]
+  const door = nodes.findIndex(node => node.x === 2 && node.z === 0)
+  assert.ok(door > 0, 'path goes through the door')
+  for (const [a, b] of [[nodes[door - 1], nodes[door]], [nodes[door], nodes[door + 1]]]) {
+    assert.ok(a.x === b.x || a.z === b.z, `diagonal step ${a.x},${a.z} → ${b.x},${b.z}`)
+  }
+})
+
+test('swimming costs more than walking', () => {
+  assert.ok(new CompanionMovements(hutBot('oak_door')).liquidCost > 1)
+})
+
 test('iron doors stay walls', () => {
   assert.notStrictEqual(findPath(new CompanionMovements(hutBot('iron_door'))).status, 'success')
 })

@@ -1,9 +1,10 @@
 const { ACTIONS } = require('../actions')
 
-// Polish keywords, matched on normalized text (lowercase, no diacritics).
+// Polish keywords, matched on normalized text (lowercase, no diacritics), with optional parameters.
 // Order matters: more specific phrases first ("chodz tu" before "chodz").
 const PATTERNS = [
   [ACTIONS.STOP, /\b(stoj|stop|przestan|zatrzymaj sie)\b/],
+  [ACTIONS.SET_SPAWN, /\bustaw (sobie )?(spawn|respawn) (tu|tutaj)\b/, { here: true }],
   [ACTIONS.SET_SPAWN, /\b(ustaw (sobie )?(spawn|respawn)|spawn na lozku)\b/],
   [ACTIONS.SLEEP, /\b(idz spac|spij|spac)\b/],
   [ACTIONS.PICK_UP, /\b(wez|podnies|zabierz|lap)\b/],
@@ -29,11 +30,11 @@ function normalize (text) {
 // Returns { action, params } or null when the text is not a known command.
 function parseCommand (text) {
   const normalized = normalize(text)
-  for (const [action, pattern] of PATTERNS) {
+  for (const [action, pattern, params = {}] of PATTERNS) {
     if (!pattern.test(normalized)) continue
     // "nie atakuj" must not trigger an attack; only STOP is safe to act on when negated.
     if (action !== ACTIONS.STOP && /\bnie\b/.test(normalized)) return null
-    return { action, params: {} }
+    return { action, params: { ...params } }
   }
   return null
 }

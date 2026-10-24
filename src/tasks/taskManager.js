@@ -8,6 +8,7 @@ const { Attack } = require('../behaviors/attack')
 const { Flee, SAFE_DISTANCE } = require('../behaviors/flee')
 const { Eat } = require('../behaviors/eat')
 const { UseBed } = require('../behaviors/useBed')
+const { SetSpawnPoint } = require('../behaviors/setSpawnPoint')
 const { PickUp } = require('../behaviors/pickUp')
 
 const TICK_MS = 250
@@ -199,7 +200,7 @@ class TaskManager {
         return new PickUp(ctx, item)
       }
       case ACTIONS.SET_SPAWN:
-        return new UseBed(ctx, 'spawn')
+        return task.params.here ? new SetSpawnPoint(ctx) : new UseBed(ctx, 'spawn')
       case ACTIONS.SLEEP:
         return new UseBed(ctx, 'sleep')
       default:
