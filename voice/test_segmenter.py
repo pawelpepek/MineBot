@@ -51,6 +51,15 @@ class SpeechSegmenterTest(unittest.TestCase):
         lengths = run(SpeechSegmenter(RATE, max_ms=3000), np.concatenate([noise(1), tone(10)]))
         self.assertGreaterEqual(len(lengths), 3)
 
+    def test_game_audio_after_a_command_does_not_stretch_it(self):
+        # Game audio that swells above the start threshold right after the player stops talking.
+        segmenter = SpeechSegmenter(RATE)
+        run(segmenter, noise(2, level=0.002))
+        swelling_game = tone(3, level=0.012) + noise(3, level=0.002, seed=1)
+        lengths = run(segmenter, np.concatenate([tone(0.7, level=0.15), swelling_game]))
+        self.assertTrue(lengths, "the command was cut out")
+        self.assertLess(lengths[0], 1.8)
+
     def test_a_steady_hum_from_the_start_is_noise(self):
         self.assertEqual(run(SpeechSegmenter(RATE), tone(5, level=0.02)), [])
 

@@ -46,8 +46,17 @@ def enable_cuda_dlls():
 
 def load_voice_config():
     path = REPO_DIR / "config.json"
-    raw = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-    return {**DEFAULTS, **raw.get("voice", {})}
+    if not path.exists():
+        print(f"No {path} - using defaults (bot on this PC, speech recognized here)")
+        return dict(DEFAULTS)
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    voice = raw.get("voice", {})
+    unknown = sorted(set(voice) - set(DEFAULTS))
+    if unknown:
+        print(f"Unknown keys in config.json voice section (typo?): {', '.join(unknown)}")
+    if "voice" not in raw:
+        print(f"No \"voice\" section in {path} - using defaults")
+    return {**DEFAULTS, **voice}
 
 
 def load_piper(voice_name):

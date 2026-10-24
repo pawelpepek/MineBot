@@ -31,19 +31,21 @@ class Recognizer:
         enable_cuda_dlls()
         from faster_whisper import WhisperModel  # after the CUDA libraries are on PATH
 
-        devices = ["cuda", "cpu"] if device == "auto" else [device]
-        for candidate in devices:
+        # Older GPUs (e.g. GTX 10xx) can't do int8_float16 but may do int8 or float32.
+        cuda = [("cuda", "int8_float16"), ("cuda", "int8"), ("cuda", "float32")]
+        cpu = [("cpu", "int8")]
+        options = {"auto": cuda + cpu, "cuda": cuda, "cpu": cpu}[device]
+        for candidate, compute_type in options:
             try:
-                compute_type = "int8_float16" if candidate == "cuda" else "int8"
                 self.model = WhisperModel(model, device=candidate, compute_type=compute_type,
                                           download_root=str(MODELS_DIR / "whisper"))
                 self.model.transcribe(np.zeros(WHISPER_RATE, dtype=np.float32), language="pl")  # load the kernels now
-                self.device = candidate
+                self.device = f"{candidate} ({compute_type})"
                 return
-            except Exception as error:  # no GPU or no CUDA libraries: fall back to the CPU
-                if candidate == devices[-1]:
+            except Exception as error:  # no GPU, no CUDA libraries, unsupported type: try the next option
+                if (candidate, compute_type) == options[-1]:
                     raise
-                print(f"Whisper on {candidate} not available ({error}), trying the next device")
+                print(f"Whisper on {candidate}/{compute_type} not available ({error})")
 
     def transcribe(self, audio):
         """16 kHz mono float32 → text ('' for silence or noise)."""

@@ -161,6 +161,8 @@ class VoiceService:
 def main():
     sys.stdout.reconfigure(encoding="utf-8")  # Polish text in a Windows console
     config = load_voice_config()
+    where = "on the bot's PC" if config["recognizeOn"] == "bot" else "here"
+    print(f"Bot at {config['botHost']}:{config['port']}, mode {config['mode']}, speech recognized {where}")
     service = VoiceService(config)
     stream = sd.InputStream(samplerate=service.rate, channels=1, dtype="float32", device=service.device,
                             blocksize=int(service.rate * BLOCK_S), callback=service.on_audio)
