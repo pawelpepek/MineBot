@@ -38,8 +38,8 @@ Initial tree (to be refined as skills are built):
 | `REST` | `SET_SPAWN`, `SLEEP` |
 | `COMBAT` | `ATTACK_NEAREST`, `ATTACK_STRONGEST`, `DEFEND_PLAYER`, `SHOOT_BOW`, `FLEE` |
 | `FOOD` | `EAT`, `GIVE_FOOD`, `FIND_FOOD` |
-| `MINING` | `COLLECT`, `MINE_DOWN`, `RETURN_ITEMS` |
-| `INVENTORY` | `PICK_UP`, `REPORT_INVENTORY`, `EQUIP_BEST`, `DROP_ITEMS` |
+| `MINING` | `COLLECT(resource, count)`, `MINE_DOWN` |
+| `INVENTORY` | `PICK_UP`, `GIVE(resource)`, `REPORT_INVENTORY`, `EQUIP_BEST`, `DROP_ITEMS` |
 | `TALK` | `JOKE`, `STATUS`, `GREETING` |
 | `UNKNOWN` | → LLM |
 
@@ -47,7 +47,7 @@ Initial tree (to be refined as skills are built):
 
 Basal picks the leaf, not its arguments ("zbierz **16** drewna"). The model card recommends doing exact values in code, so parameters are extracted separately:
 
-- numbers and item names — regex plus a Polish → Minecraft name dictionary (`drewno` → any `*_log`, `kamień` → `stone`/`cobblestone`);
+- numbers and item names — regex plus a Polish → Minecraft name dictionary (`drewno` → any `*_log`, `kamień` → `stone`/`deepslate`); implemented in `src/resources.js` for stage 1 (`parseResource`: resource by word stem, count from digits or number words, capped at 64);
 - defaults when missing (`COLLECT` without a count → e.g. 16);
 - anything the extractor can't resolve → LLM.
 

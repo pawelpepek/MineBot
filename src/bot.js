@@ -7,7 +7,8 @@ const { TaskManager } = require('./tasks/taskManager')
 const { logCommand } = require('./commandLog')
 const { isLocatorReply } = require('./ownerLocator')
 const { ACTIONS } = require('./actions')
-const { CompanionMovements } = require('./movements')
+const collectBlock = require('mineflayer-collectblock').plugin
+const { CompanionMovements, MiningMovements } = require('./movements')
 const { attachDoorHandler } = require('./doors')
 const { attachWaterHandler } = require('./water')
 const { ownerEntity, isThrownBy } = require('./world')
@@ -24,20 +25,24 @@ function createBot (config, voice = null) {
 
   bot.loadPlugin(pathfinder)
   bot.loadPlugin(pvp)
+  bot.loadPlugin(collectBlock)
   attachDoorHandler(bot)
 
   const say = createSay(bot, voice ? (key, text) => voice.say(key, text) : undefined)
   const decider = new RuleDecider({ owner: config.owner })
-  const tasks = new TaskManager({ bot, owner: config.owner, say })
+  const movements = {} // companion (walking, no digging) and mining (Collect only), set on first spawn
+  const tasks = new TaskManager({ bot, owner: config.owner, say, movements })
   let firstSpawn = true
   let died = false
 
   bot.on('spawn', () => {
     if (firstSpawn) {
       firstSpawn = false
-      const movements = new CompanionMovements(bot)
-      bot.pathfinder.setMovements(movements)
-      bot.pvp.movements = movements // pvp otherwise chases with its own movements, which may dig
+      movements.companion = new CompanionMovements(bot)
+      movements.mining = new MiningMovements(bot)
+      bot.pathfinder.setMovements(movements.companion)
+      bot.pvp.movements = movements.companion // pvp otherwise chases with its own movements, which may dig
+      bot.collectBlock.movements = null // collectblock would switch pathfinder to its own digging movements for good
       attachWaterHandler(bot) // here, not earlier: its physicsTick handler must run after pathfinder's
       console.log(`Spawned on ${config.server.host}:${config.server.port} (${bot.version}) at ${bot.entity.position}`)
       say('greeting')

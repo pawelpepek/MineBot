@@ -1,4 +1,5 @@
 const { Movements } = require('mineflayer-pathfinder')
+const { isNaturalTerrain } = require('./resources')
 
 // Doors and fence gates a player opens by hand (iron doors need redstone).
 function isHandOpenable (name) {
@@ -40,4 +41,21 @@ class CompanionMovements extends Movements {
   }
 }
 
-module.exports = { CompanionMovements, isHandOpenable }
+// Movements while collecting: may dig, but only natural terrain (and the one block being mined),
+// never anything a player builds with. Swapped in by the Collect behavior and back out afterwards.
+class MiningMovements extends CompanionMovements {
+  constructor (bot) {
+    super(bot)
+    this.canDig = true
+    this.allowedTargets = new Set() // "x,y,z" of the block being collected
+  }
+
+  safeToBreak (block) {
+    if (!super.safeToBreak(block)) return false
+    if (this.allowedTargets.has(block.position.toString())) return true
+    if (block.name.endsWith('_leaves')) return block.getProperties?.().persistent === false // placed leaves are persistent
+    return isNaturalTerrain(block.name)
+  }
+}
+
+module.exports = { CompanionMovements, MiningMovements, isHandOpenable }

@@ -83,7 +83,7 @@ Goal: the command tree and situational decisions on Basal, proven against the ru
 
 Refined when stage 3 is done.
 
-- [ ] `COLLECT` with `mineflayer-collectblock` (any log type, counts, tall trees, full inventory, resume after interruption).
+- [ ] `COLLECT` with `mineflayer-collectblock` — pulled forward on request after stage 2, rule-based: `zbierz/wykop/zetnij/nakop/przynieś <resource> [count]` (`src/resources.js`: 13 resources, counts from digits or words, default 4–16, max 64). `src/behaviors/collect.js` mines one block at a time within 32 blocks until the inventory holds `count` more, keeps progress on the task so a pre-empted collect continues, and stops on full inventory or nothing left. Safety: collectblock would switch pathfinder to its own digging movements for good, so `bot.collectBlock.movements = null` and the behavior swaps in `MiningMovements` (digs only natural terrain + the target block, natural leaves) and back to the no-dig `CompanionMovements`. Logs only from trees (non-persistent leaves within 3 blocks). No pickaxe → "Potrzebuję kilofu." Tall trees: unreachable top logs are skipped (no pillaring). `GIVE` (`daj mi <resource>` / `daj mi wszystko`) walks to the owner and throws the items. Unit-tested on fake bots; not yet tried in game.
 - [ ] Ollama with a ~4B model; LLM fallback for `UNKNOWN` returning a spoken reply or a scenario validated against a JSON schema.
 - [ ] Piper live for dynamic replies.
 - [ ] Jokes: curated list first, then LLM-generated with the safety filter.

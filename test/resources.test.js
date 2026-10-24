@@ -1,0 +1,55 @@
+const test = require('node:test')
+const assert = require('node:assert')
+const { parseCommand } = require('../src/commands/chatParser')
+const { resolveResource, isNaturalTerrain } = require('../src/resources')
+const { ACTIONS } = require('../src/actions')
+const registry = require('prismarine-registry')('1.21.11')
+
+const collect = (resource, count) => ({ action: ACTIONS.COLLECT, params: { resource, count } })
+
+test('collect commands with resource and count', () => {
+  assert.deepStrictEqual(parseCommand('Zbierz 16 drewna'), collect('wood', 16))
+  assert.deepStrictEqual(parseCommand('zetnij drzewo'), collect('wood', null))
+  assert.deepStrictEqual(parseCommand('wykop pięć diamentów'), collect('diamond', 5))
+  assert.deepStrictEqual(parseCommand('Nakop kamienia.'), collect('stone', null))
+  assert.deepStrictEqual(parseCommand('kop węgiel'), collect('coal', null))
+  assert.deepStrictEqual(parseCommand('przynieś mi 10 żelaza'), collect('iron', 10))
+  assert.deepStrictEqual(parseCommand('zbierz trochę piasku'), collect('sand', null))
+  assert.deepStrictEqual(parseCommand('zbierz stack ziemi'), collect('dirt', 64))
+})
+
+test('counts are kept within a stack', () => {
+  assert.strictEqual(parseCommand('zbierz 500 drewna').params.count, 64)
+  assert.strictEqual(parseCommand('zbierz 0 drewna').params.count, 1)
+})
+
+test('collect without a known resource still parses, so the bot can ask', () => {
+  assert.deepStrictEqual(parseCommand('wykop coś'), collect(null, null))
+})
+
+test('give commands', () => {
+  assert.deepStrictEqual(parseCommand('daj mi drewno'), { action: ACTIONS.GIVE, params: { resource: 'wood' } })
+  assert.deepStrictEqual(parseCommand('oddaj wszystko'), { action: ACTIONS.GIVE, params: { resource: null } })
+  assert.strictEqual(parseCommand('nie dawaj'), null)
+})
+
+test('"nie kop" does not mine', () => {
+  assert.strictEqual(parseCommand('nie kop tutaj'), null)
+})
+
+test('resources resolve to blocks and the items they drop', () => {
+  const stone = resolveResource(registry, 'stone')
+  assert.ok(stone.drops.has('cobblestone'))
+  assert.ok(!stone.blockIds.includes(registry.blocksByName.cobblestone.id), 'cobblestone is a building block')
+  const iron = resolveResource(registry, 'iron')
+  assert.deepStrictEqual([...iron.drops], ['raw_iron'])
+  const wood = resolveResource(registry, 'wood')
+  assert.ok(wood.blockIds.includes(registry.blocksByName.oak_log.id))
+  assert.ok(!wood.blockIds.includes(registry.blocksByName.stripped_oak_log.id))
+  assert.ok(!wood.blockIds.includes(registry.blocksByName.oak_planks.id))
+})
+
+test('only natural terrain may be dug through', () => {
+  for (const name of ['stone', 'dirt', 'grass_block', 'iron_ore', 'deepslate_diamond_ore']) assert.ok(isNaturalTerrain(name), name)
+  for (const name of ['cobblestone', 'oak_planks', 'stone_bricks', 'glass', 'oak_log', 'chest']) assert.ok(!isNaturalTerrain(name), name)
+})

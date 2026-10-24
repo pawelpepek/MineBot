@@ -9,6 +9,8 @@ const ACTIONS = Object.freeze({
   DEFEND_PLAYER: 'DEFEND_PLAYER',
   FLEE: 'FLEE',
   PICK_UP: 'PICK_UP',
+  COLLECT: 'COLLECT',
+  GIVE: 'GIVE',
   SET_SPAWN: 'SET_SPAWN',
   SLEEP: 'SLEEP'
 })

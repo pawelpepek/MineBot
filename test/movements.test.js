@@ -4,7 +4,7 @@ const { Vec3 } = require('vec3')
 const { Movements, goals } = require('mineflayer-pathfinder')
 const AStar = require('mineflayer-pathfinder/lib/astar')
 const Move = require('mineflayer-pathfinder/lib/move')
-const { CompanionMovements, isHandOpenable } = require('../src/movements')
+const { CompanionMovements, MiningMovements, isHandOpenable } = require('../src/movements')
 
 const VERSION = '1.21.11'
 const registry = require('prismarine-registry')(VERSION)
@@ -83,6 +83,25 @@ test('paths go straight through a doorway, never diagonally', () => {
 
 test('swimming costs more than walking', () => {
   assert.ok(new CompanionMovements(hutBot('oak_door')).liquidCost > 1)
+})
+
+test('while mining, only natural terrain and the target block may be broken', () => {
+  const movements = new MiningMovements(hutBot('oak_door'))
+  const at = (name, x, properties = {}) => {
+    const block = Block.fromProperties(name, properties, 0)
+    block.position = new Vec3(x, 70, 40)
+    return block
+  }
+  assert.ok(movements.safeToBreak(at('stone', 0)))
+  assert.ok(movements.safeToBreak(at('iron_ore', 1)))
+  assert.ok(!movements.safeToBreak(at('cobblestone', 2)))
+  assert.ok(!movements.safeToBreak(at('oak_planks', 3)))
+  assert.ok(!movements.safeToBreak(at('oak_log', 4)), 'a log is only broken when it is the target')
+  movements.allowedTargets = new Set([new Vec3(4, 70, 40).toString()])
+  assert.ok(movements.safeToBreak(at('oak_log', 4)))
+  assert.ok(movements.safeToBreak(at('oak_leaves', 5, { persistent: false })))
+  assert.ok(!movements.safeToBreak(at('oak_leaves', 6, { persistent: true })), 'placed leaves are part of a build')
+  assert.ok(!new CompanionMovements(hutBot('oak_door')).safeToBreak(at('stone', 0)), 'walking never digs')
 })
 
 test('iron doors stay walls', () => {
