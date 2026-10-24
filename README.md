@@ -2,7 +2,7 @@
 
 A local, voice-controlled companion bot for Minecraft Java Edition, taking commands in Polish. The bot joins a server as a separate player, follows the player, defends them, carries out simple tasks (e.g. collecting wood) and answers by voice. All AI models run locally — no cloud, no API costs.
 
-> Status: stage 2 — a rule-based companion controlled by game chat or push-to-talk voice, answering by voice. Not yet play-tested end to end.
+> Status: stages 1–2 done and play-tested — a rule-based companion controlled by game chat or voice, answering by voice, that can also mine. Next: stage 3, decisions with Basal.
 
 ## Architecture
 
@@ -158,10 +158,15 @@ Only the player named `owner` in `config.json` can give commands. The bot ignore
 | `atakuj`, `zabij` | attacks the nearest hostile mob |
 | `uciekaj` | runs away from the nearest hostile mob |
 | `weź to`, `podnieś`, `łap` | picks up the nearest item lying on the ground (8 blocks) |
-| `ustaw spawn` | walks to the nearest free bed (32 blocks) and sets its respawn point there |
+| `zbierz 16 drewna`, `wykop węgiel`, `zetnij drzewo`, `nakop 10 kamienia` | mines a resource until it has that many more (default 4–16); see below |
+| `daj mi drewno`, `daj mi wszystko` | comes to you and throws you that resource, or everything it collected (not its tools, armor or food) |
+| `ustaw spawn tutaj`, `ustaw spawn tu` | sets its respawn point where you stand (`/spawnpoint`, no bed needed) |
+| `ustaw spawn` | walks to the nearest free bed (32 blocks) and sets its respawn point there; without a usable bed, where you stand |
 | `idź spać`, `śpij` | sleeps in the nearest free bed (at night) |
 
-On its own the bot also fights hostile mobs near you or itself, eats when hungry, and flees at low health or from a warden. When you are too far away to see, it asks the server for your position (`/data get entity` — the bot must be op) and walks there, however far. It can't follow you into another dimension. An item you throw (Q) is taken as a gift — the bot goes and picks it up. It opens wooden doors and gates on its way and closes them behind itself (iron doors stay closed). When you lie down in a bed, it goes to sleep too — otherwise the night couldn't be skipped while the bot is online.
+**Mining.** Resources: drewno, kamień, węgiel, żelazo, miedź, złoto, diamenty, redstone, lapis, ziemia, piasek, żwir, glina; the count can be a number or a word (`pięć`, `stack` = 64). The bot looks within 32 blocks and digs only through natural terrain (stone, dirt, sand, ores…) — never planks, cobblestone, bricks or other building blocks — and takes logs only from trees (natural leaves around them), not from log walls. Stone and ores need a pickaxe: throw it one (Q). It stops when it has enough, finds no more, or its inventory is full; fights and other commands interrupt it and it continues afterwards.
+
+On its own the bot also fights hostile mobs near you or itself, eats when hungry, and flees at low health or from a warden. When you are too far away to see, it asks the server for your position (`/data get entity` — the bot must be op) and walks there, however far. It can't follow you into another dimension. An item you throw (Q) is taken as a gift — the bot goes and picks it up. It opens wooden doors and gates on its way and closes them behind itself (iron doors stay closed), and swims to the nearest bank when it gets stuck in water. When you lie down in a bed, it goes to sleep too — otherwise the night couldn't be skipped while the bot is online.
 
 ## License
 

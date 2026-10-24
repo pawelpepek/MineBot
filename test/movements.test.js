@@ -4,7 +4,7 @@ const { Vec3 } = require('vec3')
 const { Movements, goals } = require('mineflayer-pathfinder')
 const AStar = require('mineflayer-pathfinder/lib/astar')
 const Move = require('mineflayer-pathfinder/lib/move')
-const { CompanionMovements, isHandOpenable } = require('../src/movements')
+const { CompanionMovements, MiningMovements, isHandOpenable } = require('../src/movements')
 
 const VERSION = '1.21.11'
 const registry = require('prismarine-registry')(VERSION)
@@ -66,6 +66,42 @@ test('companion movements plan a path through a closed door', () => {
   const result = findPath(new CompanionMovements(hutBot('oak_door')))
   assert.strictEqual(result.status, 'success')
   assert.ok(result.path.some(node => node.x === 2 && node.y === 64 && node.z === 0), 'path goes through the door')
+})
+
+test('paths go straight through a doorway, never diagonally', () => {
+  const movements = new CompanionMovements(hutBot('oak_door'))
+  const astar = new AStar(new Move(1, 64, 1, 0, 0), movements, new goals.GoalBlock(5, 64, 3), 2000)
+  const result = astar.compute()
+  assert.strictEqual(result.status, 'success')
+  const nodes = [{ x: 1, y: 64, z: 1 }, ...result.path]
+  const door = nodes.findIndex(node => node.x === 2 && node.z === 0)
+  assert.ok(door > 0, 'path goes through the door')
+  for (const [a, b] of [[nodes[door - 1], nodes[door]], [nodes[door], nodes[door + 1]]]) {
+    assert.ok(a.x === b.x || a.z === b.z, `diagonal step ${a.x},${a.z} → ${b.x},${b.z}`)
+  }
+})
+
+test('swimming costs more than walking', () => {
+  assert.ok(new CompanionMovements(hutBot('oak_door')).liquidCost > 1)
+})
+
+test('while mining, only natural terrain and the target block may be broken', () => {
+  const movements = new MiningMovements(hutBot('oak_door'))
+  const at = (name, x, properties = {}) => {
+    const block = Block.fromProperties(name, properties, 0)
+    block.position = new Vec3(x, 70, 40)
+    return block
+  }
+  assert.ok(movements.safeToBreak(at('stone', 0)))
+  assert.ok(movements.safeToBreak(at('iron_ore', 1)))
+  assert.ok(!movements.safeToBreak(at('cobblestone', 2)))
+  assert.ok(!movements.safeToBreak(at('oak_planks', 3)))
+  assert.ok(!movements.safeToBreak(at('oak_log', 4)), 'a log is only broken when it is the target')
+  movements.allowedTargets = new Set([new Vec3(4, 70, 40).toString()])
+  assert.ok(movements.safeToBreak(at('oak_log', 4)))
+  assert.ok(movements.safeToBreak(at('oak_leaves', 5, { persistent: false })))
+  assert.ok(!movements.safeToBreak(at('oak_leaves', 6, { persistent: true })), 'placed leaves are part of a build')
+  assert.ok(!new CompanionMovements(hutBot('oak_door')).safeToBreak(at('stone', 0)), 'walking never digs')
 })
 
 test('iron doors stay walls', () => {

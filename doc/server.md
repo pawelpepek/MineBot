@@ -11,7 +11,7 @@ Everyone plays **Minecraft Java Edition**, so a plain vanilla server is enough �
 | Edition | Java, **vanilla** | Mineflayer is a Java protocol client; vanilla behaves exactly like the normal game (Paper is lighter but changes some mechanics). |
 | Version | **one pinned version** from Mineflayer's tested list — `1.21.11` for now | Block names, entity types and protocol differ between versions. Server, players' clients and the bot use the same version. |
 | `online-mode` | `false` | The bot has no Microsoft account. The server must therefore never be exposed to the internet. |
-| Bot permissions | `/op MineBot` (required) | The bot finds an owner who is out of sight with `/data get entity`, which needs op. Op also lifts spawn protection (which silently blocks digging, placing and opening chests near spawn) and allows test commands (`/give`, `/summon`). |
+| Bot permissions | `/op MineBot` (required) | The bot finds an owner who is out of sight with `/data get entity`, sets its spawn with `/spawnpoint` and shows what it heard with `/tellraw` — all need op. Op also lifts spawn protection (which silently blocks digging, placing and opening chests near spawn) and allows test commands (`/give`, `/summon`). |
 | Network | LAN, port 25565/TCP open in the firewall for the private network | The bot runs on another PC. |
 
 ### Hardware

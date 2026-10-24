@@ -35,6 +35,12 @@ for (const [text, expected] of cases) {
   })
 }
 
+test('"ustaw spawn tutaj" sets the spawn on the spot, not on a bed', () => {
+  assert.deepStrictEqual(parseCommand('ustaw spawn tutaj'), { action: ACTIONS.SET_SPAWN, params: { here: true } })
+  assert.deepStrictEqual(parseCommand('Ustaw sobie spawn tu!'), { action: ACTIONS.SET_SPAWN, params: { here: true } })
+  assert.deepStrictEqual(parseCommand('ustaw spawn'), { action: ACTIONS.SET_SPAWN, params: {} })
+})
+
 test('unknown text is not a command', () => {
   assert.strictEqual(parseCommand('jaka ładna pogoda'), null)
   assert.strictEqual(parseCommand(''), null)

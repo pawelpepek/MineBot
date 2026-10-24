@@ -10,8 +10,9 @@ MAX_GAIN = 30  # quiet mics get boosted before Whisper, but not noise into nonse
 # Expected words, passed to Whisper as a prompt: small models misrecognize far less with it.
 VOCABULARY = (
     "Polecenia dla bota: chodź, za mną, chodź tu, do mnie, wróć, stój, stop, przestań, zostań, czekaj, "
-    "broń mnie, atakuj, zabij, uciekaj, weź to, podnieś, łap, ustaw spawn, idź spać, śpij. "
-    "Zombie, szkielet, creeper, pająk, drewno, kamień."
+    "broń mnie, atakuj, zabij, uciekaj, weź to, podnieś, łap, ustaw spawn tutaj, idź spać, śpij, "
+    "zbierz, wykop, zetnij, daj mi. "
+    "Zombie, szkielet, creeper, pająk, drewno, kamień, węgiel, żelazo, miedź, złoto, diamenty, ziemia, piasek."
 )
 
 
