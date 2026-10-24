@@ -1,5 +1,6 @@
 // Starts the bot and the voice service together, with prefixed output; Ctrl+C stops both.
 // When the voice service runs on the player's PC (voice.remote), starts the bot and the recognizer.
+// Voice is optional: if it dies, the bot keeps playing without it (doc/architecture.md#processes).
 //   npm run play
 const { spawn } = require('child_process')
 const fs = require('fs')
@@ -19,11 +20,12 @@ if (voiceHere && !fs.existsSync(python)) {
 }
 
 const children = [
-  start('bot', process.execPath, ['index.js']),
-  voiceHere && start(voice.remote ? 'recognizer' : 'voice', python, ['-u', path.join('voice', voiceScript)])
+  start('bot', process.execPath, ['index.js'], true),
+  voiceHere && start(voice.remote ? 'recognizer' : 'voice', python, ['-u', path.join('voice', voiceScript)], false)
 ].filter(Boolean)
 
-function start (name, command, args) {
+// essential: when this process exits, everything stops.
+function start (name, command, args, essential) {
   const child = spawn(command, args, { cwd: root, env: { ...process.env, PYTHONIOENCODING: 'utf-8' } })
   const prefix = line => `[${name}] ${line}`
   for (const stream of [child.stdout, child.stderr]) {
@@ -37,7 +39,8 @@ function start (name, command, args) {
   }
   child.on('exit', code => {
     console.log(prefix(`exited (${code})`))
-    stopAll()
+    if (essential) stopAll()
+    else if (!stopping && code !== 0) console.log(prefix('the bot keeps running without voice; restart `npm run play` to get it back'))
   })
   return child
 }

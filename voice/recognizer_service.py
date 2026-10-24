@@ -31,22 +31,30 @@ async def serve(config, recognizer):
             async with connect(url, max_size=None) as socket:
                 print("Connected to the bot, waiting for speech")
                 async for raw in socket:
-                    message = json.loads(raw)
-                    if message.get("type") != "audio":
-                        continue
-                    audio = np.frombuffer(base64.b64decode(message["pcm"]), dtype=np.int16).astype(np.float32) / 32768
-                    started = time.perf_counter()
-                    text = await asyncio.to_thread(recognizer.transcribe, audio)
-                    took = time.perf_counter() - started
-                    print(f"Heard ({len(audio) / WHISPER_RATE:.1f} s audio, {took:.2f} s): {text!r}")
-                    if text:
-                        await socket.send(json.dumps({"type": "utterance", "text": text, "mode": message.get("mode"),
-                                                      "recognizeSeconds": round(took, 2)}, ensure_ascii=False))
+                    try:
+                        await recognize(socket, recognizer, json.loads(raw))
+                    except ConnectionClosed:
+                        raise
+                    except Exception as error:  # e.g. out of GPU memory: skip this utterance, keep serving
+                        print(f"Could not recognize speech: {error!r}")
         except InvalidStatus as error:
             print(f"The bot refused the connection ({error.response.status_code})")
         except (OSError, ConnectionClosed):
             pass  # bot not running (yet), or restarted
         await asyncio.sleep(RECONNECT_S)
+
+
+async def recognize(socket, recognizer, message):
+    if message.get("type") != "audio":
+        return
+    audio = np.frombuffer(base64.b64decode(message["pcm"]), dtype=np.int16).astype(np.float32) / 32768
+    started = time.perf_counter()
+    text = await asyncio.to_thread(recognizer.transcribe, audio)
+    took = time.perf_counter() - started
+    print(f"Heard ({len(audio) / WHISPER_RATE:.1f} s audio, {took:.2f} s): {text!r}")
+    if text:
+        await socket.send(json.dumps({"type": "utterance", "text": text, "mode": message.get("mode"),
+                                      "recognizeSeconds": round(took, 2)}, ensure_ascii=False))
 
 
 def main():

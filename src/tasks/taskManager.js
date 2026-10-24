@@ -141,8 +141,9 @@ class TaskManager {
 
   finishRunning () {
     if (this.running.task && this.queue[0] === this.running.task) this.queue.shift()
-    this.running = null
-    this.runningKey = null
+    // A finished behavior still holds things only stop() releases: event listeners, a pvp target
+    // (pvp ignores attack() on the same entity while it is set), a pathfinder goal.
+    this.stopRunning()
   }
 
   stopRunning () {

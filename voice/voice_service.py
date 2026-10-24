@@ -101,19 +101,26 @@ class VoiceService:
 
     def process_forever(self):
         while True:
-            audio = to_whisper(self.utterances.get(), self.rate)
-            if len(audio) < MIN_SPEECH_S * WHISPER_RATE:
-                continue
-            if self.recognizer is None:
-                pcm = (np.clip(audio, -1, 1) * 32767).astype("<i2").tobytes()
-                self.send_soon({"type": "audio", "pcm": base64.b64encode(pcm).decode("ascii"), "mode": self.mode})
-                print(f"Sent {len(audio) / WHISPER_RATE:.1f} s of speech to the bot")
-                continue
-            started = time.perf_counter()
-            text = self.recognizer.transcribe(audio)
-            print(f"Heard ({len(audio) / WHISPER_RATE:.1f} s audio, {time.perf_counter() - started:.2f} s): {text!r}")
-            if text:
-                self.send_soon({"type": "utterance", "text": text, "mode": self.mode})
+            utterance = self.utterances.get()
+            try:
+                self.process(utterance)
+            except Exception as error:  # an exception here would end the thread and leave the service deaf
+                print(f"Could not handle speech: {error!r}")
+
+    def process(self, utterance):
+        audio = to_whisper(utterance, self.rate)
+        if len(audio) < MIN_SPEECH_S * WHISPER_RATE:
+            return
+        if self.recognizer is None:
+            pcm = (np.clip(audio, -1, 1) * 32767).astype("<i2").tobytes()
+            self.send_soon({"type": "audio", "pcm": base64.b64encode(pcm).decode("ascii"), "mode": self.mode})
+            print(f"Sent {len(audio) / WHISPER_RATE:.1f} s of speech to the bot")
+            return
+        started = time.perf_counter()
+        text = self.recognizer.transcribe(audio)
+        print(f"Heard ({len(audio) / WHISPER_RATE:.1f} s audio, {time.perf_counter() - started:.2f} s): {text!r}")
+        if text:
+            self.send_soon({"type": "utterance", "text": text, "mode": self.mode})
 
     def send_soon(self, message):
         asyncio.run_coroutine_threadsafe(self.send(message), self.loop)
@@ -138,9 +145,12 @@ class VoiceService:
                     self.socket = socket
                     print(f"Connected to the bot at {address}")
                     async for raw in socket:
-                        message = json.loads(raw)
-                        if message.get("type") == "say":
-                            await asyncio.to_thread(self.speak, message["key"], message["text"])
+                        try:
+                            message = json.loads(raw)
+                            if message.get("type") == "say":
+                                await asyncio.to_thread(self.speak, message["key"], message["text"])
+                        except Exception as error:  # a reply that fails to play must not end the service
+                            print(f"Could not play a reply: {error!r}")
             except InvalidStatus as error:
                 print(f"The bot refused the connection ({error.response.status_code}) - "
                       "voice.token must be the same in both config.json files.")
