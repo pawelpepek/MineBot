@@ -19,4 +19,18 @@ function createSay (bot, onSay = () => {}) {
   }
 }
 
-module.exports = { createSay }
+const MAX_HEARD_LENGTH = 100 // the whole /tellraw command must fit the 256-character chat limit
+
+// Shows the owner — only them, in gray — what the voice service heard, so misrecognitions are visible.
+// Uses /tellraw, which needs the bot to be op.
+function tellHeard (bot, owner, text, understood) {
+  const heard = text.length > MAX_HEARD_LENGTH ? text.slice(0, MAX_HEARD_LENGTH) + '…' : text
+  const message = [
+    { text: '[głos] ', color: 'dark_gray' },
+    { text: heard, color: 'gray', italic: true },
+    understood ? '' : { text: ' (?)', color: 'dark_gray' }
+  ]
+  bot.chat(`/tellraw ${owner} ${JSON.stringify(message)}`)
+}
+
+module.exports = { createSay, tellHeard }

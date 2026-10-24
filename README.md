@@ -110,14 +110,22 @@ Settings in `config.json` → `voice`:
 | `pushToTalkKey` | `"v"` | key for push-to-talk mode |
 | `inputDevice` | `null` | microphone number or name from `mic_check.py`; `null` = system default |
 | `vadThreshold` | `0.0015` | minimum loudness that counts as speech; raise it if the bot reacts to noise |
-| `remote`, `botHost`, `token` | `false`, `"127.0.0.1"`, `null` | voice service on another PC — see below |
-| `whisperModel`, `piperVoice`, `port`, `enabled` | | speech models, link port, voice on/off |
+| `remote`, `botHost`, `token`, `recognizeOn` | `false`, `"127.0.0.1"`, `null`, `"here"` | voice service on another PC — see below |
+| `whisperModel`, `whisperDevice` | `"small"`, `"auto"` | Whisper model; `auto` = GPU when the CUDA libraries are installed (`voice/requirements-gpu.txt`), else CPU |
+| `piperVoice`, `port`, `enabled` | | reply voice, link port, voice on/off |
+
+What the voice service heard is shown in your game chat, in gray, only to you (`[głos] chodź za mną`; `(?)` when it wasn't a command).
+
+**GPU:** on an NVIDIA card recognition takes ~0.1 s instead of ~1.3 s on the CPU (RTX 3060 vs i5-11400F, Whisper small). Install the CUDA libraries (~2 GB) into the venv on the PC that recognizes speech:
+```bash
+voice/.venv/Scripts/python -m pip install -r voice/requirements-gpu.txt
+```
 
 #### Bot and player on different PCs
 
-When the bot runs on one PC and you play on another, the voice service runs on **your** PC and connects to the bot over the LAN, with a shared password.
+When the bot runs on one PC and you play on another, the voice service runs on **your** PC (microphone, speakers) and connects to the bot over the LAN, with a shared password. Speech can be recognized on the bot's PC — use that when it has the better GPU/CPU: your PC then only records and plays.
 
-On the **bot's PC**, in `config.json`:
+On the **bot's PC**: the voice venv with the GPU libraries (steps above), and in `config.json`:
 ```json
 "voice": { "remote": true, "token": "some-long-random-password" }
 ```
@@ -125,11 +133,11 @@ and allow the link through the firewall (PowerShell as administrator; `<player-P
 ```powershell
 New-NetFirewallRule -DisplayName "MineBot voice" -Direction Inbound -Protocol TCP -LocalPort 8765 -RemoteAddress <player-PC-IP> -Action Allow
 ```
-Start the bot with `npm run play` — it starts the bot only.
+Start with `npm run play` — it starts the bot and the speech recognizer (`voice/recognizer_service.py`).
 
-On **your PC**: the repo, Python 3.12 and the voice venv (steps 1–3 above), and in `config.json`:
+On **your PC**: the repo, Python 3.12 and the voice venv (steps 1–3 above; no GPU libraries needed), and in `config.json`:
 ```json
-"voice": { "botHost": "<bot-PC-IP>", "token": "the same password" }
+"voice": { "botHost": "<bot-PC-IP>", "token": "the same password", "recognizeOn": "bot" }
 ```
 Then start the voice service:
 ```bash

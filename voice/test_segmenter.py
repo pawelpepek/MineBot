@@ -37,7 +37,7 @@ class SpeechSegmenterTest(unittest.TestCase):
         lengths = run(SpeechSegmenter(RATE), audio)
         self.assertEqual(len(lengths), 2)
         # speech + pre-roll + trailing silence
-        self.assertAlmostEqual(lengths[0], 0.8 + 0.3 + 0.7, delta=0.25)
+        self.assertAlmostEqual(lengths[0], 0.8 + 0.3 + 0.5, delta=0.25)
 
     def test_a_short_pause_inside_a_command_does_not_split_it(self):
         audio = np.concatenate([noise(1), tone(0.4), noise(0.3, seed=1), tone(0.4), noise(1.5, seed=2)])

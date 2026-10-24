@@ -81,13 +81,13 @@ Estimates; verify with `nvidia-smi` and Task Manager once things run together.
 | | LLM ~4B, Q4 (later) | ~3–4 GB |
 | CPU / RAM (16 GB) | Windows + browser | ~4 GB |
 | | Minecraft client | ~4 GB |
-| | Whisper small (int8, CPU) | ~1 GB, ~1 s per short command |
+| | Whisper small (int8_float16, GPU) | ~1 GB VRAM, ~0.12 s per short command |
 | | `basal-serve` process | ~1–2 GB |
 | | Bot (Node.js) | ~0.2 GB |
 
 Decisions:
 
 - **Basal on GPU.** On CPU a decision takes ~0.5–2 s — too slow for combat. `fast` mode needs sm80+; if it doesn't run on Windows, use WSL2 or `llamacpp` mode.
-- **Whisper on CPU** to keep VRAM free. Move to GPU (`large-v3-turbo`, ~1.5–2 GB) only if recognition is too poor.
+- **Whisper on the GPU** (changed from CPU after the first in-game test: ~1.3 s per command on the CPU felt too slow, the GPU takes ~0.12 s). The Minecraft client runs on the player's PC in our setup, so the bot PC's 12 GB VRAM has room. `large-v3-turbo` (~0.28 s) remains an option if accuracy is too poor.
 - **LLM ~4B.** 7–8B Q4 fits only barely; 11B+ does not.
 - **RAM is the tighter limit.** Don't run the Minecraft server on the bot PC.

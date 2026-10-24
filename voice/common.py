@@ -19,10 +19,29 @@ DEFAULTS = {
     "mode": "always",
     "pushToTalkKey": "v",
     "vadThreshold": 0.0015,
+    "recognizeOn": "here",
     "whisperModel": "small",
+    "whisperDevice": "auto",
     "piperVoice": "pl_PL-gosia-medium",
     "inputDevice": None,
 }
+
+
+def enable_cuda_dlls():
+    """Makes the pip-installed CUDA libraries (nvidia-cublas-cu12, nvidia-cudnn-cu12) findable on Windows.
+
+    CTranslate2 loads them by name at runtime, so their folders must be on PATH before faster_whisper
+    is imported. Does nothing when they aren't installed (CPU-only setup).
+    """
+    import os
+    import site
+
+    for packages in site.getsitepackages():
+        for library in ("cublas", "cudnn"):
+            folder = Path(packages) / "nvidia" / library / "bin"
+            if folder.is_dir():
+                os.environ["PATH"] = str(folder) + os.pathsep + os.environ["PATH"]
+                os.add_dll_directory(str(folder))
 
 
 def load_voice_config():

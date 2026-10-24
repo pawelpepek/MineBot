@@ -29,6 +29,38 @@ test('utterances reach the handler and replies reach the voice service', async (
   link.close()
 })
 
+test('audio from the voice service goes to the recognizer, its text comes back as an utterance', async () => {
+  const link = createVoiceLink({ port: 0, remote: true, token: 'secret' })
+  const heard = []
+  link.setUtteranceHandler((text, { mode }) => heard.push([text, mode]))
+  await once(link.server, 'listening')
+  const url = `ws://127.0.0.1:${link.server.address().port}/?token=secret`
+
+  const recognizer = new WebSocket(`${url}&role=recognizer`)
+  const player = new WebSocket(url)
+  await Promise.all([once(recognizer, 'open'), once(player, 'open')])
+  await new Promise(resolve => setImmediate(resolve))
+
+  const forwarded = once(recognizer, 'message')
+  player.send(JSON.stringify({ type: 'audio', pcm: 'AAAA', mode: 'always' }))
+  const [audio] = await forwarded
+  assert.deepStrictEqual(JSON.parse(audio), { type: 'audio', pcm: 'AAAA', mode: 'always' })
+
+  recognizer.send(JSON.stringify({ type: 'utterance', text: 'stój', mode: 'always' }))
+  const reply = once(player, 'message')
+  let recognizerGotReply = false
+  recognizer.on('message', () => { recognizerGotReply = true })
+  await new Promise(resolve => setTimeout(resolve, 20))
+  link.say('stopping', 'Stoję.')
+  await reply
+  assert.deepStrictEqual(heard, [['stój', 'always']])
+  assert.strictEqual(recognizerGotReply, false, 'replies are for the player, not the recognizer')
+
+  recognizer.close()
+  player.close()
+  link.close()
+})
+
 test('on the LAN the token is required', async () => {
   assert.throws(() => createVoiceLink({ port: 0, remote: true }), /voice.token/)
 

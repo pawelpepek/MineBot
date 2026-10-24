@@ -16,7 +16,9 @@ const DEFAULTS = {
     mode: 'always',
     pushToTalkKey: 'v',
     vadThreshold: 0.0015,
+    recognizeOn: 'here', // voice side: 'here' or 'bot' (send audio to the bot's PC, see recognizer_service.py)
     whisperModel: 'small',
+    whisperDevice: 'auto', // 'auto' (GPU if CUDA libraries are installed), 'cuda' or 'cpu'
     piperVoice: 'pl_PL-gosia-medium',
     inputDevice: null
   }

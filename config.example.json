@@ -16,7 +16,9 @@
     "mode": "always",
     "pushToTalkKey": "v",
     "vadThreshold": 0.0015,
+    "recognizeOn": "here",
     "whisperModel": "small",
+    "whisperDevice": "auto",
     "piperVoice": "pl_PL-gosia-medium",
     "inputDevice": null
   },

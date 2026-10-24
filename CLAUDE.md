@@ -38,7 +38,7 @@ For Mineflayer API questions use the `mineflayer` skill (`.claude/skills/minefla
 - Every behavior must be interruptible and, where it makes sense, resumable.
 - Keep the decision layer behind an interface so rules and Basal are interchangeable and can be compared.
 - Prefer existing Mineflayer plugins (pathfinder, pvp, collectblock); write custom code only for edge cases.
-- Resource budget: Basal on GPU, Whisper on CPU, LLM at most ~4B. Don't propose larger models without checking VRAM/RAM.
+- Resource budget: Basal and Whisper (small, ~1 GB) on the bot PC's GPU — Whisper on the CPU was too slow (~1.3 s per command); LLM at most ~4B. Don't propose larger models without checking VRAM/RAM.
 
 ## Order of work
 

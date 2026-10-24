@@ -1,5 +1,5 @@
 // Starts the bot and the voice service together, with prefixed output; Ctrl+C stops both.
-// When the voice service runs on another PC (voice.remote), starts the bot only.
+// When the voice service runs on the player's PC (voice.remote), starts the bot and the recognizer.
 //   npm run play
 const { spawn } = require('child_process')
 const fs = require('fs')
@@ -10,16 +10,17 @@ const root = path.join(__dirname, '..')
 const python = path.join(root, 'voice', '.venv', 'Scripts', 'python.exe')
 const { voice } = loadConfig()
 
-let voiceHere = voice.enabled && !voice.remote
-if (voice.remote) console.log('Voice service runs on the player\'s PC (voice.remote) - starting the bot only.')
+// voice.remote: the voice service runs on the player's PC, this PC only recognizes its speech.
+const voiceScript = voice.remote ? 'recognizer_service.py' : 'voice_service.py'
+let voiceHere = voice.enabled
 if (voiceHere && !fs.existsSync(python)) {
-  console.log('Voice service not set up - see "Voice" in README.md. Starting the bot only.')
+  console.log('Voice not set up - see "Voice" in README.md. Starting the bot only.')
   voiceHere = false
 }
 
 const children = [
   start('bot', process.execPath, ['index.js']),
-  voiceHere && start('voice', python, ['-u', path.join('voice', 'voice_service.py')])
+  voiceHere && start(voice.remote ? 'recognizer' : 'voice', python, ['-u', path.join('voice', voiceScript)])
 ].filter(Boolean)
 
 function start (name, command, args) {

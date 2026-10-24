@@ -1,0 +1,4 @@
+# CUDA libraries for Whisper on an NVIDIA GPU (~2 GB). Only on the PC that recognizes speech:
+#   voice/.venv/Scripts/python -m pip install -r voice/requirements-gpu.txt
+nvidia-cublas-cu12==12.9.2.10
+nvidia-cudnn-cu12==9.27.0.42

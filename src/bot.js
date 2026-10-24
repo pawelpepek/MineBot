@@ -1,7 +1,7 @@
 const mineflayer = require('mineflayer')
 const { pathfinder } = require('mineflayer-pathfinder')
 const pvp = require('mineflayer-pvp').plugin
-const { createSay } = require('./chat')
+const { createSay, tellHeard } = require('./chat')
 const { RuleDecider } = require('./decision/ruleDecider')
 const { TaskManager } = require('./tasks/taskManager')
 const { logCommand } = require('./commandLog')
@@ -86,11 +86,12 @@ function createBot (config, voice = null) {
   // Speech counts as the owner's: the voice service runs on the owner's PC.
   // With push-to-talk every utterance is meant for the bot, so it says when it didn't understand;
   // when always listening it hears conversation too, and stays quiet about anything that isn't a command.
-  voice?.setUtteranceHandler((text, { mode }) => {
-    console.log(`[voice] ${text}`)
+  voice?.setUtteranceHandler((text, { mode, recognizeSeconds }) => {
+    console.log(`[voice] ${text}${recognizeSeconds !== undefined ? ` (recognized in ${recognizeSeconds} s)` : ''}`)
     if (!bot.entity) return
     const pushToTalk = mode === 'push-to-talk'
     const actions = handleCommand('voice', config.owner, text, pushToTalk)
+    tellHeard(bot, config.owner, text, actions.length > 0)
     if (actions.length === 0 && pushToTalk) say('didntUnderstand')
   })
 

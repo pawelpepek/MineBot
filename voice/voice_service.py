@@ -1,15 +1,19 @@
-"""Voice service: microphone → Whisper → bot, and bot replies → speakers. See doc/voice.md.
+"""Voice service: microphone → speech recognition → bot, and bot replies → speakers. See doc/voice.md.
 
-Two modes (voice.mode in config.json):
+Runs on the PC with the player's microphone and speakers. Two listening modes (voice.mode):
   "always"        listens all the time and cuts speech into utterances by loudness (default)
   "push-to-talk"  records only while voice.pushToTalkKey (default V) is held
-Runs on the PC with the player's microphone and speakers. Talks to the bot over
-ws://<voice.botHost>:<voice.port>/?token=<voice.token> (src/voiceLink.js):
-    → {"type": "utterance", "text": ..., "mode": ...}    ← {"type": "say", "key": ..., "text": ...}
+Recognition (voice.recognizeOn):
+  "here"  Whisper runs in this process
+  "bot"   the audio goes to the bot's PC, where recognizer_service.py runs Whisper on the GPU
+Talks to the bot over ws://<voice.botHost>:<voice.port>/?token=<voice.token> (src/voiceLink.js):
+    → {"type": "utterance", "text", "mode"} or {"type": "audio", "pcm", "mode"}
+    ← {"type": "say", "key", "text"}
 
     voice\\.venv\\Scripts\\python voice\\voice_service.py
 """
 import asyncio
+import base64
 import json
 import queue
 import sys
@@ -20,46 +24,30 @@ from urllib.parse import quote
 import numpy as np
 import sounddevice as sd
 import soundfile as sf
-from faster_whisper import WhisperModel
 from websockets.asyncio.client import connect
 from websockets.exceptions import ConnectionClosed, InvalidStatus
 
-from common import MODELS_DIR, load_piper, load_voice_config, render_clip
+from common import load_piper, load_voice_config, render_clip
 from segmenter import SpeechSegmenter
+from speech import MIN_SPEECH_S, WHISPER_RATE, to_whisper
 
-WHISPER_RATE = 16000
-MIN_SPEECH_S = 0.3
 RECONNECT_S = 3
 BLOCK_S = 0.03
 ECHO_TAIL_S = 0.4  # keep ignoring the mic a moment after the bot stops talking
-MAX_GAIN = 30  # quiet mics get boosted before Whisper, but not noise into nonsense
-
-# Expected words, passed to Whisper as a prompt: small models misrecognize far less with it.
-VOCABULARY = (
-    "Polecenia dla bota: chodź, za mną, chodź tu, do mnie, wróć, stój, stop, przestań, zostań, czekaj, "
-    "broń mnie, atakuj, zabij, uciekaj, weź to, podnieś, łap, ustaw spawn, idź spać, śpij. "
-    "Zombie, szkielet, creeper, pająk, drewno, kamień."
-)
-
-
-def to_whisper(audio, rate):
-    """Mono float32 at the mic's rate → 16 kHz, peak-normalized."""
-    if rate != WHISPER_RATE:
-        positions = np.linspace(0, len(audio) - 1, int(len(audio) * WHISPER_RATE / rate))
-        audio = np.interp(positions, np.arange(len(audio)), audio)
-    peak = float(np.abs(audio).max()) if len(audio) else 0.0
-    if peak > 0:
-        audio = audio * min(MAX_GAIN, 0.9 / peak)
-    return audio.astype(np.float32)
 
 
 class VoiceService:
     def __init__(self, config):
         self.config = config
         self.mode = config["mode"]
-        print(f"Loading Whisper '{config['whisperModel']}' (first run downloads it)...")
-        self.whisper = WhisperModel(config["whisperModel"], device="cpu", compute_type="int8",
-                                    download_root=str(MODELS_DIR / "whisper"))
+        self.recognizer = None
+        if config["recognizeOn"] == "here":
+            from speech import Recognizer
+            print(f"Loading Whisper '{config['whisperModel']}' (first run downloads it)...")
+            self.recognizer = Recognizer(config["whisperModel"], config["whisperDevice"])
+            print(f"Whisper runs on the {self.recognizer.device.upper()}")
+        else:
+            print("Speech is recognized on the bot's PC")
         print(f"Loading Piper voice '{config['piperVoice']}'...")
         self.piper = load_piper(config["piperVoice"])
 
@@ -109,22 +97,26 @@ class VoiceService:
         if self.chunks:
             self.utterances.put(np.concatenate(self.chunks))
 
-    # --- recognition (worker thread, one utterance at a time) ---
+    # --- each utterance: recognize here, or ship the audio to the bot (worker thread) ---
 
-    def recognize_forever(self):
+    def process_forever(self):
         while True:
             audio = to_whisper(self.utterances.get(), self.rate)
             if len(audio) < MIN_SPEECH_S * WHISPER_RATE:
                 continue
+            if self.recognizer is None:
+                pcm = (np.clip(audio, -1, 1) * 32767).astype("<i2").tobytes()
+                self.send_soon({"type": "audio", "pcm": base64.b64encode(pcm).decode("ascii"), "mode": self.mode})
+                print(f"Sent {len(audio) / WHISPER_RATE:.1f} s of speech to the bot")
+                continue
             started = time.perf_counter()
-            segments, _ = self.whisper.transcribe(audio, language="pl", initial_prompt=VOCABULARY, beam_size=5,
-                                                  vad_filter=True, condition_on_previous_text=False,
-                                                  without_timestamps=True)
-            text = "".join(segment.text for segment in segments).strip()
-            print(f"Heard ({len(audio) / WHISPER_RATE:.1f} s audio, {time.perf_counter() - started:.1f} s): {text!r}")
+            text = self.recognizer.transcribe(audio)
+            print(f"Heard ({len(audio) / WHISPER_RATE:.1f} s audio, {time.perf_counter() - started:.2f} s): {text!r}")
             if text:
-                message = {"type": "utterance", "text": text, "mode": self.mode}
-                asyncio.run_coroutine_threadsafe(self.send(message), self.loop)
+                self.send_soon({"type": "utterance", "text": text, "mode": self.mode})
+
+    def send_soon(self, message):
+        asyncio.run_coroutine_threadsafe(self.send(message), self.loop)
 
     # --- bot link (asyncio thread) ---
 
@@ -142,7 +134,7 @@ class VoiceService:
         print(f"Connecting to the bot at {address}...")
         while True:
             try:
-                async with connect(url) as socket:
+                async with connect(url, max_size=None) as socket:
                     self.socket = socket
                     print(f"Connected to the bot at {address}")
                     async for raw in socket:
@@ -173,7 +165,7 @@ def main():
     stream = sd.InputStream(samplerate=service.rate, channels=1, dtype="float32", device=service.device,
                             blocksize=int(service.rate * BLOCK_S), callback=service.on_audio)
     stream.start()
-    threading.Thread(target=service.recognize_forever, daemon=True).start()
+    threading.Thread(target=service.process_forever, daemon=True).start()
     if service.mode == "push-to-talk":
         import keyboard
         key = config["pushToTalkKey"]

@@ -15,7 +15,7 @@ CALIBRATION_MS = 500
 
 
 class SpeechSegmenter:
-    def __init__(self, rate, min_threshold=0.0015, factor=4.0, start_ms=120, end_silence_ms=700,
+    def __init__(self, rate, min_threshold=0.0015, factor=4.0, start_ms=120, end_silence_ms=500,
                  max_ms=8000, pre_roll_ms=300):
         self.rate = rate
         self.min_threshold = min_threshold
