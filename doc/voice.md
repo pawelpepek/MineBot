@@ -2,9 +2,32 @@
 
 Speech input (player → bot) and speech output (bot → player). What happens to the recognized text is in [command-tree.md](command-tree.md).
 
+## Implementation
+
+```
+voice/voice_service.py (Python 3.12)                       bot (Node.js)
+  mic → segmenter (or hold V) → Whisper small (CPU) ── utterance ─▶ src/voiceLink.js → decider → tasks
+  speakers ◀── Piper clip (cached per text) ◀────────── say ────── say(key) → also game chat
+```
+
+- **Modes** (`voice.mode`): `always` (default) listens continuously; `push-to-talk` records only while V is held. Push-to-talk turned out to be impractical while playing, so always-on is the default.
+- **Always-on segmentation** (`voice/segmenter.py`): 30 ms blocks; the noise floor is the 20th percentile of the last 3 s of level while idle (so steady game audio or a fan counts as noise), after 0.5 s of calibration. Speech starts after 120 ms above max(`vadThreshold`, 4 × noise floor) and ends after 700 ms below it, max 8 s, with 300 ms of pre-roll. Whisper's VAD then drops segments with no speech; the parser ignores everything that isn't a command.
+- **In always-on mode** the bot stays quiet about non-commands (no "Nie rozumiem.") and only logs utterances that were commands — it hears conversation in the room, which shouldn't end up in `logs/`.
+- **No echo:** the mic is ignored while the bot's reply plays and 0.4 s after. In push-to-talk mode pressing V cuts the bot off instead.
+- **Quiet mics:** each utterance is peak-normalized (max 30× gain) before Whisper. `voice/mic_check.py` records all microphones at once and prints their levels to pick `voice.inputDevice`.
+- **Tests:** `voice/test_segmenter.py` (`voice/.venv/Scripts/python -m unittest discover voice`). Streaming four Piper commands with pauses and noise through the segmenter and Whisper recognized all four, also at 1/20 of the volume.
+
+- **Where it runs:** the voice service belongs on the PC with the player's microphone and speakers. In our setup that is **not** the bot's PC: the player sits at the server PC, the bot runs on the son's PC. So the bot listens on the LAN (`voice.remote: true` → `0.0.0.0:8765`) and the voice service connects to `voice.botHost`. A shared `voice.token` (query parameter) is required in that mode — otherwise anyone on the network could give the bot commands; wrong tokens get HTTP 401. Whisper then runs on the player's PC's CPU.
+- **Link:** WebSocket, port 8765. The bot is the server (`src/voiceLink.js`) and keeps it open across reconnects to Minecraft; the voice service connects and retries every 3 s. Messages: `{"type": "utterance", "text"}` in, `{"type": "say", "key", "text"}` out.
+- **Recognition:** the microphone is recorded at its own rate and resampled to 16 kHz; `beam_size=5`, `language="pl"`, VAD on, vocabulary as `initial_prompt`. An utterance that isn't a command gets "Nie rozumiem."; every utterance is logged with `source: "voice"`.
+- **Replies:** `voice/clips/<key>/<sha1 of text>.wav`, rendered by Piper (`pl_PL-gosia-medium`). `voice/generate_clips.py` pre-renders all messages from `src/messages.js`; anything else (e.g. "Uwaga, zombie!" with the mob's name) is rendered on first use and cached. Editing a message changes its hash, so it gets re-rendered.
+- **No talking into the mic:** pressing push-to-talk stops the bot's playback, and the bot doesn't start a reply while recording.
+- **Python 3.12** because faster-whisper (via `av`, `ctranslate2`) and Piper (`onnxruntime`) have no wheels for 3.15 yet; the venv lives in `voice/.venv` (git-ignored, like `voice/models/` and `voice/clips/`).
+- **First measurements** (Piper's voice fed to Whisper small, 11 commands): 8–9 recognized, ~1.3 s each on the i5-11400F; Whisper loads in ~5 s once downloaded. Misses were short single words ("Stój" → "Soj", "Broń mnie" → "Ponie mnie", "Zabij tego" → "Zabitego"); without the vocabulary prompt "Atakuj" became "A tak, kwi". A real voice still has to be measured — then decide about `large-v3-turbo`.
+
 ## Input: speech to text
 
-- **Push-to-talk** (a key held while speaking). The microphone also hears game audio, the bot's own voice and other people in the room — always-on listening would trigger false commands. A wake word is a possible later alternative.
+- **Always-on listening by default, push-to-talk as an option.** The microphone also hears game audio, the bot's own voice and other people in the room; that is handled by the adaptive noise floor, muting during the bot's replies, and acting only on recognized commands. Remaining risk: a command word said to someone else in the room ("stój!") is obeyed. A wake word ("Bot, …") is the fix if that becomes a problem.
 - **Whisper** via `faster-whisper`, model `small`, int8 on CPU: ~1 GB RAM, ~1 s for a 2–3 s command. Switch to `large-v3-turbo` (GPU, ~1.5–2 GB VRAM) only if recognition is too poor.
 - **Vocabulary hint** — pass expected words through `initial_prompt` ("chodź, stój, atakuj, wróć, uciekaj, zombie, drewno, …"); small models misrecognize far less with it.
 - Basal tolerates small recognition errors: it picks the closest option, not an exact string match.
@@ -23,7 +46,7 @@ Audio plays from the speakers of the PC where the player sits (the bot PC). Mine
 | **Piper** (local TTS, Polish voices) | dynamic replies ("Zebrałem 12 z 16 drewna"), LLM output | CPU, ~100 MB RAM, faster than real time |
 | Windows voice (e.g. Paulina) | fallback | minimal, sounds robotic |
 
-- Clips are generated once with Piper (or recorded by hand) into `voices/<reply-id>/*.wav`; several variants per reply, picked at random.
+- Clips are generated with Piper into `voice/clips/<key>/` (see [Implementation](#implementation)); several variants per reply, picked at random, and hand-recorded clips are possible later.
 - Replies are short — "Atakuję!", not "Dobrze, już atakuję tego zombie".
 - Piper live is added only when a reply contains variable content.
 

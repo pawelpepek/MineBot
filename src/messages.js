@@ -1,6 +1,7 @@
 // Everything the bot says in game chat. Polish, short.
 module.exports = {
   greeting: 'Cześć! MineBot gotowy do drogi.',
+  didntUnderstand: 'Nie rozumiem.',
   following: 'Idę za tobą.',
   staying: 'Czekam tutaj.',
   stopping: 'Stoję.',

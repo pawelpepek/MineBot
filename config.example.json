@@ -7,6 +7,19 @@
   "bot": {
     "username": "MineBot"
   },
+  "voice": {
+    "enabled": true,
+    "remote": false,
+    "botHost": "127.0.0.1",
+    "token": null,
+    "port": 8765,
+    "mode": "always",
+    "pushToTalkKey": "v",
+    "vadThreshold": 0.0015,
+    "whisperModel": "small",
+    "piperVoice": "pl_PL-gosia-medium",
+    "inputDevice": null
+  },
   "owner": "Steve",
   "players": ["Steve", "Alex"]
 }

@@ -5,7 +5,21 @@ const CONFIG_PATH = path.join(__dirname, '..', 'config.json')
 
 const DEFAULTS = {
   server: { port: 25565, version: '1.21.11' },
-  bot: { username: 'MineBot' }
+  bot: { username: 'MineBot' },
+  // Also read by voice/voice_service.py — keep the defaults in sync.
+  voice: {
+    enabled: true,
+    remote: false, // bot side: the voice service runs on another PC (the player's) → listen on the LAN
+    botHost: '127.0.0.1', // voice side: where the bot runs
+    token: null, // shared secret, required when remote
+    port: 8765,
+    mode: 'always',
+    pushToTalkKey: 'v',
+    vadThreshold: 0.0015,
+    whisperModel: 'small',
+    piperVoice: 'pl_PL-gosia-medium',
+    inputDevice: null
+  }
 }
 
 function loadConfig (configPath = CONFIG_PATH) {
@@ -17,6 +31,7 @@ function loadConfig (configPath = CONFIG_PATH) {
   const config = {
     server: { ...DEFAULTS.server, ...raw.server },
     bot: { ...DEFAULTS.bot, ...raw.bot },
+    voice: { ...DEFAULTS.voice, ...raw.voice },
     owner: raw.owner,
     players: raw.players || []
   }

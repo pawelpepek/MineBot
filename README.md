@@ -2,7 +2,7 @@
 
 A local, voice-controlled companion bot for Minecraft Java Edition, taking commands in Polish. The bot joins a server as a separate player, follows the player, defends them, carries out simple tasks (e.g. collecting wood) and answers by voice. All AI models run locally — no cloud, no API costs.
 
-> Status: stage 1 — a rule-based companion controlled by game chat. Not yet play-tested end to end.
+> Status: stage 2 — a rule-based companion controlled by game chat or push-to-talk voice, answering by voice. Not yet play-tested end to end.
 
 ## Architecture
 
@@ -74,9 +74,71 @@ Every stage ends with something playable. Task breakdown and progress: [doc/plan
 
 Lint with `npm run lint` ([standard](https://standardjs.com/) style), unit tests with `npm test`.
 
-### Chat commands (stage 1)
+### Voice
 
-Only the player named `owner` in `config.json` can give commands.
+The voice service runs on the PC where you play — it needs your microphone and speakers. That can be the bot's PC or another one on the LAN (see [Bot and player on different PCs](#bot-and-player-on-different-pcs)). It needs Python 3.12 — faster-whisper and Piper have no packages for newer versions yet.
+
+1. Create its environment (once):
+   ```bash
+   py install 3.12
+   ```
+   ```bash
+   py -3.12 -m venv voice/.venv
+   ```
+   ```bash
+   voice/.venv/Scripts/python -m pip install -r voice/requirements.txt
+   ```
+2. Optionally pre-render the bot's replies (otherwise each is rendered the first time it's said):
+   ```bash
+   voice/.venv/Scripts/python voice/generate_clips.py
+   ```
+3. Check which microphone hears you — speak while it runs, then put the best device into `config.json` → `voice.inputDevice`:
+   ```bash
+   voice/.venv/Scripts/python voice/mic_check.py
+   ```
+4. Start the bot and the voice service together:
+   ```bash
+   npm run play
+   ```
+   Just speak a command — the service listens all the time and picks out commands; anything else is ignored. The first start downloads the Whisper and Piper models (~550 MB into `voice/models/`).
+
+Settings in `config.json` → `voice`:
+
+| Key | Default | |
+|---|---|---|
+| `mode` | `"always"` | `"always"`: listens all the time; `"push-to-talk"`: only while `pushToTalkKey` is held (the bot then also says when it didn't understand) |
+| `pushToTalkKey` | `"v"` | key for push-to-talk mode |
+| `inputDevice` | `null` | microphone number or name from `mic_check.py`; `null` = system default |
+| `vadThreshold` | `0.0015` | minimum loudness that counts as speech; raise it if the bot reacts to noise |
+| `remote`, `botHost`, `token` | `false`, `"127.0.0.1"`, `null` | voice service on another PC — see below |
+| `whisperModel`, `piperVoice`, `port`, `enabled` | | speech models, link port, voice on/off |
+
+#### Bot and player on different PCs
+
+When the bot runs on one PC and you play on another, the voice service runs on **your** PC and connects to the bot over the LAN, with a shared password.
+
+On the **bot's PC**, in `config.json`:
+```json
+"voice": { "remote": true, "token": "some-long-random-password" }
+```
+and allow the link through the firewall (PowerShell as administrator; `<player-PC-IP>` is your PC's address):
+```powershell
+New-NetFirewallRule -DisplayName "MineBot voice" -Direction Inbound -Protocol TCP -LocalPort 8765 -RemoteAddress <player-PC-IP> -Action Allow
+```
+Start the bot with `npm run play` — it starts the bot only.
+
+On **your PC**: the repo, Python 3.12 and the voice venv (steps 1–3 above), and in `config.json`:
+```json
+"voice": { "botHost": "<bot-PC-IP>", "token": "the same password" }
+```
+Then start the voice service:
+```bash
+voice/.venv/Scripts/python voice/voice_service.py
+```
+
+### Commands (chat or voice)
+
+Only the player named `owner` in `config.json` can give commands. The bot ignores everything that isn't a command — in push-to-talk mode it answers "Nie rozumiem." instead.
 
 | Say | Bot |
 |---|---|

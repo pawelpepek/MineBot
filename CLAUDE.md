@@ -26,6 +26,7 @@ For Mineflayer API questions use the `mineflayer` skill (`.claude/skills/minefla
 - Node.js 24, CommonJS (`"type": "commonjs"`), entry point `index.js`; code in `src/` (layout in [doc/plan.md](doc/plan.md#stage-0--groundwork)). `npm start` runs the bot, `npm run lint` checks [standard](https://standardjs.com/) style — keep it passing.
 - Local settings in git-ignored `config.json` (template `config.example.json`, also read by `scripts/setup-server.ps1`). Never commit real addresses or player names. Check whether a file exists before writing it.
 - Dependencies: `mineflayer` ^4.39 (tested up to MC 1.21.11 / 26.1), `mineflayer-pathfinder`, `mineflayer-pvp`. `mineflayer-collectblock` is planned.
+- Voice service: `voice/` (Python 3.12 in `voice/.venv` — not the system 3.15, which lacks wheels for faster-whisper/Piper). Run Python there with `voice/.venv/Scripts/python`. `npm run play` starts the bot and the voice service together. In the real setup the voice service runs on the player's PC (the server PC, with the mic) and connects to the bot over the LAN (`voice.remote` / `voice.botHost` / `voice.token`).
 - Basal 1.5 is a Python service (`basal-serve`, HTTP `/v1/systemone`); the bot talks to it over HTTP. Whisper and the optional LLM (Ollama) are separate processes too.
 - The bot runs on a PC with an RTX 3060 12 GB / 16 GB RAM, alongside the Minecraft client. The Minecraft server runs on another PC on the LAN (vanilla Java Edition 1.21.11, `online-mode=false`). During development a throwaway test server may run locally in `server/` (git-ignored).
 

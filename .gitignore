@@ -154,3 +154,9 @@ server/
 
 # Local config with real player names and addresses; config.example.json is the template
 config.json
+
+# Voice service: Python venv, downloaded models, generated clips
+voice/.venv/
+voice/models/
+voice/clips/
+__pycache__/

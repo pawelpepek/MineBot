@@ -11,7 +11,8 @@ const { CompanionMovements } = require('./movements')
 const { attachDoorHandler } = require('./doors')
 const { ownerEntity, isThrownBy } = require('./world')
 
-function createBot (config) {
+// voice: the link to the voice service (src/voiceLink.js), or null when running without voice.
+function createBot (config, voice = null) {
   const bot = mineflayer.createBot({
     host: config.server.host,
     port: config.server.port,
@@ -24,7 +25,7 @@ function createBot (config) {
   bot.loadPlugin(pvp)
   attachDoorHandler(bot)
 
-  const say = createSay(bot)
+  const say = createSay(bot, voice ? (key, text) => voice.say(key, text) : undefined)
   const decider = new RuleDecider({ owner: config.owner })
   const tasks = new TaskManager({ bot, owner: config.owner, say })
   let firstSpawn = true
@@ -67,13 +68,30 @@ function createBot (config) {
   })
   bot.on('entityGone', entity => seenItems.delete(entity.id))
 
-  bot.on('chat', (username, message) => {
-    if (username === bot.username) return
-    const actions = decider.decide({ source: 'chat', username, text: message }, {})
-    if (username === config.owner) {
-      logCommand({ source: 'chat', username, text: message, actions: actions.map(a => a.action) })
+  // logMisses: whether text that isn't a command is logged too (not for always-on listening,
+  // which hears everything said in the room).
+  function handleCommand (source, username, text, logMisses = true) {
+    const actions = decider.decide({ source, username, text }, {})
+    if (username === config.owner && (actions.length > 0 || logMisses)) {
+      logCommand({ source, username, text, actions: actions.map(a => a.action) })
     }
     if (actions.length > 0) tasks.handle(actions)
+    return actions
+  }
+
+  bot.on('chat', (username, message) => {
+    if (username !== bot.username) handleCommand('chat', username, message)
+  })
+
+  // Speech counts as the owner's: the voice service runs on the owner's PC.
+  // With push-to-talk every utterance is meant for the bot, so it says when it didn't understand;
+  // when always listening it hears conversation too, and stays quiet about anything that isn't a command.
+  voice?.setUtteranceHandler((text, { mode }) => {
+    console.log(`[voice] ${text}`)
+    if (!bot.entity) return
+    const pushToTalk = mode === 'push-to-talk'
+    const actions = handleCommand('voice', config.owner, text, pushToTalk)
+    if (actions.length === 0 && pushToTalk) say('didntUnderstand')
   })
 
   bot.on('messagestr', (message, position) => {

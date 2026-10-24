@@ -1,5 +1,6 @@
 const { loadConfig } = require('./src/config')
 const { createBot } = require('./src/bot')
+const { createVoiceLink } = require('./src/voiceLink')
 
 const RECONNECT_MIN_MS = 5000
 const RECONNECT_MAX_MS = 60000
@@ -7,12 +8,14 @@ const RECONNECT_MAX_MS = 60000
 const config = loadConfig()
 if (!config.owner) console.log('Warning: config.json has no "owner" - the bot will ignore all commands.')
 
+const voice = config.voice.enabled ? createVoiceLink(config.voice) : null
+
 let bot = null
 let shuttingDown = false
 let reconnectDelay = RECONNECT_MIN_MS
 
 function connect () {
-  bot = createBot(config)
+  bot = createBot(config, voice)
   bot.once('spawn', () => { reconnectDelay = RECONNECT_MIN_MS })
   bot.once('end', () => {
     if (shuttingDown) return
@@ -25,6 +28,7 @@ function connect () {
 function shutdown () {
   shuttingDown = true
   bot.quit()
+  voice?.close()
   setTimeout(() => process.exit(0), 500)
 }
 

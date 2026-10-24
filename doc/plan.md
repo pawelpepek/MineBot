@@ -47,12 +47,15 @@ Goal: a useful companion controlled by game chat, no AI. Action names follow the
 
 Goal: stage 1 controlled by voice, with spoken replies. Design: [voice.md](voice.md).
 
-- [ ] Voice service (Python): push-to-talk hotkey, `faster-whisper` small on CPU, vocabulary `initial_prompt`.
-- [ ] Bot ↔ voice service protocol (local WebSocket): recognized text in, reply ids out.
-- [ ] Spoken commands go through the same `src/commands/` path as chat.
-- [ ] Reply clips generated with Piper (`voices/<reply-id>/*.wav`, several variants), playback, microphone muted while the bot speaks.
-- [ ] Measure recognition on real commands; switch to `large-v3-turbo` only if needed.
-- [ ] Start script launching the bot and the voice service together.
+- [x] Voice service (`voice/voice_service.py`, Python 3.12 venv in `voice/.venv` — faster-whisper and Piper have no wheels for 3.15): push-to-talk hotkey (`keyboard`, default V), mic recording resampled to 16 kHz, `faster-whisper` small int8 on CPU with the vocabulary as `initial_prompt` and VAD. Loads in ~5 s (first run downloads ~480 MB of Whisper and ~60 MB of Piper voice into `voice/models/`).
+- [x] Bot ↔ voice service protocol: local WebSocket (`src/voiceLink.js`, `ws`, port 8765): `utterance` text in, `say` key + text out. The link outlives bot reconnects. Covered by a unit test.
+- [x] Spoken commands go through the same decider as chat (`source: 'voice'`, logged); an utterance that isn't a command gets "Nie rozumiem."
+- [x] Reply clips with Piper (`pl_PL-gosia-medium`): `voice/clips/<key>/<text hash>.wav`, pre-rendered by `voice/generate_clips.py`, missing ones (e.g. "Uwaga, zombie!") rendered on first use and cached. Pressing push-to-talk cuts the bot off; it never starts talking while recording. One variant per reply for now.
+- [ ] Measure recognition on real commands; switch to `large-v3-turbo` only if needed. Round trip Piper → Whisper small: 8–9 of 11 commands right, ~1.3 s each on the CPU; misses are short single words in the synthetic voice ("Stój" → "Soj", "Broń mnie" → "Ponie mnie", "Zabij tego" → "Zabitego"). Real voice not tested yet.
+- [x] Start script: `npm run play` starts the bot and the voice service with prefixed output; Ctrl+C stops both (`scripts/play.js`). Without the venv it starts the bot only.
+- [x] Microphone selectable (`voice.inputDevice` in `config.json`; default = system default); `voice/mic_check.py` shows which mic hears you.
+- [x] Hands-free mode (default): continuous listening, utterances cut by an adaptive loudness segmenter (`voice/segmenter.py`, unit-tested), mic ignored while the bot talks, non-commands ignored silently and not logged. Push-to-talk stays as `voice.mode: "push-to-talk"`. First in-game try: push-to-talk impractical and no speech reached the bot — because the player's mic is on the other PC (the server PC), not the bot's.
+- [ ] Voice service on the player's PC: bot link on the LAN (`voice.remote`, `voice.botHost`) with a shared token (unit-tested), `npm run play` starts only the bot when voice is remote. To do on the player's PC: repo, Python 3.12 venv, `config.json` voice section, firewall rule on the bot's PC (its network profile is Public, so the rule is scoped to the player's IP instead of the Private profile). Whisper's speed on that PC's CPU not measured yet.
 
 **Done when:** a full play session works with voice only.
 
