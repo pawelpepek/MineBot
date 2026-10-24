@@ -2,7 +2,7 @@
 
 A local, voice-controlled companion bot for Minecraft Java Edition, taking commands in Polish. The bot joins a server as a separate player, follows the player, defends them, carries out simple tasks (e.g. collecting wood) and answers by voice. All AI models run locally — no cloud, no API costs.
 
-> Status: stage 2 — a rule-based companion controlled by game chat or push-to-talk voice, answering by voice. Not yet play-tested end to end.
+> Status: stages 1–2 done and play-tested — a rule-based companion controlled by game chat or voice, answering by voice, that can also mine. Next: stage 3, decisions with Basal.
 
 ## Architecture
 
