@@ -1,3 +1,5 @@
+const { polishPlural } = require('./inventory')
+
 // Everything the bot says in game chat. Polish, short.
 module.exports = {
   greeting: 'Cześć! MineBot gotowy do drogi.',
@@ -27,6 +29,10 @@ module.exports = {
   needBetterTool: 'Potrzebuję lepszego kilofu.',
   inventoryFull: 'Mam pełny ekwipunek.',
   giving: 'Proszę!',
+  inventorySummary: kinds => kinds === 0
+    ? 'Mam na sobie tylko to, co widać na czacie.'
+    : `Mam ${kinds} ${polishPlural(kinds, ['rodzaj', 'rodzaje', 'rodzajów'])} przedmiotów, lista jest na czacie.`,
+  emptyInventory: 'Nie mam nic.',
   equipped: 'Gotowe, jestem gotowy do walki.',
   nothingToEquip: 'Nie mam nic lepszego do założenia.',
   wearing: 'Dzięki, zakładam!',

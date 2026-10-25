@@ -12,6 +12,7 @@ const { SetSpawnPoint } = require('../behaviors/setSpawnPoint')
 const { Collect } = require('../behaviors/collect')
 const { Give } = require('../behaviors/give')
 const { EquipBest } = require('../behaviors/equipBest')
+const { ReportInventory } = require('../behaviors/reportInventory')
 const { PickUp } = require('../behaviors/pickUp')
 
 const TICK_MS = 250
@@ -207,6 +208,8 @@ class TaskManager {
         return new Collect(ctx, task)
       case ACTIONS.GIVE:
         return new Give(ctx, task.params)
+      case ACTIONS.REPORT_INVENTORY:
+        return new ReportInventory(ctx)
       case ACTIONS.EQUIP_BEST:
         return new EquipBest(ctx)
       case ACTIONS.SET_SPAWN:

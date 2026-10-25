@@ -177,7 +177,8 @@ Only the player named `owner` in `config.json` can give commands. The bot ignore
 | `uciekaj` | runs away from the nearest hostile mob |
 | `weź to`, `podnieś`, `łap` | picks up the nearest item lying on the ground (8 blocks) |
 | `zbierz 16 drewna`, `wykop węgiel`, `zetnij drzewo`, `nakop 10 kamienia` | mines a resource until it has that many more (default 4–16); see below |
-| `daj mi drewno`, `daj mi wszystko` | comes to you and throws you that resource, or everything it collected (not its tools, armor or food) |
+| `daj mi drewno`, `daj mi wszystko` | comes to you and throws you that resource — or everything except what it wears, armor, shield, weapons, tools and food it eats |
+| `co masz?`, `pokaż ekwipunek` | says how many kinds of items it has and lists them, and what it wears, in chat |
 | `załóż zbroję`, `ubierz się` | puts on the best armor and shield it has and takes its best sword (or axe) in hand |
 | `ustaw spawn tutaj`, `ustaw spawn tu` | sets its respawn point where you stand (`/spawnpoint`, no bed needed) |
 | `ustaw spawn` | walks to the nearest free bed (32 blocks) and sets its respawn point there; without a usable bed, where you stand |

@@ -1,11 +1,13 @@
 const { goals } = require('mineflayer-pathfinder')
 const { ownerEntity } = require('../world')
-const { RESOURCES, resolveResource } = require('../resources')
+const { resolveResource } = require('../resources')
+const { itemsToGive } = require('../inventory')
 
 const HAND_OVER_DISTANCE = 2
 
-// Walks up to the owner and throws them the items of a resource — or, with no resource named,
-// everything it has collected (never its tools, armor or food).
+// Walks up to the owner and throws them the items of a resource — or, with no resource named
+// ("daj mi wszystko"), everything except what it keeps: armor, shield, weapons, food and tools
+// (src/inventory.js). What it wears isn't in the inventory list, so it's never given either.
 class Give {
   constructor (ctx, params) {
     this.ctx = ctx
@@ -22,9 +24,9 @@ class Give {
 
   async run () {
     const { bot, owner, say } = this.ctx
-    const keys = this.params.resource ? [this.params.resource] : Object.keys(RESOURCES)
-    const names = new Set(keys.flatMap(key => [...resolveResource(bot.registry, key).drops]))
-    const items = bot.inventory.items().filter(item => names.has(item.name))
+    const items = this.params.resource
+      ? bot.inventory.items().filter(item => resolveResource(bot.registry, this.params.resource).drops.has(item.name))
+      : itemsToGive(bot.inventory.items(), bot.registry)
     if (items.length === 0) return say('nothingToGive')
 
     const target = ownerEntity(bot, owner)

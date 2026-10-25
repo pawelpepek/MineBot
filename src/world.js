@@ -65,4 +65,9 @@ function bestFood (bot) {
   return best
 }
 
-module.exports = { isHostile, isAvoided, isDroppedItem, isThrownBy, ownerEntity, nearestEntity, distanceTo, bestFood }
+// Food the bot would eat itself (not rotten flesh and the like).
+function isEdible (name, registry) {
+  return Boolean(registry.foodsByName[name]) && !BAD_FOOD.has(name)
+}
+
+module.exports = { isHostile, isAvoided, isDroppedItem, isThrownBy, ownerEntity, nearestEntity, distanceTo, bestFood, isEdible }

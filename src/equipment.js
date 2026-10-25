@@ -81,4 +81,4 @@ function isGear (name) {
   return armorSlotOf(name) !== null || name === 'shield' || WEAPON_RANK[name] !== undefined
 }
 
-module.exports = { equipBestArmor, equipBestWeapon, upgrades, armorRank, weaponRank, isGear }
+module.exports = { equipBestArmor, equipBestWeapon, upgrades, armorRank, weaponRank, isGear, wornItems }
