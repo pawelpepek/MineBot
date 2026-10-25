@@ -20,7 +20,8 @@ const DEFAULTS = {
     whisperModel: 'small',
     whisperDevice: 'auto', // 'auto' (GPU if CUDA libraries are installed), 'cuda' or 'cpu'
     piperVoice: 'pl_PL-gosia-medium',
-    inputDevice: null
+    inputDevice: null,
+    headphones: false // voice side: the mic can't hear the bot, so keep listening while it talks
   },
   decision: {
     engine: 'basal', // 'basal' (with the rules as fallback) or 'rules'

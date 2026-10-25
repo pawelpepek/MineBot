@@ -2,6 +2,7 @@ const fs = require('fs')
 const path = require('path')
 const world = require('./world')
 const { botDimension } = require('./ownerLocator')
+const { airLevel } = require('./water')
 
 const LOG_PATH = path.join(__dirname, '..', 'logs', 'hazards.jsonl')
 const HISTORY_MS = 15000
@@ -63,7 +64,7 @@ function snapshot (bot, activity) {
     t: Date.now(),
     health: round(bot.health),
     food: bot.food,
-    oxygen: bot.oxygenLevel ?? null,
+    oxygen: airLevel(bot),
     at: [position.x, position.y, position.z].map(round),
     dimension: botDimension(bot),
     inWater: Boolean(isInWater),

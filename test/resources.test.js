@@ -29,7 +29,7 @@ test('collect without a known resource still parses, so the bot can ask', () => 
 
 test('give commands', () => {
   assert.deepStrictEqual(parseCommand('daj mi drewno'), { action: ACTIONS.GIVE, params: { resource: 'wood' } })
-  assert.deepStrictEqual(parseCommand('oddaj wszystko'), { action: ACTIONS.GIVE, params: { resource: null } })
+  assert.deepStrictEqual(parseCommand('oddaj wszystko'), { action: ACTIONS.GIVE, params: { resource: null, all: true } })
   assert.strictEqual(parseCommand('nie dawaj'), null)
 })
 

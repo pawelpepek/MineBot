@@ -24,6 +24,7 @@ DEFAULTS = {
     "whisperDevice": "auto",
     "piperVoice": "pl_PL-gosia-medium",
     "inputDevice": None,
+    "headphones": False,
 }
 
 

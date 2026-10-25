@@ -25,6 +25,11 @@ function poolBot () {
   return bot
 }
 
+// The bot's own air supply (0–300 ticks) lives in its metadata, index 1.
+function setAir (bot, level) {
+  bot.entity.metadata = [0, level * 15]
+}
+
 test('the nearest bank is the closest dry spot to stand on', () => {
   const bank = nearestBank(poolBot())
   assert.deepStrictEqual([bank.x, bank.y, bank.z], [3.5, 64, 0.5])
@@ -62,18 +67,27 @@ test('swims to the bank when stuck, and lets go once out of the water', t => {
 test('swims straight up when running out of air, even while pathfinder is in charge', () => {
   const bot = poolBot()
   bot.moving = true
-  bot.oxygenLevel = 5
+  setAir(bot, 5)
   attachWaterHandler(bot)
   bot.emit('physicsTick')
   assert.strictEqual(bot.controls.jump, true)
   assert.strictEqual(bot.controls.forward, false, 'open water above: up, not sideways')
 
-  bot.oxygenLevel = 12
+  setAir(bot, 12)
   bot.emit('physicsTick')
   assert.strictEqual(bot.controls.jump, true, 'keeps surfacing until the air is nearly full')
-  bot.oxygenLevel = 20
+  setAir(bot, 20)
   bot.emit('physicsTick')
   assert.strictEqual(bot.controls.jump, false, 'then pathfinder takes over again')
+})
+
+test('another entity\'s air is not the bot\'s', () => {
+  const bot = poolBot()
+  bot.moving = true
+  bot.oxygenLevel = 0 // mineflayer sets it from whichever entity's metadata came last
+  attachWaterHandler(bot)
+  bot.emit('physicsTick')
+  assert.strictEqual(bot.controls.jump, undefined, 'pathfinder stays in charge')
 })
 
 test('out of air under a ceiling, heads for the bank', () => {
@@ -81,7 +95,7 @@ test('out of air under a ceiling, heads for the bank', () => {
   const pool = bot.blockAt
   bot.blockAt = pos => pos.x < 3 && pos.y === 64 ? { name: 'ice', boundingBox: 'block' } : pool(pos)
   bot.entity.position = new Vec3(0.5, 62, 0.5)
-  bot.oxygenLevel = 5
+  setAir(bot, 5)
   attachWaterHandler(bot)
   bot.emit('physicsTick')
   assert.strictEqual(bot.controls.forward, true)

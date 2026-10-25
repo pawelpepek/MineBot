@@ -2,9 +2,10 @@ const STUCK_MS = 2000 // in water this long without getting anywhere → swim to
 const ESCAPE_MS = 5000
 const SHORE_RADIUS = 6
 const PROGRESS_BLOCKS = 1
-const LOW_AIR = 8 // of 20 (bot.oxygenLevel): from here on, surfacing beats whatever pathfinder wants
+const LOW_AIR = 8 // of 20 (airLevel): from here on, surfacing beats whatever pathfinder wants
 const AIR_OK = 18
 const SURFACE_SEARCH = 16
+const AIR_SUPPLY_KEY = 1 // entity metadata index of air_supply (minecraft-data 1.21.11, every living entity)
 
 // Keeps the bot from drowning, burning or getting stuck in water. Pathfinder swims while it follows
 // a path, but often can't plan a way out of water onto a bank one block higher; then the bot just sinks.
@@ -91,8 +92,14 @@ function attachWaterHandler (bot) {
 
 // Hysteresis: once surfacing, it keeps at it until the air is nearly full again.
 function isOutOfAir (bot, surfacing) {
-  const air = bot.oxygenLevel ?? 20
-  return air < (surfacing ? AIR_OK : LOW_AIR)
+  return airLevel(bot) < (surfacing ? AIR_OK : LOW_AIR)
+}
+
+// The bot's air, 0–20, like bot.oxygenLevel — which can't be trusted: mineflayer 4.39 sets it from
+// any entity's air supply, and logs showed 400 (an axolotl's 6000 / 15). Read from its own metadata.
+function airLevel (bot) {
+  const air = bot.entity?.metadata?.[AIR_SUPPLY_KEY]
+  return typeof air === 'number' ? Math.round(air / 15) : 20
 }
 
 // Only water between the bot's head and open air: swimming straight up is the quickest way out.
@@ -144,4 +151,4 @@ function isFree (block) {
   return block.boundingBox === 'empty' && !WET.has(block.name)
 }
 
-module.exports = { attachWaterHandler, nearestBank }
+module.exports = { attachWaterHandler, nearestBank, airLevel }

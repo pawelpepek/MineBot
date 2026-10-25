@@ -10,7 +10,7 @@ const PATTERNS = [
   // "swoje rzeczy" alone isn't enough: "daj mi wszystkie swoje rzeczy" is GIVE
   [ACTIONS.RECOVER_ITEMS, /\b(po (swoje |moje )?rzeczy|(zbierz|podnies|wez)\w* (swoje|moje) rzeczy|odzyskaj\w*)\b/],
   [ACTIONS.COLLECT, /\b(zbierz|zbieraj|wykop|kop|nakop|wydobadz|zetnij|scinaj|narab|przynies)\b/, parseResource],
-  [ACTIONS.GIVE, /\b(daj|oddaj)\b/, text => ({ resource: parseResource(text).resource })],
+  [ACTIONS.GIVE, /\b(daj|oddaj)\b/, giveParams],
   [ACTIONS.EQUIP_BEST, /\b(zaloz|ubierz sie|uzbroj sie|wyekwipuj sie)\b/],
   [ACTIONS.REPORT_INVENTORY, /\b(masz|jakie|pokaz)\b.*\b(rud\w*|cenn\w*|diament\w*|sztab\w*|jedzeni\w*|zarci\w*|inne|innych)\b/, inventoryQuestion],
   [ACTIONS.REPORT_INVENTORY, /\b(co masz|pokaz (mi )?(co masz|ekwipunek|plecak)|ekwipunek|inwentarz)\b/],
@@ -33,6 +33,21 @@ function inventoryQuestion (normalized) {
   if (/\b(jedzeni\w*|zarci\w*)\b/.test(normalized)) return { category: 'food' }
   if (/\b(inne|innych)\b/.test(normalized)) return { category: 'other' }
   return {}
+}
+
+// "daj mi żelazo" names a resource, "daj mi wszystko" / "oddaj swoje rzeczy" asks for everything;
+// a bare "daj mi" (often cut off by the speech segmenter) is neither — see isIncomplete.
+function giveParams (normalized) {
+  const { resource } = parseResource(normalized)
+  return /\b(wszystk\w*|cal\w*|rzeczy)\b/.test(normalized) ? { resource, all: true } : { resource }
+}
+
+// A command that can't run yet: what to collect or to give is missing ("zbierz szesnaście…",
+// "daj mi…"). The rest often comes in the next utterance (src/commands/fragments.js).
+function isIncomplete ({ action, params = {} }) {
+  if (action === ACTIONS.COLLECT) return !params.resource
+  if (action === ACTIONS.GIVE) return !params.resource && !params.all
+  return false
 }
 
 function normalize (text) {
@@ -63,7 +78,7 @@ function paramsFor (action, text) {
   const normalized = normalize(text)
   switch (action) {
     case ACTIONS.COLLECT: return parseResource(normalized)
-    case ACTIONS.GIVE: return { resource: parseResource(normalized).resource }
+    case ACTIONS.GIVE: return giveParams(normalized)
     case ACTIONS.SET_SPAWN: return /\b(tu|tutaj)\b/.test(normalized) ? { here: true } : {}
     case ACTIONS.REPORT_INVENTORY: return inventoryQuestion(normalized)
     default: return {}
@@ -74,4 +89,4 @@ function isNegated (text) {
   return /\bnie\b/.test(normalize(text))
 }
 
-module.exports = { parseCommand, paramsFor, isNegated, normalize }
+module.exports = { parseCommand, paramsFor, isNegated, isIncomplete, normalize }

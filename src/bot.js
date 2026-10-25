@@ -6,6 +6,7 @@ const { RuleDecider } = require('./decision/ruleDecider')
 const { BasalDecider } = require('./decision/basalDecider')
 const { TaskManager } = require('./tasks/taskManager')
 const { logCommand } = require('./commandLog')
+const { FragmentJoiner } = require('./commands/fragments')
 const { isLocatorReply } = require('./ownerLocator')
 const { ACTIONS } = require('./actions')
 const collectBlock = require('mineflayer-collectblock').plugin
@@ -113,22 +114,30 @@ function createBot (config, voice = null) {
 
   // logMisses: whether text that isn't a command is logged too (not for always-on listening,
   // which hears everything said in the room).
-  async function handleCommand (source, username, text, logMisses = true) {
-    const actions = await decider.decide({ source, username, text }, {})
-    if (username === config.owner && (actions.length > 0 || logMisses)) {
-      const [first = {}] = actions
-      logCommand({
-        source,
-        username,
-        text,
-        actions: actions.map(a => a.action),
-        decidedBy: first.decidedBy,
-        basalChoice: first.basalChoice,
-        confidence: first.confidence
-      })
-    }
-    if (actions.length > 0) tasks.handle(actions)
-    return actions
+  // Speech is cut at short pauses ("Zbierz szesnaście" … "żelaza"): each source has a joiner that
+  // puts fragments back together, and holds back a command that can't run yet (src/commands/fragments.js).
+  const fragments = {}
+
+  // → { kind: 'complete' | 'incomplete' | 'none', text (joined, if it was), actions }
+  async function handleCommand (source, username, text) {
+    if (username !== config.owner) return { kind: 'none', text, actions: [] }
+    fragments[source] ??= new FragmentJoiner({ decide: joined => decider.decide({ source, username, text: joined }, {}) })
+    const result = await fragments[source].handle(text)
+    const [first = {}] = result.actions
+    logCommand({
+      source,
+      username,
+      text,
+      joined: result.text !== text ? result.text : undefined,
+      incomplete: result.kind === 'incomplete' || undefined,
+      actions: result.actions.map(a => a.action),
+      decidedBy: first.decidedBy,
+      basalChoice: first.basalChoice,
+      confidence: first.confidence
+    })
+    if (result.kind === 'complete') tasks.handle(result.actions)
+    if (result.kind === 'incomplete') say(result.actions[0].action === ACTIONS.GIVE ? 'whatToGive' : 'whatToCollect')
+    return result
   }
 
   bot.on('chat', (username, message) => {
@@ -143,12 +152,12 @@ function createBot (config, voice = null) {
     if (!bot.entity) return
     const pushToTalk = mode === 'push-to-talk'
     try {
-      const actions = await handleCommand('voice', config.owner, text, pushToTalk)
+      const { kind, text: understood, actions } = await handleCommand('voice', config.owner, text)
       // Always-on listening hears the room; what Basal is sure was conversation or noise stays out of the chat.
-      if (actions.length > 0 || pushToTalk || !decider.wasSmallTalk()) {
-        tellHeard(bot, config.owner, text, actions.length > 0, describeDecision(actions[0]))
+      if (kind !== 'none' || pushToTalk || !decider.wasSmallTalk()) {
+        tellHeard(bot, config.owner, kind === 'none' ? text : understood, kind !== 'none', describeDecision(actions[0]))
       }
-      if (actions.length === 0 && pushToTalk) say('didntUnderstand')
+      if (kind === 'none' && pushToTalk) say('didntUnderstand')
     } catch (err) {
       console.log(`Voice command failed: ${err.stack}`)
     }

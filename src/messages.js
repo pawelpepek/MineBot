@@ -28,7 +28,7 @@ module.exports = {
   cantReachDeathSpot: 'Nie mogę dojść do miejsca, gdzie zginąłem.',
   recovered: count => `Odzyskałem ${count} ${polishPlural(count, ['rzecz', 'rzeczy', 'rzeczy'])}.`,
   recoveredNothing: 'Nic tam nie znalazłem, rzeczy chyba zniknęły.',
-  whatToCollect: 'Co mam zebrać? Na przykład: zbierz 16 drewna.',
+  whatToCollect: 'Co mam zebrać? Na przykład: 16 żelaza.',
   collecting: what => `Szukam ${what}.`,
   collected: count => `Gotowe! Mam ${count}.`,
   collectedSome: count => `Więcej nie znalazłem. Mam ${count}.`,
@@ -39,6 +39,8 @@ module.exports = {
   droppingJunk: 'Wyrzucam niepotrzebne rzeczy, bo nie mam miejsca.',
   noRoomFor: what => `Nie mam już miejsca na więcej ${what}.`,
   giving: 'Proszę!',
+  // Short, and the examples are answers ("16 żelaza"), not commands the mic could pick up from the speakers.
+  whatToGive: 'Co mam ci dać? Na przykład: żelazo albo wszystko.',
   inventoryAll: kinds => kinds === 0
     ? 'Nie mam nic ważnego.'
     : `Mam ${kinds} ${polishPlural(kinds, ['rodzaj', 'rodzaje', 'rodzajów'])} przedmiotów, lista jest na czacie.`,

@@ -109,6 +109,7 @@ Settings in `config.json` → `voice`:
 | `mode` | `"always"` | `"always"`: listens all the time; `"push-to-talk"`: only while `pushToTalkKey` is held (the bot then also says when it didn't understand) |
 | `pushToTalkKey` | `"v"` | key for push-to-talk mode |
 | `inputDevice` | `null` | microphone number or name from `mic_check.py`; `null` = system default |
+| `headphones` | `false` | `true` keeps listening while the bot talks; with `false` the mic is ignored then, so it doesn't hear itself from the speakers. Only with headphones — from speakers the bot would take its own replies for commands |
 | `vadThreshold` | `0.0015` | minimum loudness that counts as speech; raise it if the bot reacts to noise |
 | `remote`, `botHost`, `token`, `recognizeOn` | `false`, `"127.0.0.1"`, `null`, `"here"` | voice service on another PC — see below |
 | `whisperModel`, `whisperDevice` | `"small"`, `"auto"` | Whisper model; `auto` = GPU when the CUDA libraries are installed (`voice/requirements-gpu.txt`), else CPU |
@@ -165,6 +166,8 @@ Settings in `config.json` → `decision`: `engine` (`"basal"` or `"rules"`), `ba
 ### Commands (chat or voice)
 
 Only the player named `owner` in `config.json` can give commands. The bot ignores everything that isn't a command — in push-to-talk mode it answers "Nie rozumiem." instead.
+
+A command cut in two by a pause still works: "Zbierz szesnaście" … "żelaza". When it's unclear what to collect or give ("zbierz szesnaście", "daj mi"), the bot asks and waits 20 s for the rest; pieces that aren't a command on their own are joined with the next one said within 3 s (up to three). A full command said on its own always wins.
 
 | Say | Bot |
 |---|---|

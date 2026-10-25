@@ -13,7 +13,6 @@ function fakeBot () {
     username: 'MineBot',
     health: 20,
     food: 20,
-    oxygenLevel: 20,
     game: { dimension: 'minecraft:overworld' },
     entity: { position: new Vec3(10.5, 40, -3.5), isInWater: true, isInLava: false, metadata: [0] },
     entities: {},
@@ -31,9 +30,10 @@ test('logs damage with no mob around, and a death with its cause and recent air'
   const logPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'minebot-')), 'hazards.jsonl')
   const bot = fakeBot()
   attachHazardLog(bot, { activity: () => 'COLLECT', logPath })
+  bot.oxygenLevel = 400 // mineflayer sets this from any entity's air; the log must not believe it
 
   bot.emit('health') // the first reading is only the baseline
-  bot.oxygenLevel = 0
+  bot.entity.metadata = [0, 0] // shared flags, air supply
   bot.health = 18
   bot.emit('health')
   bot.health = 0

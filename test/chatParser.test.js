@@ -59,7 +59,7 @@ test('questions about parts of the inventory', () => {
 })
 
 test('"daj mi swoje rzeczy" gives everything, it is not going back for them', () => {
-  const everything = { action: ACTIONS.GIVE, params: { resource: null } }
+  const everything = { action: ACTIONS.GIVE, params: { resource: null, all: true } }
   assert.deepStrictEqual(parseCommand('Daj mi wszystkie swoje rzeczy.'), everything)
   assert.deepStrictEqual(parseCommand('Oddaj mi wszystkie twoje rzeczy.'), everything)
 })

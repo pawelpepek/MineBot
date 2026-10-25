@@ -164,7 +164,8 @@ class VoiceService:
         if self.recording:
             return  # never talk into the microphone
         data, rate = sf.read(render_clip(self.piper, key, text), dtype="float32")
-        self.mute_until = time.monotonic() + len(data) / rate + ECHO_TAIL_S
+        if not self.config["headphones"]:  # from speakers the mic would hear the bot as a command
+            self.mute_until = time.monotonic() + len(data) / rate + ECHO_TAIL_S
         sd.play(data, rate)
 
 

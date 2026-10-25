@@ -20,7 +20,8 @@
     "whisperModel": "small",
     "whisperDevice": "auto",
     "piperVoice": "pl_PL-gosia-medium",
-    "inputDevice": null
+    "inputDevice": null,
+    "headphones": false
   },
   "decision": {
     "engine": "basal",
