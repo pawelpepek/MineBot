@@ -16,6 +16,7 @@ const { attachDoorUnstick } = require('./doorUnstick')
 const { equipBestArmor } = require('./equipment')
 const { makeSpace, tierOf, TIER } = require('./inventorySpace')
 const { recordDeath } = require('./deathSpot')
+const { attachHazardLog } = require('./hazardLog')
 
 const PICKUP_SETTLE_MS = 500
 const { ownerEntity, isThrownBy } = require('./world')
@@ -55,6 +56,7 @@ function createBot (config, voice = null) {
       bot.collectBlock.movements = null // collectblock would switch pathfinder to its own digging movements for good
       attachWaterHandler(bot) // here, not earlier: its physicsTick handler must run after pathfinder's
       attachDoorUnstick(bot) // same
+      attachHazardLog(bot, { activity: () => tasks.running?.task?.action ?? tasks.running?.constructor.name ?? null })
       console.log(`Spawned on ${config.server.host}:${config.server.port} (${bot.version}) at ${bot.entity.position}`)
       say('greeting')
       equipBestArmor(bot).catch(err => console.log(`Equipping failed: ${err.message}`))

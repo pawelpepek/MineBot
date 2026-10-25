@@ -2,9 +2,14 @@ const STUCK_MS = 2000 // in water this long without getting anywhere → swim to
 const ESCAPE_MS = 5000
 const SHORE_RADIUS = 6
 const PROGRESS_BLOCKS = 1
+const LOW_AIR = 8 // of 20 (bot.oxygenLevel): from here on, surfacing beats whatever pathfinder wants
+const AIR_OK = 18
+const SURFACE_SEARCH = 16
 
-// Keeps the bot from drowning or getting stuck in water. Pathfinder swims while it follows a path,
-// but often can't plan a way out of water onto a bank one block higher; then the bot just sinks.
+// Keeps the bot from drowning, burning or getting stuck in water. Pathfinder swims while it follows
+// a path, but often can't plan a way out of water onto a bank one block higher; then the bot just sinks.
+//  - in lava, or in water and running out of air: take over at once — straight up when there is
+//    open air above, else to the nearest bank — until it is out (or has its breath back)
 //  - in water and not pathing: hold jump to stay at the surface
 //  - in water for STUCK_MS without moving a block: steer to the nearest bank and jump out
 // Runs after pathfinder's physicsTick handler, so its controls win while escaping.
@@ -13,10 +18,22 @@ function attachWaterHandler (bot) {
   let wetFrom = null
   let escape = null // { target, until }
   let holdingJump = false
+  let emergency = false
 
   bot.on('physicsTick', () => {
     if (!bot.entity) return
     const position = bot.entity.position
+
+    const inLava = Boolean(bot.entity.isInLava)
+    if (inLava || (bot.entity.isInWater && isOutOfAir(bot, emergency))) {
+      emergency = true
+      steer(inLava || !openAbove(bot) ? nearestBank(bot) : null)
+      return
+    }
+    if (emergency) {
+      emergency = false
+      stopEscape()
+    }
 
     if (!bot.entity.isInWater) {
       if (escape) stopEscape()
@@ -57,12 +74,38 @@ function attachWaterHandler (bot) {
     }
   })
 
+  function steer (target) {
+    if (target) bot.lookAt(target, true)
+    bot.setControlState('forward', Boolean(target))
+    bot.setControlState('jump', true)
+    bot.setControlState('sprint', false)
+  }
+
   function stopEscape () {
     escape = null
     wetSince = null
     bot.setControlState('forward', false)
     bot.setControlState('jump', false)
   }
+}
+
+// Hysteresis: once surfacing, it keeps at it until the air is nearly full again.
+function isOutOfAir (bot, surfacing) {
+  const air = bot.oxygenLevel ?? 20
+  return air < (surfacing ? AIR_OK : LOW_AIR)
+}
+
+// Only water between the bot's head and open air: swimming straight up is the quickest way out.
+// Under ice or a cave ceiling it isn't.
+function openAbove (bot) {
+  const head = bot.entity.position.floored().offset(0, 1, 0)
+  for (let dy = 0; dy < SURFACE_SEARCH; dy++) {
+    const block = bot.blockAt(head.offset(0, dy, 0))
+    if (!block) return false
+    if (WET.has(block.name) && block.name !== 'lava') continue
+    return block.boundingBox === 'empty'
+  }
+  return false
 }
 
 // The closest spot next to the water where the bot can stand: solid block, two free blocks above.

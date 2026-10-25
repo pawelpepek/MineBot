@@ -58,6 +58,12 @@ test('questions about parts of the inventory', () => {
   assert.strictEqual(parseCommand('wykop rudy').action, ACTIONS.COLLECT, 'mining ore is not a question')
 })
 
+test('"daj mi swoje rzeczy" gives everything, it is not going back for them', () => {
+  const everything = { action: ACTIONS.GIVE, params: { resource: null } }
+  assert.deepStrictEqual(parseCommand('Daj mi wszystkie swoje rzeczy.'), everything)
+  assert.deepStrictEqual(parseCommand('Oddaj mi wszystkie twoje rzeczy.'), everything)
+})
+
 test('unknown text is not a command', () => {
   assert.strictEqual(parseCommand('jaka ładna pogoda'), null)
   assert.strictEqual(parseCommand(''), null)

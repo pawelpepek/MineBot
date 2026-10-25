@@ -58,3 +58,48 @@ test('swims to the bank when stuck, and lets go once out of the water', t => {
   assert.strictEqual(bot.controls.forward, false)
   assert.strictEqual(bot.controls.jump, false)
 })
+
+test('swims straight up when running out of air, even while pathfinder is in charge', () => {
+  const bot = poolBot()
+  bot.moving = true
+  bot.oxygenLevel = 5
+  attachWaterHandler(bot)
+  bot.emit('physicsTick')
+  assert.strictEqual(bot.controls.jump, true)
+  assert.strictEqual(bot.controls.forward, false, 'open water above: up, not sideways')
+
+  bot.oxygenLevel = 12
+  bot.emit('physicsTick')
+  assert.strictEqual(bot.controls.jump, true, 'keeps surfacing until the air is nearly full')
+  bot.oxygenLevel = 20
+  bot.emit('physicsTick')
+  assert.strictEqual(bot.controls.jump, false, 'then pathfinder takes over again')
+})
+
+test('out of air under a ceiling, heads for the bank', () => {
+  const bot = poolBot()
+  const pool = bot.blockAt
+  bot.blockAt = pos => pos.x < 3 && pos.y === 64 ? { name: 'ice', boundingBox: 'block' } : pool(pos)
+  bot.entity.position = new Vec3(0.5, 62, 0.5)
+  bot.oxygenLevel = 5
+  attachWaterHandler(bot)
+  bot.emit('physicsTick')
+  assert.strictEqual(bot.controls.forward, true)
+  assert.strictEqual(bot.looked.x, 3.5)
+})
+
+test('gets out of lava to solid ground at once, and lets go once out', () => {
+  const bot = poolBot()
+  bot.moving = true
+  Object.assign(bot.entity, { isInWater: false, isInLava: true })
+  attachWaterHandler(bot)
+  bot.emit('physicsTick')
+  assert.strictEqual(bot.controls.forward, true)
+  assert.strictEqual(bot.controls.jump, true)
+  assert.strictEqual(bot.looked.x, 3.5)
+
+  bot.entity.isInLava = false
+  bot.emit('physicsTick')
+  assert.strictEqual(bot.controls.forward, false)
+  assert.strictEqual(bot.controls.jump, false)
+})
