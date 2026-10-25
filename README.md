@@ -10,7 +10,7 @@ A local, voice-controlled companion bot for Minecraft Java Edition, taking comma
 Microphone ──(push-to-talk)──▶ Whisper (STT) ──▶ command text
                                                      │
                                                      ▼
-                                   command tree (basal-1.5-mini)
+                                   command tree (basal-omni-pico)
                                    category → action, or UNKNOWN
                                          │               │
                                          │               ▼
@@ -31,7 +31,7 @@ Principle: **the model decides, the code executes.** Models only pick from a clo
 | Component | Role | Technology |
 |---|---|---|
 | Bot | game connection, task queue, behaviors | Node.js, [Mineflayer](https://github.com/PrismarineJS/mineflayer), `mineflayer-pathfinder`, `mineflayer-pvp`, (planned) `mineflayer-collectblock` |
-| Decisions | command classification, reacting to the situation | [basal-1.5-mini](https://huggingface.co/Remek/basal-1.5-mini) (1.5B, PL/EN) via `basal-serve` |
+| Decisions | command classification, reacting to the situation | [basal-omni-pico](https://huggingface.co/Remek/basal-omni-pico) (0.8B, PL/EN) via `basal-serve` |
 | Speech in | voice → text | Whisper (`faster-whisper`, `small`, CPU) |
 | Speech out | bot replies | pre-recorded clips, Piper TTS |
 | LLM (later) | unclear and compound commands, jokes | ~4B model (e.g. Bielik 4.5B / Qwen 4B) via Ollama |
@@ -43,7 +43,7 @@ Principle: **the model decides, the code executes.** Models only pick from a clo
 - [Command tree](doc/command-tree.md) — how Basal classifies commands, action vocabulary, LLM fallback, parameters, evaluation.
 - [Voice](doc/voice.md) — push-to-talk and Whisper, voice replies, jokes.
 - [Server](doc/server.md) — server requirements, Windows setup, test server for development.
-- [Research notes](doc/research.md) — Basal 1.5, prior art, Mineflayer findings, hardware checks.
+- [Research notes](doc/research.md) — Basal models, prior art, Mineflayer findings, hardware checks.
 
 ## Requirements
 
@@ -143,6 +143,24 @@ Then start the voice service:
 ```bash
 voice/.venv/Scripts/python voice/voice_service.py
 ```
+
+### Basal
+
+Commands are understood by [basal-omni-pico](https://huggingface.co/Remek/basal-omni-pico) on the bot's PC (NVIDIA GPU, ~1.6 GB VRAM, ~120 ms per command), with the keyword rules as a fast path for "stój" and as a fallback when Basal is unsure (confidence < `decision.threshold`) or not running. Without Basal the bot works on the rules alone.
+
+On the bot's PC (needs Python 3.12; ~3 GB of PyTorch with CUDA):
+```bash
+py -3.12 -m venv basal/.venv
+```
+```bash
+basal/.venv/Scripts/python -m pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cu128
+```
+```bash
+basal/.venv/Scripts/python -m pip install "basal @ https://github.com/rkinas/basal/archive/refs/tags/v2.4.0.tar.gz"
+```
+`npm run play` then starts `basal-serve` too (the model downloads into `basal/models/` on first start). In game, what the voice service heard is followed by who decided: `[basal 0.91]` or `[reguły]`.
+
+Settings in `config.json` → `decision`: `engine` (`"basal"` or `"rules"`), `basalUrl`, `basalModel`, `threshold` (0.6), `startBasal`.
 
 ### Commands (chat or voice)
 

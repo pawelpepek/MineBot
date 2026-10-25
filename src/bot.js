@@ -3,6 +3,7 @@ const { pathfinder } = require('mineflayer-pathfinder')
 const pvp = require('mineflayer-pvp').plugin
 const { createSay, tellHeard } = require('./chat')
 const { RuleDecider } = require('./decision/ruleDecider')
+const { BasalDecider } = require('./decision/basalDecider')
 const { TaskManager } = require('./tasks/taskManager')
 const { logCommand } = require('./commandLog')
 const { isLocatorReply } = require('./ownerLocator')
@@ -29,7 +30,9 @@ function createBot (config, voice = null) {
   attachDoorHandler(bot)
 
   const say = createSay(bot, voice ? (key, text) => voice.say(key, text) : undefined)
-  const decider = new RuleDecider({ owner: config.owner })
+  const decider = config.decision.engine === 'basal'
+    ? new BasalDecider({ owner: config.owner, url: config.decision.basalUrl, threshold: config.decision.threshold })
+    : new RuleDecider({ owner: config.owner })
   const movements = {} // companion (walking, no digging) and mining (Collect only), set on first spawn
   const tasks = new TaskManager({ bot, owner: config.owner, say, movements })
   let firstSpawn = true
@@ -77,28 +80,37 @@ function createBot (config, voice = null) {
 
   // logMisses: whether text that isn't a command is logged too (not for always-on listening,
   // which hears everything said in the room).
-  function handleCommand (source, username, text, logMisses = true) {
-    const actions = decider.decide({ source, username, text }, {})
+  async function handleCommand (source, username, text, logMisses = true) {
+    const actions = await decider.decide({ source, username, text }, {})
     if (username === config.owner && (actions.length > 0 || logMisses)) {
-      logCommand({ source, username, text, actions: actions.map(a => a.action) })
+      const [first = {}] = actions
+      logCommand({
+        source,
+        username,
+        text,
+        actions: actions.map(a => a.action),
+        decidedBy: first.decidedBy,
+        basalChoice: first.basalChoice,
+        confidence: first.confidence
+      })
     }
     if (actions.length > 0) tasks.handle(actions)
     return actions
   }
 
   bot.on('chat', (username, message) => {
-    if (username !== bot.username) handleCommand('chat', username, message)
+    if (username !== bot.username) handleCommand('chat', username, message).catch(err => console.log(`Command failed: ${err.message}`))
   })
 
   // Speech counts as the owner's: the voice service runs on the owner's PC.
   // With push-to-talk every utterance is meant for the bot, so it says when it didn't understand;
   // when always listening it hears conversation too, and stays quiet about anything that isn't a command.
-  voice?.setUtteranceHandler((text, { mode, recognizeSeconds }) => {
+  voice?.setUtteranceHandler(async (text, { mode, recognizeSeconds }) => {
     console.log(`[voice] ${text}${recognizeSeconds !== undefined ? ` (recognized in ${recognizeSeconds} s)` : ''}`)
     if (!bot.entity) return
     const pushToTalk = mode === 'push-to-talk'
-    const actions = handleCommand('voice', config.owner, text, pushToTalk)
-    tellHeard(bot, config.owner, text, actions.length > 0)
+    const actions = await handleCommand('voice', config.owner, text, pushToTalk)
+    tellHeard(bot, config.owner, text, actions.length > 0, describeDecision(actions[0]))
     if (actions.length === 0 && pushToTalk) say('didntUnderstand')
   })
 
@@ -114,6 +126,12 @@ function createBot (config, voice = null) {
   })
 
   return bot
+}
+
+// "basal 0.91" / "reguły" — shown next to what was heard, so it's visible in game who decided.
+function describeDecision (action) {
+  if (!action?.decidedBy) return null
+  return action.decidedBy === 'basal' ? `basal ${action.confidence}` : 'reguły'
 }
 
 module.exports = { createBot }

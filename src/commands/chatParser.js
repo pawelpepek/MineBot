@@ -43,4 +43,19 @@ function parseCommand (text) {
   return null
 }
 
-module.exports = { parseCommand, normalize }
+// Parameters of an action chosen elsewhere (by Basal), extracted from the text the same way.
+function paramsFor (action, text) {
+  const normalized = normalize(text)
+  switch (action) {
+    case ACTIONS.COLLECT: return parseResource(normalized)
+    case ACTIONS.GIVE: return { resource: parseResource(normalized).resource }
+    case ACTIONS.SET_SPAWN: return /\b(tu|tutaj)\b/.test(normalized) ? { here: true } : {}
+    default: return {}
+  }
+}
+
+function isNegated (text) {
+  return /\bnie\b/.test(normalize(text))
+}
+
+module.exports = { parseCommand, paramsFor, isNegated, normalize }
