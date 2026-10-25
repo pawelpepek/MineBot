@@ -20,6 +20,7 @@ UNKNOWN or low confidence → bot says "Muszę się zastanowić…" → LLM (wit
 
 - **Update after measuring (Oct 2026):** basal-omni-pico takes up to 255 options per question, and one flat question over all actions matched the rules as often as the two-level tree (23/28 logged commands) in one ~100 ms call instead of two. So the classifier asks **one flat question over all leaves**; categories stay as a way to organise the vocabulary and as context for the LLM fallback. The two-level design below applies if a model with the 10-option limit is used.
 - **Two levels**, at most 10 options per node (basal-1.5's limit). Deeper trees add places where a wrong turn can't be undone.
+- **Not-a-command option (`TALK`)** next to `UNKNOWN`: always-on listening hears conversation; a confident `TALK` makes the bot ignore the sentence even if it contains a command word.
 - **Every node has `UNKNOWN`.** The command goes to the LLM when Basal picks `UNKNOWN` *or* when the best option's probability is below a threshold (start with 0.6, tune on the test set).
 - **The category is passed to the LLM** when the fallback happens at level 2 — "this is about combat" makes its job easier.
 - **Critical keywords bypass the tree** (level 0). `stop` must work even if Basal is down.

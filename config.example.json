@@ -22,6 +22,13 @@
     "piperVoice": "pl_PL-gosia-medium",
     "inputDevice": null
   },
+  "decision": {
+    "engine": "basal",
+    "basalUrl": "http://127.0.0.1:8000",
+    "basalModel": "Remek/basal-omni-pico",
+    "threshold": 0.6,
+    "startBasal": true
+  },
   "owner": "Steve",
   "players": ["Steve", "Alex"]
 }

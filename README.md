@@ -144,6 +144,24 @@ Then start the voice service:
 voice/.venv/Scripts/python voice/voice_service.py
 ```
 
+### Basal
+
+Commands are understood by [basal-omni-pico](https://huggingface.co/Remek/basal-omni-pico) on the bot's PC (NVIDIA GPU, ~1.6 GB VRAM, ~120 ms per command), with the keyword rules as a fast path for "stój" and as a fallback when Basal is unsure (confidence < `decision.threshold`) or not running. Without Basal the bot works on the rules alone.
+
+On the bot's PC (needs Python 3.12; ~3 GB of PyTorch with CUDA):
+```bash
+py -3.12 -m venv basal/.venv
+```
+```bash
+basal/.venv/Scripts/python -m pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cu128
+```
+```bash
+basal/.venv/Scripts/python -m pip install "basal @ https://github.com/rkinas/basal/archive/refs/tags/v2.4.0.tar.gz"
+```
+`npm run play` then starts `basal-serve` too (the model downloads into `basal/models/` on first start). In game, what the voice service heard is followed by who decided: `[basal 0.91]` or `[reguły]`.
+
+Settings in `config.json` → `decision`: `engine` (`"basal"` or `"rules"`), `basalUrl`, `basalModel`, `threshold` (0.6), `startBasal`.
+
 ### Commands (chat or voice)
 
 Only the player named `owner` in `config.json` can give commands. The bot ignores everything that isn't a command — in push-to-talk mode it answers "Nie rozumiem." instead.

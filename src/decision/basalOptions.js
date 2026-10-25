@@ -1,0 +1,36 @@
+const { ACTIONS } = require('../actions')
+
+// The one question Basal answers for every command: which action the player wants
+// (doc/command-tree.md — one flat question over all leaves). Labels are what the model reads;
+// examples in them separate look-alike commands ("chodź tu" vs "chodź za mną").
+const NOT_A_COMMAND = 'TALK'
+const UNKNOWN = 'UNKNOWN'
+
+const OPTIONS = {
+  [ACTIONS.FOLLOW]: 'Idź za graczem, gdziekolwiek pójdzie (np. "chodź", "chodź za mną", "za mną")',
+  [ACTIONS.COME_HERE]: 'Przyjdź do miejsca, w którym stoi gracz (np. "chodź tu", "chodź tutaj", "do mnie", "wróć")',
+  [ACTIONS.STAY]: 'Zostań w miejscu i czekaj (np. "zostań", "czekaj")',
+  [ACTIONS.STOP]: 'Natychmiast przestań robić to, co robisz (np. "stój", "stop", "przestań")',
+  [ACTIONS.DEFEND_PLAYER]: 'Broń gracza przed potworami (np. "broń mnie", "pilnuj mnie")',
+  [ACTIONS.ATTACK_NEAREST]: 'Zaatakuj najbliższego potwora (np. "atakuj", "zabij go")',
+  [ACTIONS.FLEE]: 'Uciekaj przed potworem (np. "uciekaj")',
+  [ACTIONS.PICK_UP]: 'Podnieś przedmiot leżący na ziemi (np. "weź to", "podnieś", "łap")',
+  [ACTIONS.COLLECT]: 'Zbieraj albo kop surowiec: drewno, kamień, rudy, ziemię (np. "zbierz drewno", "wykop węgiel")',
+  [ACTIONS.GIVE]: 'Daj graczowi przedmioty, które masz (np. "daj mi drewno", "oddaj wszystko")',
+  [ACTIONS.SET_SPAWN]: 'Ustaw swój punkt odrodzenia (np. "ustaw spawn", "ustaw spawn tutaj")',
+  [ACTIONS.SLEEP]: 'Idź spać do łóżka (np. "idź spać", "śpij")',
+  [NOT_A_COMMAND]: 'To nie jest polecenie dla bota: rozmowa z kimś innym, okrzyk, przypadkowe słowa',
+  [UNKNOWN]: 'Polecenie dla bota, ale nie wiadomo jakie'
+}
+
+const QUESTION = 'Co gracz każe zrobić botowi?'
+
+// Phrased so it doesn't presuppose the words were meant for the bot: "Gracz powiedział do bota: …"
+// made Basal take "Mamo, zaraz przyjdę" for COME_HERE. With this wording it calls such sentences
+// TALK, and where it's unsure about a real command the rules still act (doc/plan.md, stage 3).
+function stateFor (text) {
+  return `Gracz gra w Minecraft z botem-towarzyszem i ma włączony mikrofon. Usłyszane zdanie: „${text}”. ` +
+    'Bot ma reagować tylko na polecenia skierowane do niego.'
+}
+
+module.exports = { OPTIONS, QUESTION, NOT_A_COMMAND, UNKNOWN, stateFor }

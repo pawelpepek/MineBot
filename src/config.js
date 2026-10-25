@@ -21,6 +21,13 @@ const DEFAULTS = {
     whisperDevice: 'auto', // 'auto' (GPU if CUDA libraries are installed), 'cuda' or 'cpu'
     piperVoice: 'pl_PL-gosia-medium',
     inputDevice: null
+  },
+  decision: {
+    engine: 'basal', // 'basal' (with the rules as fallback) or 'rules'
+    basalUrl: 'http://127.0.0.1:8000',
+    basalModel: 'Remek/basal-omni-pico',
+    threshold: 0.6, // below this Basal confidence the rules decide
+    startBasal: true // npm run play starts basal-serve when basal/.venv exists
   }
 }
 
@@ -34,6 +41,7 @@ function loadConfig (configPath = CONFIG_PATH) {
     server: { ...DEFAULTS.server, ...raw.server },
     bot: { ...DEFAULTS.bot, ...raw.bot },
     voice: { ...DEFAULTS.voice, ...raw.voice },
+    decision: { ...DEFAULTS.decision, ...raw.decision },
     owner: raw.owner,
     players: raw.players || []
   }
