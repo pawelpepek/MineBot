@@ -27,7 +27,9 @@ module.exports = {
   nothingToCollect: what => `Nie widzę tu ${what}.`,
   needTool: 'Potrzebuję kilofu.',
   needBetterTool: 'Potrzebuję lepszego kilofu.',
-  inventoryFull: 'Mam pełny ekwipunek.',
+  inventoryFull: 'Mam pełny ekwipunek, weź coś ode mnie.',
+  droppingJunk: 'Wyrzucam niepotrzebne rzeczy, bo nie mam miejsca.',
+  noRoomFor: what => `Nie mam już miejsca na więcej ${what}.`,
   giving: 'Proszę!',
   inventorySummary: kinds => kinds === 0
     ? 'Mam na sobie tylko to, co widać na czacie.'

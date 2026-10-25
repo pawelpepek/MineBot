@@ -27,8 +27,14 @@ function woodBot ({ house = false, logs = 10 } = {}) {
     movementsSet: [],
     inventory: {
       items: () => inventory,
-      emptySlotCount: () => 30
+      emptySlotCount: () => 30,
+      slots: []
     },
+    players: {},
+    heldItem: null,
+    getEquipmentDestSlot: () => 5,
+    tossStack: async stack => inventory.splice(inventory.indexOf(stack), 1),
+    chat () {},
     blockAt: pos => world.get(`${pos.x},${pos.y},${pos.z}`) ?? block('air', pos.clone()),
     findBlocks: ({ matching }) => [...world.values()].filter(b => matching.includes(b.type)).map(b => b.position),
     pathfinder: { setMovements: m => bot.movementsSet.push(m) },
@@ -127,4 +133,16 @@ test('tree detection: natural leaves nearby, placed (persistent) leaves do not c
   assert.ok(isNaturalTree(tree, new Vec3(0, 64, 0)))
   const house = woodBot({ house: true })
   assert.ok(!isNaturalTree(house, new Vec3(0, 64, 0)))
+})
+
+test('digging stone with a full inventory: drops only junk, then stops — never blocks or gear', async () => {
+  const bot = woodBot()
+  bot.inventory.items().push({ name: 'wooden_pickaxe', count: 1 }, { name: 'gravel', count: 30 }, { name: 'poppy', count: 1 })
+  bot.inventory.emptySlotCount = () => 0
+  bot.findBlocks = () => []
+  const { said } = await run(bot, { resource: 'stone', count: 5 })
+  assert.deepStrictEqual(said, ['collecting:kamienia', 'droppingJunk', 'noRoomFor:kamienia'])
+  const left = bot.inventory.items().map(i => i.name)
+  assert.ok(!left.includes('poppy'), 'junk went')
+  assert.ok(left.includes('gravel') && left.includes('wooden_pickaxe'), 'blocks and tools stayed')
 })

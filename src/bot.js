@@ -14,6 +14,7 @@ const { attachDoorHandler } = require('./doors')
 const { attachWaterHandler } = require('./water')
 const { attachDoorUnstick } = require('./doorUnstick')
 const { equipBestArmor } = require('./equipment')
+const { makeSpace, tierOf, TIER } = require('./inventorySpace')
 
 const PICKUP_SETTLE_MS = 500
 const { ownerEntity, isThrownBy } = require('./world')
@@ -38,7 +39,8 @@ function createBot (config, voice = null) {
     ? new BasalDecider({ owner: config.owner, url: config.decision.basalUrl, threshold: config.decision.threshold })
     : new RuleDecider({ owner: config.owner })
   const movements = {} // companion (walking, no digging) and mining (Collect only), set on first spawn
-  const tasks = new TaskManager({ bot, owner: config.owner, say, movements })
+  const ctx = { bot, owner: config.owner, say, movements } // shared with every behavior
+  const tasks = new TaskManager(ctx)
   let firstSpawn = true
   let died = false
 
@@ -86,12 +88,19 @@ function createBot (config, voice = null) {
 
   // Armor and a shield it picks up go on straight away, if they beat what it wears.
   // The inventory slot is updated a moment after the pickup, hence the delay.
-  bot.on('playerCollect', collector => {
+  // When the inventory is nearly full, the least valuable stacks go (src/inventorySpace.js) —
+  // never what a running Collect is gathering (ctx.collecting).
+  bot.on('playerCollect', (collector, collected) => {
     if (collector !== bot.entity) return
+    // what was just picked up decides what may go: cobblestone from tunnelling only pushes out junk
+    const picked = collected.getDroppedItem?.()?.name
+    const forTier = picked ? tierOf(picked) : TIER.valuable
     setTimeout(() => {
       equipBestArmor(bot)
         .then(count => { if (count > 0) say('wearing') })
-        .catch(err => console.log(`Equipping failed: ${err.message}`))
+        .then(() => makeSpace(bot, { owner: config.owner, keep: ctx.collecting ?? new Set(), forTier }))
+        .then(dropped => { if (dropped.length > 0) say('droppingJunk') })
+        .catch(err => console.log(`Equipping or making space failed: ${err.message}`))
     }, PICKUP_SETTLE_MS)
   })
 

@@ -1,4 +1,5 @@
 const { resolveResource } = require('../resources')
+const { makeSpace, tierOf, MIN_FREE_SLOTS } = require('../inventorySpace')
 
 const SEARCH_RADIUS = 32
 const TREE_LEAVES_REACH = 3 // natural leaves this close to a log mean it's a tree, not a house wall
@@ -39,12 +40,19 @@ class Collect {
     }
     if (progressAtStart === 0) say('collecting', resource.label)
     bot.pathfinder.setMovements(movements.mining)
+    this.ctx.collecting = resource.drops // making space never drops what is being collected
+    const forTier = Math.max(...[...resource.drops].map(tierOf))
 
     while (!this.stopped) {
       const collected = progressAtStart + countItems(bot, resource.drops) - itemsAtStart
       this.task.progress = collected
       if (collected >= goal) return say('collected', collected)
-      if (bot.inventory.emptySlotCount() === 0) return say('inventoryFull')
+      if (bot.inventory.emptySlotCount() <= MIN_FREE_SLOTS) {
+        // room for stone may cost junk, not blocks or gear; room for ore or logs may cost more
+        const dropped = await makeSpace(bot, { owner: this.ctx.owner, keep: resource.drops, forTier })
+        if (dropped.length > 0) say('droppingJunk')
+      }
+      if (bot.inventory.emptySlotCount() === 0) return say('noRoomFor', resource.label)
 
       const block = this.nextTarget(resource, failed)
       if (!block) return say(collected > 0 ? 'collectedSome' : 'nothingToCollect', collected > 0 ? collected : resource.label)
@@ -85,6 +93,7 @@ class Collect {
     const { bot, movements } = this.ctx
     movements.mining.allowedTargets = new Set()
     bot.pathfinder.setMovements(movements.companion)
+    this.ctx.collecting = null
   }
 
   stop () {
