@@ -35,6 +35,8 @@ function woodBot ({ house = false, logs = 10 } = {}) {
     collectBlock: {
       collect: async target => {
         if (bot.noPickaxe) throw Object.assign(new Error('Bot does not have a harvestable tool!'), { name: 'NoItem' })
+        // collectblock quietly gives up on a block it won't break (next to water, gravel above, wrong tool)
+        if (bot.skipped?.has(target.position.x)) return
         world.delete(target.position.toString().replace(/[() ]/g, ''))
         const stack = inventory.find(i => i.name === 'oak_log')
         if (stack) stack.count++
@@ -69,6 +71,22 @@ test('collects the requested amount, then switches back to no-dig movements', as
   assert.strictEqual(bot.movementsSet.at(-1), 'companion')
 })
 
+test('a block collectblock quietly leaves alone is skipped, not retried forever', { timeout: 3000 }, async () => {
+  // The first in-game "kop kamień" spun on one such block until Node ran out of memory.
+  const bot = woodBot()
+  bot.skipped = new Set([0, 1])
+  const { said, task } = await run(bot, { resource: 'wood', count: 3 })
+  assert.deepStrictEqual(said, ['collecting:drewna', 'collected:3'])
+  assert.deepStrictEqual([...task.failed].sort(), ['(0, 64, 0)', '(1, 64, 0)'])
+})
+
+test('when every block is left alone, it gives up', { timeout: 3000 }, async () => {
+  const bot = woodBot({ logs: 3 })
+  bot.skipped = new Set([0, 1, 2])
+  const { said } = await run(bot, { resource: 'wood', count: 3 })
+  assert.deepStrictEqual(said, ['collecting:drewna', 'nothingToCollect:drewna'])
+})
+
 test('stops and says so when there is no more', async () => {
   const { said } = await run(woodBot({ logs: 2 }), { resource: 'wood', count: 5 })
   assert.deepStrictEqual(said, ['collecting:drewna', 'collectedSome:2'])
@@ -84,6 +102,19 @@ test('asks for a pickaxe when it has no tool for the block', async () => {
   bot.noPickaxe = true
   const { said } = await run(bot, { resource: 'wood', count: 3 })
   assert.deepStrictEqual(said, ['collecting:drewna', 'needTool'])
+})
+
+test('stone without a pickaxe: asks for one before trying', async () => {
+  const bot = woodBot()
+  const { said } = await run(bot, { resource: 'stone', count: 3 })
+  assert.deepStrictEqual(said, ['needTool'])
+})
+
+test('diamonds with only a wooden pickaxe: asks for a better one', async () => {
+  const bot = woodBot()
+  bot.inventory.items().push({ name: 'wooden_pickaxe', count: 1 })
+  const { said } = await run(bot, { resource: 'diamond', count: 1 })
+  assert.deepStrictEqual(said, ['needBetterTool'])
 })
 
 test('asks what to collect when no resource was named', async () => {

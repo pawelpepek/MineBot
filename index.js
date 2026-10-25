@@ -1,6 +1,7 @@
 const { loadConfig } = require('./src/config')
 const { createBot } = require('./src/bot')
 const { createVoiceLink } = require('./src/voiceLink')
+const { logError } = require('./src/errorLog')
 
 const RECONNECT_MIN_MS = 5000
 const RECONNECT_MAX_MS = 60000
@@ -34,5 +35,11 @@ function shutdown () {
 
 process.on('SIGINT', shutdown)
 process.on('SIGTERM', shutdown)
+
+// Errors that escape a callback must leave a trace: the console window is often gone by the time
+// someone asks why the bot stopped. A failed promise is logged and the bot plays on; an uncaught
+// exception is logged before the process ends as usual.
+process.on('unhandledRejection', err => logError('Unhandled rejection', err))
+process.on('uncaughtExceptionMonitor', err => logError('Crash', err))
 
 connect()

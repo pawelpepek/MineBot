@@ -33,6 +33,10 @@ class Collect {
     const failed = this.task.failed ?? (this.task.failed = new Set())
     const progressAtStart = this.task.progress ?? 0
     const itemsAtStart = countItems(bot, resource.drops)
+    const tools = harvestTools(bot, resource)
+    if (tools && !bot.inventory.items().some(item => tools.has(item.name))) {
+      return say(hasPickaxe(bot) ? 'needBetterTool' : 'needTool')
+    }
     if (progressAtStart === 0) say('collecting', resource.label)
     bot.pathfinder.setMovements(movements.mining)
 
@@ -48,12 +52,20 @@ class Collect {
       movements.mining.allowedTargets = new Set([block.position.toString()])
       try {
         await bot.collectBlock.collect(block)
+        // collectblock quietly leaves a block alone when it won't break it (water or gravel next to
+        // it, a tool that can't harvest it) and resolves as if it had worked. Retrying such a block
+        // spun the loop until Node ran out of memory, so a block still in place counts as failed.
+        if (bot.blockAt(block.position)?.type === block.type) {
+          failed.add(block.position.toString())
+          console.log(`Collect: ${block.name} at ${block.position} was left in place, skipping it`)
+        }
       } catch (err) {
         if (this.stopped) return
         if (err.name === 'NoItem') return say(hasPickaxe(bot) ? 'needBetterTool' : 'needTool')
         failed.add(block.position.toString())
         console.log(`Collect: skipping ${block.name} at ${block.position} (${err.message})`)
       }
+      await nextTick() // never spin without letting physics, chat and timers run
     }
   }
 
@@ -82,8 +94,25 @@ class Collect {
   }
 }
 
+function nextTick () {
+  return new Promise(resolve => setImmediate(resolve))
+}
+
 function countItems (bot, names) {
   return bot.inventory.items().filter(item => names.has(item.name)).reduce((sum, item) => sum + item.count, 0)
+}
+
+// Names of the tools that can harvest every block of the resource, or null when bare hands do
+// (stone and ores need a pickaxe; without one collectblock silently mines nothing).
+function harvestTools (bot, resource) {
+  let tools = null
+  for (const id of resource.blockIds) {
+    const needed = bot.registry.blocks[id].harvestTools
+    if (!needed) return null
+    const names = new Set(Object.keys(needed).map(itemId => bot.registry.items[itemId].name))
+    tools = tools ? new Set([...tools].filter(name => names.has(name))) : names
+  }
+  return tools
 }
 
 function hasPickaxe (bot) {
