@@ -8,6 +8,7 @@ const PATTERNS = [
   [ACTIONS.STOP, /\b(stoj|stop|przestan|zatrzymaj sie)\b/],
   [ACTIONS.COLLECT, /\b(zbierz|zbieraj|wykop|kop|nakop|wydobadz|zetnij|scinaj|narab|przynies)\b/, parseResource],
   [ACTIONS.GIVE, /\b(daj|oddaj)\b/, text => ({ resource: parseResource(text).resource })],
+  [ACTIONS.EQUIP_BEST, /\b(zaloz|ubierz sie|uzbroj sie|wyekwipuj sie)\b/],
   [ACTIONS.SET_SPAWN, /\bustaw (sobie )?(spawn|respawn) (tu|tutaj)\b/, { here: true }],
   [ACTIONS.SET_SPAWN, /\b(ustaw (sobie )?(spawn|respawn)|spawn na lozku)\b/],
   [ACTIONS.SLEEP, /\b(idz spac|spij|spac)\b/],

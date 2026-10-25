@@ -13,6 +13,9 @@ const { CompanionMovements, MiningMovements } = require('./movements')
 const { attachDoorHandler } = require('./doors')
 const { attachWaterHandler } = require('./water')
 const { attachDoorUnstick } = require('./doorUnstick')
+const { equipBestArmor } = require('./equipment')
+
+const PICKUP_SETTLE_MS = 500
 const { ownerEntity, isThrownBy } = require('./world')
 
 // voice: the link to the voice service (src/voiceLink.js), or null when running without voice.
@@ -51,6 +54,7 @@ function createBot (config, voice = null) {
       attachDoorUnstick(bot) // same
       console.log(`Spawned on ${config.server.host}:${config.server.port} (${bot.version}) at ${bot.entity.position}`)
       say('greeting')
+      equipBestArmor(bot).catch(err => console.log(`Equipping failed: ${err.message}`))
     }
     if (died) {
       died = false
@@ -79,6 +83,17 @@ function createBot (config, voice = null) {
     if (owner && isThrownBy(item, owner)) tasks.handle([{ action: ACTIONS.PICK_UP, params: { entityId: item.id } }])
   })
   bot.on('entityGone', entity => seenItems.delete(entity.id))
+
+  // Armor and a shield it picks up go on straight away, if they beat what it wears.
+  // The inventory slot is updated a moment after the pickup, hence the delay.
+  bot.on('playerCollect', collector => {
+    if (collector !== bot.entity) return
+    setTimeout(() => {
+      equipBestArmor(bot)
+        .then(count => { if (count > 0) say('wearing') })
+        .catch(err => console.log(`Equipping failed: ${err.message}`))
+    }, PICKUP_SETTLE_MS)
+  })
 
   // logMisses: whether text that isn't a command is logged too (not for always-on listening,
   // which hears everything said in the room).

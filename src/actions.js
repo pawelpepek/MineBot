@@ -11,6 +11,7 @@ const ACTIONS = Object.freeze({
   PICK_UP: 'PICK_UP',
   COLLECT: 'COLLECT',
   GIVE: 'GIVE',
+  EQUIP_BEST: 'EQUIP_BEST',
   SET_SPAWN: 'SET_SPAWN',
   SLEEP: 'SLEEP'
 })

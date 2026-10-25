@@ -26,7 +26,9 @@ const cases = [
   ['śpij', ACTIONS.SLEEP],
   ['weź to', ACTIONS.PICK_UP],
   ['podnieś', ACTIONS.PICK_UP],
-  ['łap!', ACTIONS.PICK_UP]
+  ['łap!', ACTIONS.PICK_UP],
+  ['załóż zbroję', ACTIONS.EQUIP_BEST],
+  ['ubierz się', ACTIONS.EQUIP_BEST]
 ]
 
 for (const [text, expected] of cases) {

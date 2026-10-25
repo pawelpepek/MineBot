@@ -1,4 +1,5 @@
 const { distanceTo } = require('../world')
+const { equipBestWeapon } = require('../equipment')
 
 const MAX_CHASE_DISTANCE = 24
 
@@ -18,6 +19,8 @@ class Attack {
       return
     }
     bot.on('stoppedAttacking', this.onStopped)
+    // The best sword into the hand first; the chase starts meanwhile, the first swing is a moment off anyway.
+    equipBestWeapon(bot).catch(err => console.log(`Taking a weapon failed: ${err.message}`))
     bot.pvp.attack(this.target)
   }
 
