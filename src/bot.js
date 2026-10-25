@@ -109,9 +109,16 @@ function createBot (config, voice = null) {
     console.log(`[voice] ${text}${recognizeSeconds !== undefined ? ` (recognized in ${recognizeSeconds} s)` : ''}`)
     if (!bot.entity) return
     const pushToTalk = mode === 'push-to-talk'
-    const actions = await handleCommand('voice', config.owner, text, pushToTalk)
-    tellHeard(bot, config.owner, text, actions.length > 0, describeDecision(actions[0]))
-    if (actions.length === 0 && pushToTalk) say('didntUnderstand')
+    try {
+      const actions = await handleCommand('voice', config.owner, text, pushToTalk)
+      // Always-on listening hears the room; what Basal is sure was conversation or noise stays out of the chat.
+      if (actions.length > 0 || pushToTalk || !decider.wasSmallTalk()) {
+        tellHeard(bot, config.owner, text, actions.length > 0, describeDecision(actions[0]))
+      }
+      if (actions.length === 0 && pushToTalk) say('didntUnderstand')
+    } catch (err) {
+      console.log(`Voice command failed: ${err.stack}`)
+    }
   })
 
   bot.on('messagestr', (message, position) => {

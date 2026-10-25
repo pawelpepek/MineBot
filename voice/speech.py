@@ -55,4 +55,37 @@ class Recognizer:
         segments, _ = self.model.transcribe(audio, language="pl", initial_prompt=VOCABULARY, beam_size=5,
                                             vad_filter=True, condition_on_previous_text=False,
                                             without_timestamps=True)
-        return "".join(segment.text for segment in segments).strip()
+        return clean_text(segment for segment in segments if is_speech(segment))
+
+
+# Always-on listening feeds Whisper game audio and room noise; it then "hears" words that weren't said.
+# Whisper itself flags those segments: likely no speech, and decoded with low confidence.
+NO_SPEECH_PROB = 0.6
+MIN_AVG_LOGPROB = -1.0
+
+# Phrases Whisper is known to invent from silence or noise in Polish (subtitle credits, sign-offs).
+HALLUCINATIONS = (
+    "dziekuje", "dziekuje za uwage", "dziekuje za obejrzenie", "dzieki za obejrzenie", "do zobaczenia",
+    "napisy stworzone przez spolecznosc amara org", "napisy wykonane przez", "subskrybuj", "zapraszam",
+)
+
+
+def is_speech(segment):
+    return not (segment.no_speech_prob > NO_SPEECH_PROB and segment.avg_logprob < MIN_AVG_LOGPROB)
+
+
+def clean_text(segments):
+    """Joins segment texts; '' when what's left is only punctuation or a known hallucination."""
+    text = "".join(segment.text for segment in segments).strip()
+    words = normalize(text)
+    if not words or words in HALLUCINATIONS or any(words.startswith(h) for h in HALLUCINATIONS if len(h) > 15):
+        return ""
+    return text
+
+
+def normalize(text):
+    import re
+    import unicodedata
+    text = unicodedata.normalize("NFD", text.lower().replace("ł", "l"))
+    text = "".join(c for c in text if not unicodedata.combining(c))
+    return " ".join(re.sub(r"[^a-z0-9 ]+", " ", text).split())

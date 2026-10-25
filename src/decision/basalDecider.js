@@ -20,9 +20,16 @@ class BasalDecider {
     this.ask = ask
     this.rules = new RuleDecider({ owner })
     this.available = true
+    this.lastDecision = null // { choice, confidence } of the last Basal answer, also when no action came of it
+  }
+
+  // True when Basal was confident the last sentence wasn't meant for the bot (room conversation, noise).
+  wasSmallTalk () {
+    return this.lastDecision?.choice === NOT_A_COMMAND && this.lastDecision.confidence >= this.threshold
   }
 
   async decide (input, state) {
+    this.lastDecision = null
     if (input.username !== this.owner) return []
     const ruled = this.rules.decide(input, state).map(a => ({ ...a, decidedBy: 'rules' }))
     if (ruled[0]?.action === ACTIONS.STOP) return ruled
@@ -39,6 +46,7 @@ class BasalDecider {
     }
 
     const { choice, confidence } = answer
+    this.lastDecision = { choice, confidence }
     const basal = { basalChoice: choice, confidence: round(confidence) }
     if (confidence < this.threshold) return ruled.map(a => ({ ...a, ...basal }))
     if (choice === NOT_A_COMMAND) return []

@@ -7,6 +7,11 @@ class RuleDecider {
     this.owner = owner
   }
 
+  // The rules can't tell conversation from a missed command.
+  wasSmallTalk () {
+    return false
+  }
+
   // input: { source: 'chat', username, text }
   decide (input, state) {
     if (input.username !== this.owner) return []

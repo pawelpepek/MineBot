@@ -51,6 +51,20 @@ test('a confident "not a command" overrides a keyword the rules found', async ()
   assert.deepStrictEqual(await d.decide(voice('chodź na obiad')), [])
 })
 
+test('confident small talk is recognizable afterwards, so the chat can stay quiet about it', async () => {
+  const { decider: d } = decider({
+    'Mamo, zaraz przyjdę': { choice: 'TALK', confidence: 0.8 },
+    hmm: { choice: 'TALK', confidence: 0.4 },
+    'chodź za mną': { choice: 'FOLLOW', confidence: 0.9 }
+  })
+  await d.decide(voice('Mamo, zaraz przyjdę'))
+  assert.strictEqual(d.wasSmallTalk(), true)
+  await d.decide(voice('hmm'))
+  assert.strictEqual(d.wasSmallTalk(), false, 'unsure: might have been a command, so show it')
+  await d.decide(voice('chodź za mną'))
+  assert.strictEqual(d.wasSmallTalk(), false)
+})
+
 test('UNKNOWN falls back to the rules', async () => {
   const { decider: d } = decider({ 'za mną': { choice: 'UNKNOWN', confidence: 0.7 } })
   assert.strictEqual((await d.decide(voice('za mną')))[0].action, ACTIONS.FOLLOW)
