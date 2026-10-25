@@ -1,6 +1,8 @@
 const { armorRank, armorSlotOf, weaponRank, wornItems, serialized } = require('./equipment')
 const { isEdible, ownerEntity } = require('./world')
-const { summarize, chatLines } = require('./inventory')
+const { summarize } = require('./inventory')
+const { tellItems } = require('./chat')
+const { isJunk, isCommonBlock } = require('./itemCategories')
 
 // When the inventory is nearly full, the bot drops what's worth least, in this order:
 //  1. junk — things nobody keeps on purpose,
@@ -17,26 +19,11 @@ const TARGET_FREE_SLOTS = 4 // …until this many are free
 const SCAFFOLD = ['dirt', 'cobblestone']
 const SCAFFOLD_RESERVE = 64
 
-const JUNK = new Set([
-  'cobweb', 'rotten_flesh', 'spider_eye', 'poisonous_potato', 'dead_bush', 'flint', 'bone',
-  'short_grass', 'tall_grass', 'fern', 'large_fern', 'seagrass', 'kelp', 'pointed_dripstone',
-  // flowers
-  'dandelion', 'poppy', 'blue_orchid', 'allium', 'azure_bluet', 'oxeye_daisy', 'cornflower',
-  'lily_of_the_valley', 'torchflower', 'wither_rose', 'sunflower', 'lilac', 'rose_bush', 'peony',
-  'pink_petals', 'wildflowers', 'open_eyeblossom', 'closed_eyeblossom', 'pitcher_plant'
-])
-const isJunk = name => JUNK.has(name) || /_tulip$|_seeds$|_sapling$|^pitcher_pod$/.test(name)
-
-const COMMON_BLOCKS = new Set([
-  'dirt', 'coarse_dirt', 'rooted_dirt', 'gravel', 'sand', 'red_sand', 'cobblestone', 'cobbled_deepslate',
-  'diorite', 'andesite', 'granite', 'tuff', 'calcite', 'netherrack', 'deepslate', 'stone', 'dripstone_block'
-])
-
 // Worth tiers: what may be dropped to make room for an item of a higher tier.
 const TIER = { junk: 1, common: 2, gear: 3, valuable: 4 }
 function tierOf (name) {
   if (isJunk(name)) return TIER.junk
-  if (COMMON_BLOCKS.has(name)) return TIER.common
+  if (isCommonBlock(name)) return TIER.common
   return TIER.valuable
 }
 
@@ -65,7 +52,7 @@ function dropPlan (items, { worn, free, keep = new Set(), registry, forTier = TI
     reserve -= stack.count
   }
   const common = droppable
-    .filter(item => COMMON_BLOCKS.has(item.name) && !reserved.has(item))
+    .filter(item => isCommonBlock(item.name) && !reserved.has(item))
     .sort((a, b) => a.count - b.count) // smallest stacks first: same slot freed, less lost
 
   const outclassed = droppable
@@ -105,7 +92,7 @@ function outclassedRank (item, items, worn) {
 }
 
 // Drops stacks per dropPlan, facing away from the owner so they don't land at the player's feet,
-// and lists them in chat ("Wyrzucam: 12× Dirt, Poppy"). Resolves to the stacks dropped.
+// and lists them, coloured, to the owner ("Wyrzucam: 12× Gravel, Poppy"). Resolves to the stacks dropped.
 function makeSpace (bot, { owner, keep = new Set(), forTier } = {}) {
   return serialized(bot, async () => {
     const worn = { ...wornItems(bot), hand: bot.heldItem ?? null }
@@ -115,7 +102,7 @@ function makeSpace (bot, { owner, keep = new Set(), forTier } = {}) {
     await faceAwayFrom(bot, ownerEntity(bot, owner))
     const dropped = plan.map(item => ({ name: item.name, displayName: item.displayName, count: item.count }))
     for (const item of plan) await bot.tossStack(item)
-    for (const line of chatLines('Wyrzucam: ', summarize(dropped))) bot.chat(line)
+    tellItems(bot, owner, 'Wyrzucam: ', summarize(dropped))
     return dropped
   })
 }

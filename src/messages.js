@@ -31,10 +31,12 @@ module.exports = {
   droppingJunk: 'Wyrzucam niepotrzebne rzeczy, bo nie mam miejsca.',
   noRoomFor: what => `Nie mam już miejsca na więcej ${what}.`,
   giving: 'Proszę!',
-  inventorySummary: kinds => kinds === 0
-    ? 'Mam na sobie tylko to, co widać na czacie.'
+  inventoryAll: kinds => kinds === 0
+    ? 'Nie mam nic ważnego.'
     : `Mam ${kinds} ${polishPlural(kinds, ['rodzaj', 'rodzaje', 'rodzajów'])} przedmiotów, lista jest na czacie.`,
-  emptyInventory: 'Nie mam nic.',
+  inventoryValuable: kinds => kinds === 0 ? 'Nie mam żadnych rud.' : 'Mam rudy i cenne rzeczy, lista jest na czacie.',
+  inventoryFood: kinds => kinds === 0 ? 'Nie mam jedzenia.' : 'Mam jedzenie, lista jest na czacie.',
+  inventoryOther: kinds => kinds === 0 ? 'Nie mam innych przedmiotów.' : 'Inne przedmioty są na czacie.',
   equipped: 'Gotowe, jestem gotowy do walki.',
   nothingToEquip: 'Nie mam nic lepszego do założenia.',
   wearing: 'Dzięki, zakładam!',

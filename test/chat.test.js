@@ -35,3 +35,31 @@ test('long text is shortened to fit the chat limit', () => {
   tellHeard(bot, 'Owner', 'a'.repeat(500), false)
   assert.ok(bot.sent[0].length <= 256, `${bot.sent[0].length} characters`)
 })
+
+const { itemListCommands, legendCommand } = require('../src/chat')
+const registry = require('prismarine-registry')('1.21.11')
+
+test('items are coloured by kind, and every command fits the chat limit', () => {
+  const entries = [
+    { name: 'diamond_sword', displayName: 'Diamond Sword', count: 1 },
+    { name: 'raw_iron', displayName: 'Raw Iron', count: 9 },
+    { name: 'bread', displayName: 'Bread', count: 4 },
+    { name: 'cobblestone', displayName: 'Cobblestone', count: 64 },
+    { name: 'oak_log', displayName: 'Oak Log', count: 23 },
+    ...Array.from({ length: 30 }, (_, i) => ({ name: 'oak_planks', displayName: `Plank ${i}`, count: 2 }))
+  ]
+  const commands = itemListCommands('Owner', 'Mam: ', entries, registry)
+  assert.ok(commands.length > 1)
+  assert.ok(commands.every(c => c.length <= 256), commands.map(c => c.length).join(','))
+  const colours = Object.fromEntries(commands.flatMap(c => JSON.parse(c.replace(/^\/tellraw \S+ /, '')))
+    .filter(p => typeof p === 'object').map(p => [p.text, p.color]))
+  assert.strictEqual(colours['Diamond Sword'], 'aqua')
+  assert.strictEqual(colours['9× Raw Iron'], 'gold')
+  assert.strictEqual(colours['4× Bread'], 'green')
+  assert.strictEqual(colours['64× Cobblestone'], 'gray')
+  assert.strictEqual(colours['23× Oak Log'], 'white')
+})
+
+test('the legend names the colours', () => {
+  assert.match(legendCommand('Owner'), /sprzęt.*cenne.*jedzenie.*bloki/)
+})

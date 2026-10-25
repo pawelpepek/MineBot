@@ -209,7 +209,7 @@ class TaskManager {
       case ACTIONS.GIVE:
         return new Give(ctx, task.params)
       case ACTIONS.REPORT_INVENTORY:
-        return new ReportInventory(ctx)
+        return new ReportInventory(ctx, task.params)
       case ACTIONS.EQUIP_BEST:
         return new EquipBest(ctx)
       case ACTIONS.SET_SPAWN:

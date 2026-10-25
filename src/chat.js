@@ -1,4 +1,5 @@
 const messages = require('./messages')
+const { categoryOf } = require('./itemCategories')
 
 const REPEAT_MS = 5000
 
@@ -34,6 +35,40 @@ function tellHeard (bot, owner, text, understood, decision = null) {
   bot.chat(`/tellraw ${owner} ${JSON.stringify(message)}`)
 }
 
+const CHAT_LIMIT = 256
+const CATEGORY_COLORS = { gear: 'aqua', valuable: 'gold', food: 'green', common: 'gray', junk: 'dark_gray', other: 'white' }
+const LEGEND = [['sprzęt', 'gear'], ['cenne', 'valuable'], ['jedzenie', 'food'], ['bloki', 'common']]
+
+// /tellraw commands (to the owner only) listing items coloured by kind: "Mam: 23× Oak Log, 3× Diamond, …".
+// entries: [{ name, displayName, count }]; split so that every command fits the chat limit.
+function itemListCommands (owner, prefix, entries, registry) {
+  const command = parts => `/tellraw ${owner} ${JSON.stringify(['', ...parts])}`
+  const commands = []
+  let parts = [{ text: prefix, color: 'white' }]
+  for (const { name, displayName, count } of entries) {
+    const label = count > 1 ? `${count}× ${displayName}` : displayName
+    const piece = { text: label, color: CATEGORY_COLORS[categoryOf(name, registry)] }
+    const next = parts.length > 1 ? [...parts, ', ', piece] : [...parts, piece]
+    if (command(next).length > CHAT_LIMIT && parts.length > 1) {
+      commands.push(command(parts))
+      parts = [piece]
+    } else {
+      parts = next
+    }
+  }
+  if (parts.length > 1 || parts[0].text !== prefix) commands.push(command(parts))
+  return commands
+}
+
+function legendCommand (owner) {
+  const parts = LEGEND.flatMap(([label, category], i) => [i ? ' ' : '', { text: `■ ${label}`, color: CATEGORY_COLORS[category] }])
+  return `/tellraw ${owner} ${JSON.stringify(['', ...parts])}`
+}
+
+function tellItems (bot, owner, prefix, entries) {
+  for (const command of itemListCommands(owner, prefix, entries, bot.registry)) bot.chat(command)
+}
+
 // Resolves to true when a chat/system message matching pattern arrives within timeoutMs, else false.
 function waitForMessage (bot, pattern, timeoutMs) {
   return new Promise(resolve => {
@@ -51,4 +86,4 @@ function waitForMessage (bot, pattern, timeoutMs) {
   })
 }
 
-module.exports = { createSay, tellHeard, waitForMessage }
+module.exports = { createSay, tellHeard, tellItems, itemListCommands, legendCommand, waitForMessage }

@@ -11,7 +11,8 @@ MAX_GAIN = 30  # quiet mics get boosted before Whisper, but not noise into nonse
 VOCABULARY = (
     "Polecenia dla bota: chodź, za mną, chodź tu, do mnie, wróć, stój, stop, przestań, zostań, czekaj, "
     "broń mnie, atakuj, zabij, uciekaj, weź to, podnieś, łap, ustaw spawn tutaj, idź spać, śpij, "
-    "zbierz, wykop, zetnij, daj mi, daj mi wszystko, co masz, załóż zbroję, ubierz się. "
+    "zbierz, wykop, zetnij, daj mi, daj mi wszystko, co masz, jakie masz rudy, masz jedzenie, jakie masz inne przedmioty, "
+    "załóż zbroję, ubierz się. "
     "Zombie, szkielet, creeper, pająk, drewno, kamień, węgiel, żelazo, miedź, złoto, diamenty, ziemia, piasek."
 )
 

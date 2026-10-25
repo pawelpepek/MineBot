@@ -45,6 +45,16 @@ test('"ustaw spawn tutaj" sets the spawn on the spot, not on a bed', () => {
   assert.deepStrictEqual(parseCommand('ustaw spawn'), { action: ACTIONS.SET_SPAWN, params: {} })
 })
 
+test('questions about parts of the inventory', () => {
+  const report = category => ({ action: ACTIONS.REPORT_INVENTORY, params: category ? { category } : {} })
+  assert.deepStrictEqual(parseCommand('Jakie masz rudy?'), report('valuable'))
+  assert.deepStrictEqual(parseCommand('Masz diamenty?'), report('valuable'))
+  assert.deepStrictEqual(parseCommand('Masz jedzenie?'), report('food'))
+  assert.deepStrictEqual(parseCommand('Jakie masz inne przedmioty?'), report('other'))
+  assert.deepStrictEqual(parseCommand('Co masz?'), report())
+  assert.strictEqual(parseCommand('wykop rudy').action, ACTIONS.COLLECT, 'mining ore is not a question')
+})
+
 test('unknown text is not a command', () => {
   assert.strictEqual(parseCommand('jaka ładna pogoda'), null)
   assert.strictEqual(parseCommand(''), null)

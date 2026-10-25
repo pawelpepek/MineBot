@@ -9,6 +9,7 @@ const PATTERNS = [
   [ACTIONS.COLLECT, /\b(zbierz|zbieraj|wykop|kop|nakop|wydobadz|zetnij|scinaj|narab|przynies)\b/, parseResource],
   [ACTIONS.GIVE, /\b(daj|oddaj)\b/, text => ({ resource: parseResource(text).resource })],
   [ACTIONS.EQUIP_BEST, /\b(zaloz|ubierz sie|uzbroj sie|wyekwipuj sie)\b/],
+  [ACTIONS.REPORT_INVENTORY, /\b(masz|jakie|pokaz)\b.*\b(rud\w*|cenn\w*|diament\w*|sztab\w*|jedzeni\w*|zarci\w*|inne|innych)\b/, inventoryQuestion],
   [ACTIONS.REPORT_INVENTORY, /\b(co masz|pokaz (mi )?(co masz|ekwipunek|plecak)|ekwipunek|inwentarz)\b/],
   [ACTIONS.SET_SPAWN, /\bustaw (sobie )?(spawn|respawn) (tu|tutaj)\b/, { here: true }],
   [ACTIONS.SET_SPAWN, /\b(ustaw (sobie )?(spawn|respawn)|spawn na lozku)\b/],
@@ -21,6 +22,15 @@ const PATTERNS = [
   [ACTIONS.FLEE, /\b(uciekaj)\b/],
   [ACTIONS.ATTACK_NEAREST, /\b(atakuj|zaatakuj|zabij|bij)\b/]
 ]
+
+// Which part of the inventory a question asks about: "jakie masz rudy?", "masz jedzenie?",
+// "jakie masz inne przedmioty?"; no category means everything ("co masz?").
+function inventoryQuestion (normalized) {
+  if (/\b(rud\w*|cenn\w*|diament\w*|sztab\w*)\b/.test(normalized)) return { category: 'valuable' }
+  if (/\b(jedzeni\w*|zarci\w*)\b/.test(normalized)) return { category: 'food' }
+  if (/\b(inne|innych)\b/.test(normalized)) return { category: 'other' }
+  return {}
+}
 
 function normalize (text) {
   return text
@@ -52,6 +62,7 @@ function paramsFor (action, text) {
     case ACTIONS.COLLECT: return parseResource(normalized)
     case ACTIONS.GIVE: return { resource: parseResource(normalized).resource }
     case ACTIONS.SET_SPAWN: return /\b(tu|tutaj)\b/.test(normalized) ? { here: true } : {}
+    case ACTIONS.REPORT_INVENTORY: return inventoryQuestion(normalized)
     default: return {}
   }
 }
