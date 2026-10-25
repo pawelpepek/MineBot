@@ -13,6 +13,7 @@ const { Collect } = require('../behaviors/collect')
 const { Give } = require('../behaviors/give')
 const { EquipBest } = require('../behaviors/equipBest')
 const { ReportInventory } = require('../behaviors/reportInventory')
+const { RecoverItems } = require('../behaviors/recoverItems')
 const { PickUp } = require('../behaviors/pickUp')
 
 const TICK_MS = 250
@@ -208,6 +209,8 @@ class TaskManager {
         return new Collect(ctx, task)
       case ACTIONS.GIVE:
         return new Give(ctx, task.params)
+      case ACTIONS.RECOVER_ITEMS:
+        return new RecoverItems(ctx)
       case ACTIONS.REPORT_INVENTORY:
         return new ReportInventory(ctx, task.params)
       case ACTIONS.EQUIP_BEST:

@@ -181,6 +181,7 @@ Only the player named `owner` in `config.json` can give commands. The bot ignore
 | `co masz?`, `pokaż ekwipunek` | says how many kinds of items it carries and lists them — only to you, coloured by kind (blue gear, gold valuables, green food, gray common blocks) with a legend — leaving out junk (flowers, seeds, cobwebs…) and what it wears |
 | `jakie masz rudy?`, `masz jedzenie?`, `jakie masz inne przedmioty?` | the same for ores and valuables, food, or everything else; "Nie mam jedzenia." when there is none |
 | `załóż zbroję`, `ubierz się` | puts on the best armor and shield it has and takes its best sword (or axe) in hand |
+| `wróć po rzeczy`, `idź po swoje rzeczy` | goes back to where it last died and picks up the items lying there, following ones that drift in water; after a death it tells you where it died (not after dying in lava or the void, where items are gone) |
 | `ustaw spawn tutaj`, `ustaw spawn tu` | sets its respawn point where you stand (`/spawnpoint`, no bed needed) |
 | `ustaw spawn` | walks to the nearest free bed (32 blocks) and sets its respawn point there; without a usable bed, where you stand |
 | `idź spać`, `śpij` | sleeps in the nearest free bed (at night) |

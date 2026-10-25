@@ -6,6 +6,8 @@ const { parseResource } = require('../resources')
 // ("chodz tu" before "chodz").
 const PATTERNS = [
   [ACTIONS.STOP, /\b(stoj|stop|przestan|zatrzymaj sie)\b/],
+  // before COLLECT ("zbierz swoje rzeczy") and COME_HERE ("wróć po rzeczy")
+  [ACTIONS.RECOVER_ITEMS, /\b(po (swoje |moje )?rzeczy|swoje rzeczy|odzyskaj\w*)\b/],
   [ACTIONS.COLLECT, /\b(zbierz|zbieraj|wykop|kop|nakop|wydobadz|zetnij|scinaj|narab|przynies)\b/, parseResource],
   [ACTIONS.GIVE, /\b(daj|oddaj)\b/, text => ({ resource: parseResource(text).resource })],
   [ACTIONS.EQUIP_BEST, /\b(zaloz|ubierz sie|uzbroj sie|wyekwipuj sie)\b/],

@@ -15,6 +15,7 @@ const { attachWaterHandler } = require('./water')
 const { attachDoorUnstick } = require('./doorUnstick')
 const { equipBestArmor } = require('./equipment')
 const { makeSpace, tierOf, TIER } = require('./inventorySpace')
+const { recordDeath } = require('./deathSpot')
 
 const PICKUP_SETTLE_MS = 500
 const { ownerEntity, isThrownBy } = require('./world')
@@ -61,12 +62,16 @@ function createBot (config, voice = null) {
     if (died) {
       died = false
       say('respawned')
+      const { position, lost } = ctx.lastDeath
+      if (lost) say('itemsLost')
+      else say('deathSpot', position.floored())
     }
     tasks.start()
   })
 
   bot.on('death', () => {
-    console.log('Died')
+    ctx.lastDeath = recordDeath(bot) // for "wróć po rzeczy"
+    console.log(`Died at ${ctx.lastDeath.position.floored()}${ctx.lastDeath.lost ? ' (items lost)' : ''}`)
     died = true
     tasks.reset()
   })
