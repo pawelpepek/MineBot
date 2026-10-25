@@ -12,6 +12,7 @@ const collectBlock = require('mineflayer-collectblock').plugin
 const { CompanionMovements, MiningMovements } = require('./movements')
 const { attachDoorHandler } = require('./doors')
 const { attachWaterHandler } = require('./water')
+const { attachDoorUnstick } = require('./doorUnstick')
 const { ownerEntity, isThrownBy } = require('./world')
 
 // voice: the link to the voice service (src/voiceLink.js), or null when running without voice.
@@ -47,6 +48,7 @@ function createBot (config, voice = null) {
       bot.pvp.movements = movements.companion // pvp otherwise chases with its own movements, which may dig
       bot.collectBlock.movements = null // collectblock would switch pathfinder to its own digging movements for good
       attachWaterHandler(bot) // here, not earlier: its physicsTick handler must run after pathfinder's
+      attachDoorUnstick(bot) // same
       console.log(`Spawned on ${config.server.host}:${config.server.port} (${bot.version}) at ${bot.entity.position}`)
       say('greeting')
     }
