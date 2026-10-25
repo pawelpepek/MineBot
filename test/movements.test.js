@@ -10,8 +10,8 @@ const VERSION = '1.21.11'
 const registry = require('prismarine-registry')(VERSION)
 const Block = require('prismarine-block')(registry)
 
-// A 3×3 stone hut on a stone floor, with a closed door (or a wall) in the east wall.
-// The bot starts inside; the goal is outside.
+// A 3×3 cobblestone hut (a building block, never dug) on a stone floor, with a closed door
+// (or a wall) in the east wall. The bot starts inside; the goal is outside.
 function hutBot (doorName) {
   const blocks = new Map()
   const set = (x, y, z, name, properties = {}) => {
@@ -25,7 +25,7 @@ function hutBot (doorName) {
   for (let x = -2; x <= 2; x++) {
     for (let z = -2; z <= 2; z++) {
       const wall = Math.abs(x) === 2 || Math.abs(z) === 2
-      for (let y = 64; y <= 66; y++) if (wall || y === 66) set(x, y, z, 'stone')
+      for (let y = 64; y <= 66; y++) if (wall || y === 66) set(x, y, z, 'cobblestone')
     }
   }
   if (doorName) {
@@ -37,13 +37,44 @@ function hutBot (doorName) {
     block.position = pos
     return block
   }
+  return fakeBot(blocks, air)
+}
+
+function fakeBot (blocks, air) {
   return {
     registry,
     version: VERSION,
     game: { minY: -64, height: 384 },
-    entity: { position: new Vec3(0, 64, 0), height: 1.8 },
+    entity: { position: new Vec3(0, 64, 0), height: 1.8, effects: {} },
+    pathfinder: { bestHarvestTool: () => null },
+    inventory: { items: () => [], slots: [] },
     blockAt: pos => blocks.get(`${pos.x},${pos.y},${pos.z}`) ?? air('air')(pos.clone())
   }
+}
+
+// Solid ground of `ground` up to y 63, with a 1×1 shaft from the surface down to y 61.
+function holeBot (ground) {
+  const blocks = new Map()
+  for (let x = -6; x <= 6; x++) {
+    for (let z = -6; z <= 6; z++) {
+      for (let y = 58; y <= 63; y++) {
+        if (x === 0 && z === 0 && y >= 61) continue
+        const block = Block.fromProperties(ground, {}, 0)
+        block.position = new Vec3(x, y, z)
+        blocks.set(`${x},${y},${z}`, block)
+      }
+    }
+  }
+  return fakeBot(blocks, name => pos => {
+    const block = Block.fromProperties(name, {}, 0)
+    block.position = pos
+    return block
+  })
+}
+
+function climbOut (movements, scaffoldingBlocks = 0) {
+  const start = new Move(0, 61, 0, scaffoldingBlocks, 0)
+  return new AStar(start, movements, new goals.GoalBlock(4, 64, 0), 3000).compute()
 }
 
 function findPath (movements) {
@@ -85,7 +116,7 @@ test('swimming costs more than walking', () => {
   assert.ok(new CompanionMovements(hutBot('oak_door')).liquidCost > 1)
 })
 
-test('while mining, only natural terrain and the target block may be broken', () => {
+test('only natural terrain and the target block may be broken', () => {
   const movements = new MiningMovements(hutBot('oak_door'))
   const at = (name, x, properties = {}) => {
     const block = Block.fromProperties(name, properties, 0)
@@ -101,11 +132,41 @@ test('while mining, only natural terrain and the target block may be broken', ()
   assert.ok(movements.safeToBreak(at('oak_log', 4)))
   assert.ok(movements.safeToBreak(at('oak_leaves', 5, { persistent: false })))
   assert.ok(!movements.safeToBreak(at('oak_leaves', 6, { persistent: true })), 'placed leaves are part of a build')
-  assert.ok(!new CompanionMovements(hutBot('oak_door')).safeToBreak(at('stone', 0)), 'walking never digs')
+  const walking = new CompanionMovements(hutBot('oak_door'))
+  assert.ok(walking.safeToBreak(at('stone', 0)), 'walking may dig terrain, as a last resort')
+  assert.ok(!walking.safeToBreak(at('oak_planks', 3)), 'but never a build')
+})
+
+test('digging and pillaring cost far more when walking than when mining', () => {
+  const walking = new CompanionMovements(hutBot())
+  const mining = new MiningMovements(hutBot())
+  assert.ok(walking.digCost > mining.digCost && walking.placeCost > mining.placeCost)
+})
+
+test('climbs out of a hole in natural ground by digging steps', () => {
+  // In game the bot sat at the bottom of a hole it had dug while mining, unable to get out.
+  const result = climbOut(new CompanionMovements(holeBot('stone')))
+  assert.strictEqual(result.status, 'success')
+})
+
+test('does not dig its way out of a hole lined with a build', () => {
+  assert.notStrictEqual(climbOut(new CompanionMovements(holeBot('oak_planks'))).status, 'success')
+})
+
+test('pillars out of such a hole with blocks from its inventory', () => {
+  assert.strictEqual(climbOut(new CompanionMovements(holeBot('oak_planks')), 5).status, 'success')
+})
+
+test('walks round instead of tunnelling when there is a way round', () => {
+  // A hut with an open doorway: digging through its stone floor would also get out, but costs more.
+  const result = findPath(new CompanionMovements(hutBot('oak_door')))
+  assert.strictEqual(result.path.flatMap(node => node.toBreak).length, 0)
 })
 
 test('iron doors stay walls', () => {
-  assert.notStrictEqual(findPath(new CompanionMovements(hutBot('iron_door'))).status, 'success')
+  // The only way out left is tunnelling under the stone floor — never through the iron door.
+  const result = findPath(new CompanionMovements(hutBot('iron_door')))
+  assert.ok(!(result.path ?? []).some(node => node.x === 2 && node.y === 64 && node.z === 0))
 })
 
 test('which blocks open by hand', () => {

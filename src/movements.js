@@ -6,16 +6,31 @@ function isHandOpenable (name) {
   return (name.endsWith('_door') || name.endsWith('_fence_gate')) && name !== 'iron_door'
 }
 
-// Pathfinder movements for a companion: never digs or pillars through the player's builds,
-// and plans paths through doors and gates as if they were open — src/doors.js opens them on the way.
-// Stock pathfinder treats doors as walls, so with digging off the bot couldn't leave a house.
+// Pathfinder movements for a companion. It never breaks anything a player builds with: only natural
+// terrain (stone, dirt, sand, ores, natural leaves) — see safeToBreak. Walking digs or pillars only
+// as a last resort (high costs): enough to get out of a hole, not enough to tunnel through a hill
+// instead of walking round it. With digging off entirely the bot was trapped by any hole deeper than
+// a block. Paths go through doors and gates as if they were open — src/doors.js opens them on the way.
 class CompanionMovements extends Movements {
   constructor (bot) {
     super(bot)
-    this.canDig = false
-    this.allow1by1towers = false
+    this.canDig = true
+    // × dig time: a dirt block costs ~6 steps of walking, stone by hand ~47. Pathfinder drops any
+    // move costing over 100, and a step up breaks two blocks — at 5, stone by hand was "impossible"
+    // and the bot stayed stuck in a stone hole.
+    this.digCost = 2
+    this.allow1by1towers = true // jump and place dirt/cobblestone from the inventory under itself
+    this.placeCost = 10
     this.liquidCost = 3 // swim only when there's no reasonable way around: getting out of water is fiddly
+    this.allowedTargets = new Set() // "(x, y, z)" of a block the bot may break although it isn't terrain
     this.handOpenable = new Set(bot.registry.blocksArray.filter(b => isHandOpenable(b.name)).map(b => b.id))
+  }
+
+  safeToBreak (block) {
+    if (!super.safeToBreak(block)) return false
+    if (this.allowedTargets.has(block.position.toString())) return true
+    if (block.name.endsWith('_leaves')) return block.getProperties?.().persistent === false // placed leaves are persistent
+    return isNaturalTerrain(block.name)
   }
 
   // Straight through doorways only: cutting a corner into or out of a door catches the bot on the
@@ -41,20 +56,14 @@ class CompanionMovements extends Movements {
   }
 }
 
-// Movements while collecting: may dig, but only natural terrain (and the one block being mined),
-// never anything a player builds with. Swapped in by the Collect behavior and back out afterwards.
+// Movements while collecting: the same rules, but digging is ordinary work here, not a last resort,
+// and the block being mined may be broken even if it isn't terrain (a log). Swapped in by the
+// Collect behavior and back out afterwards.
 class MiningMovements extends CompanionMovements {
   constructor (bot) {
     super(bot)
-    this.canDig = true
-    this.allowedTargets = new Set() // "x,y,z" of the block being collected
-  }
-
-  safeToBreak (block) {
-    if (!super.safeToBreak(block)) return false
-    if (this.allowedTargets.has(block.position.toString())) return true
-    if (block.name.endsWith('_leaves')) return block.getProperties?.().persistent === false // placed leaves are persistent
-    return isNaturalTerrain(block.name)
+    this.digCost = 1
+    this.placeCost = 2
   }
 }
 
