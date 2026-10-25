@@ -33,6 +33,14 @@ class CompanionMovements extends Movements {
     return isNaturalTerrain(block.name)
   }
 
+  // Never dig straight down: a vertical shaft is a trap with no way back. Going down through rock
+  // still works by the drop-down move, which breaks the blocks ahead and the one below them —
+  // a staircase the bot (and the player) can walk back up. Dropping into an open space is fine.
+  getMoveDown (node, neighbors) {
+    if (!this.getBlock(node, 0, -1, 0).safe) return
+    super.getMoveDown(node, neighbors)
+  }
+
   // Straight through doorways only: cutting a corner into or out of a door catches the bot on the
   // door panel or the frame, and it gets stuck in an open doorway.
   getMoveDiagonal (node, dir, neighbors) {

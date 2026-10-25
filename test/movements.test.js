@@ -77,6 +77,13 @@ function climbOut (movements, scaffoldingBlocks = 0) {
   return new AStar(start, movements, new goals.GoalBlock(4, 64, 0), 3000).compute()
 }
 
+// AStar works in slices of tickTimeout ms and answers 'partial' until it is done.
+function complete (astar) {
+  let result = astar.compute()
+  while (result.status === 'partial') result = astar.compute()
+  return result
+}
+
 function findPath (movements) {
   const start = new Move(0, 64, 0, 0, 0)
   const astar = new AStar(start, movements, new goals.GoalBlock(5, 64, 0), 2000)
@@ -155,6 +162,32 @@ test('does not dig its way out of a hole lined with a build', () => {
 
 test('pillars out of such a hole with blocks from its inventory', () => {
   assert.strictEqual(climbOut(new CompanionMovements(holeBot('oak_planks')), 5).status, 'success')
+})
+
+test('mines down to an ore as a staircase, never a vertical shaft', () => {
+  // In game the bot dug straight down to what it mined and left a shaft nobody could climb out of.
+  const bot = holeBot('stone')
+  const start = new Move(4, 64, 4, 0, 0) // on the surface, away from the test hole
+  const result = complete(new AStar(start, new MiningMovements(bot), new goals.GoalBlock(4, 59, -1), 5000))
+  assert.strictEqual(result.status, 'success')
+  const nodes = [start, ...result.path]
+  for (let i = 1; i < nodes.length; i++) {
+    const [a, b] = [nodes[i - 1], nodes[i]]
+    if (b.y < a.y) assert.ok(a.x !== b.x || a.z !== b.z, `straight down at ${a.x},${a.y},${a.z}`)
+    assert.ok(Math.abs(b.y - a.y) <= 1, `a step of ${a.y - b.y} blocks can't be walked back`)
+  }
+})
+
+test('stock movements would have dug the vertical shaft', () => {
+  const bot = holeBot('stone')
+  const stock = new Movements(bot)
+  stock.allow1by1towers = false
+  const start = new Move(4, 64, 4, 0, 0)
+  const result = complete(new AStar(start, stock, new goals.GoalBlock(4, 59, 4), 5000))
+  assert.ok(result.path.some((b, i) => {
+    const a = i === 0 ? start : result.path[i - 1]
+    return b.y < a.y && a.x === b.x && a.z === b.z
+  }))
 })
 
 test('walks round instead of tunnelling when there is a way round', () => {
