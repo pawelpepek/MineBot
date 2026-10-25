@@ -160,3 +160,7 @@ voice/.venv/
 voice/models/
 voice/clips/
 __pycache__/
+
+# Basal decision service: Python venv and downloaded models
+basal/.venv/
+basal/models/

@@ -16,7 +16,7 @@ How MineBot is put together: processes, layers, the task queue and the resource 
 | Process | Language | Role | Talks to |
 |---|---|---|---|
 | Bot | Node.js | game connection, task queue, behaviors, safety rules | Minecraft server (protocol), Basal / LLM / voice (HTTP) |
-| `basal-serve` | Python | typed decisions with basal-1.5-mini | HTTP `/v1/systemone` |
+| `basal-serve` | Python | typed decisions with basal-omni-pico | HTTP `/v1/systemone` |
 | Voice service | Python | push-to-talk capture, Whisper STT, audio playback | bot (HTTP or WebSocket) |
 | Ollama (later) | — | small LLM (~4B) | HTTP API |
 
@@ -77,7 +77,7 @@ Estimates; verify with `nvidia-smi` and Task Manager once things run together.
 | Where | Component | Estimate |
 |---|---|---|
 | GPU (12 GB) | Minecraft client | ~2 GB (spikes +0.5–1 GB with high render distance) |
-| | basal-1.5-mini (bf16) | ~3 GB |
+| | basal-omni-pico (eager) | ~1.6 GB (basal-1.5-mini in `fast-nocompile` took ~8 GB) |
 | | LLM ~4B, Q4 (later) | ~3–4 GB |
 | CPU / RAM (16 GB) | Windows + browser | ~4 GB |
 | | Minecraft client | ~4 GB |

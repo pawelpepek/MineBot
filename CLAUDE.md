@@ -28,7 +28,7 @@ For Mineflayer API questions use the `mineflayer` skill (`.claude/skills/minefla
 - Dependencies: `mineflayer` ^4.39 (tested up to MC 1.21.11 / 26.1), `mineflayer-pathfinder`, `mineflayer-pvp`, `mineflayer-collectblock` (brings `mineflayer-tool`).
 - Pathfinder movements: `CompanionMovements` (never digs) is the default; only the Collect behavior swaps in `MiningMovements` (natural terrain only). Plugins that set their own movements (pvp, collectblock) must be pointed at ours — otherwise the bot digs through builds.
 - Voice service: `voice/` (Python 3.12 in `voice/.venv` — not the system 3.15, which lacks wheels for faster-whisper/Piper). Run Python there with `voice/.venv/Scripts/python`. `npm run play` starts the bot and the voice service together. In the real setup the voice service runs on the player's PC (the server PC, with the mic) and connects to the bot over the LAN (`voice.remote` / `voice.botHost` / `voice.token`).
-- Basal 1.5 is a Python service (`basal-serve`, HTTP `/v1/systemone`); the bot talks to it over HTTP. Whisper and the optional LLM (Ollama) are separate processes too.
+- Basal (model `Remek/basal-omni-pico`, package `basal` 2.4.0 in `basal/.venv`, Python 3.12, PyTorch CUDA) is a Python service (`basal-serve --mode eager`, HTTP `/v1/systemone`, port 8000); the bot talks to it over HTTP. Whisper and the optional LLM (Ollama) are separate processes too.
 - The bot runs on a PC with an RTX 3060 12 GB / 16 GB RAM, alongside the Minecraft client. The Minecraft server runs on another PC on the LAN (vanilla Java Edition 1.21.11, `online-mode=false`). During development a throwaway test server may run locally in `server/` (git-ignored).
 
 ## Design rules

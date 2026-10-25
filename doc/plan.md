@@ -66,7 +66,7 @@ Goal: stage 1 controlled by voice, with spoken replies. Design: [voice.md](voice
 
 Goal: the command tree and situational decisions on Basal, proven against the rules. Design: [command-tree.md](command-tree.md).
 
-- [ ] Install `basal-serve` with basal-1.5-mini; check `fast` mode on Windows (fallback WSL2 / `llamacpp`); measure latency and VRAM with `nvidia-smi` next to the running game.
+- [x] Install `basal-serve` and measure (bot PC, RTX 3060; `basal/.venv`, Python 3.12, PyTorch 2.11 cu128, model cache in `basal/models`). basal-1.5-mini (`basal` 1.5.0, `fast-nocompile`): ~90 ms per question, but ~8 GB VRAM even with `--max-batch 1`, max 10 options per question. **basal-omni-pico** (0.8B, `basal` 2.4.0, `eager` — `fast` needs flash-linear-attention, H100 only): ~100 ms per question, **~1.6 GB VRAM**, up to 255 options. On 28 distinct logged voice commands: two-level tree 23/28 agreement with the rules, one flat question over all actions also 23/28 in a single ~100 ms call — so a single question replaces the two-level tree. Disagreements: "Chodź tu/tutaj" → FOLLOW instead of COME_HERE at low confidence (0.53–0.57), "A za mną" → TALK (0.38), "Uciekaj, podnieś" (two commands) → FLEE, "Łap, sklep" (misheard) → TALK. Chosen: basal-omni-pico, flat question.
 - [ ] Evaluation set `test/commands.jsonl`: 100–200 real utterances labelled with leaf and parameters (from the stage 1–2 logs).
 - [ ] `BasalDecider`: level-0 keywords, two-level tree, `UNKNOWN` and confidence threshold, game state in the request.
 - [ ] Parameter extractor (numbers, Polish → Minecraft item names).

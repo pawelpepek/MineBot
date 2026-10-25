@@ -10,7 +10,7 @@ A local, voice-controlled companion bot for Minecraft Java Edition, taking comma
 Microphone ──(push-to-talk)──▶ Whisper (STT) ──▶ command text
                                                      │
                                                      ▼
-                                   command tree (basal-1.5-mini)
+                                   command tree (basal-omni-pico)
                                    category → action, or UNKNOWN
                                          │               │
                                          │               ▼
@@ -31,7 +31,7 @@ Principle: **the model decides, the code executes.** Models only pick from a clo
 | Component | Role | Technology |
 |---|---|---|
 | Bot | game connection, task queue, behaviors | Node.js, [Mineflayer](https://github.com/PrismarineJS/mineflayer), `mineflayer-pathfinder`, `mineflayer-pvp`, (planned) `mineflayer-collectblock` |
-| Decisions | command classification, reacting to the situation | [basal-1.5-mini](https://huggingface.co/Remek/basal-1.5-mini) (1.5B, PL/EN) via `basal-serve` |
+| Decisions | command classification, reacting to the situation | [basal-omni-pico](https://huggingface.co/Remek/basal-omni-pico) (0.8B, PL/EN) via `basal-serve` |
 | Speech in | voice → text | Whisper (`faster-whisper`, `small`, CPU) |
 | Speech out | bot replies | pre-recorded clips, Piper TTS |
 | LLM (later) | unclear and compound commands, jokes | ~4B model (e.g. Bielik 4.5B / Qwen 4B) via Ollama |
@@ -43,7 +43,7 @@ Principle: **the model decides, the code executes.** Models only pick from a clo
 - [Command tree](doc/command-tree.md) — how Basal classifies commands, action vocabulary, LLM fallback, parameters, evaluation.
 - [Voice](doc/voice.md) — push-to-talk and Whisper, voice replies, jokes.
 - [Server](doc/server.md) — server requirements, Windows setup, test server for development.
-- [Research notes](doc/research.md) — Basal 1.5, prior art, Mineflayer findings, hardware checks.
+- [Research notes](doc/research.md) — Basal models, prior art, Mineflayer findings, hardware checks.
 
 ## Requirements
 

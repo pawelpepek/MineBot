@@ -2,7 +2,11 @@
 
 Findings that shaped the design, with sources. Checked in October 2026; verify before relying on version-specific details.
 
-## Basal 1.5
+## Basal
+
+- **basal-omni-pico** ([Remek/basal-omni-pico](https://huggingface.co/Remek/basal-omni-pico)) — what we use: 0.8B, built on Qwen3.5-0.8B-Base, Polish and English, Apache-2.0, text only despite the name. Up to 255 options per question, prompts up to 6,144 tokens. Needs the `basal` package 2.4.0; `fast` mode needs flash-linear-attention (H100), elsewhere `eager`. Measured on the RTX 3060: ~100 ms per question, ~1.6 GB VRAM (see [plan.md](plan.md#stage-3--basal)).
+
+### Basal 1.5 (first tried)
 
 - Family of typed-decision models on Hugging Face: [basal-1.5-mini](https://huggingface.co/Remek/basal-1.5-mini) (1.5B), [basal-1.5](https://huggingface.co/Remek/basal-1.5-4.5B) (4.5B), [basal-1.5-max](https://huggingface.co/Remek/basal-1.5-max) (11B). Polish and English, Apache-2.0, fine-tuned from Bielik.
 - Inspired by System-1 decision models such as Jev. Does not generate text: given a state and typed questions (`choice` with up to 10 labelled options, yes/no, `score`), it returns a calibrated probability for each option in one forward pass. Options are described per request — no retraining for new tasks.
