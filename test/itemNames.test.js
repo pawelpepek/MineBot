@@ -29,7 +29,9 @@ const LANG = {
   'item.minecraft.bread': 'Chleb',
   'block.minecraft.andesite': 'Andezyt',
   'block.minecraft.polished_andesite': 'Gładki andezyt',
-  'block.minecraft.black_wool': 'Czarna wełna'
+  'block.minecraft.black_wool': 'Czarna wełna',
+  'block.minecraft.furnace': 'Piec',
+  'block.minecraft.glass_pane': 'Szyba'
 }
 const names = new ItemNames(registry, LANG)
 const find = (text, options) => names.find(normalize(text), options)
@@ -74,6 +76,20 @@ test('commands name items by the game\'s Polish names when the catalog is in use
     { resource: null, count: 20, items: ['andesite', 'polished_andesite'], label: 'andezyt' })
   assert.deepStrictEqual(parseCommand('zbierz 16 drewna').params, { resource: 'wood', count: 16 })
   assert.strictEqual(polishName('oak_planks'), 'Dębowe deski')
+})
+
+test('"zrób …" crafts any item by its name, with a count', t => {
+  assert.strictEqual(parseCommand('zrób pochodnie'), null, 'no catalog yet: no idea what that is')
+  useItemNames(names)
+  t.after(() => useItemNames(null))
+
+  assert.deepStrictEqual(parseCommand('Zrób pochodnie!'),
+    { action: ACTIONS.CRAFT, params: { items: ['torch'], label: 'pochodnia', count: null } })
+  assert.strictEqual(parseCommand('zrób 16 pochodni').params.count, 16)
+  assert.deepStrictEqual(parseCommand('zrób piec').params, { items: ['furnace'], label: 'piec', count: null }, 'piec, not pięć')
+  assert.strictEqual(parseCommand('zrób pięć pochodni').params.count, 5)
+  assert.strictEqual(parseCommand('zrób to szybko'), null, 'szybko is not szyba')
+  assert.strictEqual(parseCommand('zbierz pięć').params.items, undefined, 'still waits for what to collect')
 })
 
 test('only natural blocks among the named ones are mined', () => {

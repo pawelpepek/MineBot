@@ -17,6 +17,7 @@ const OPTIONS = {
   [ACTIONS.PICK_UP]: 'Podnieś przedmiot leżący na ziemi (np. "weź to", "podnieś", "łap")',
   [ACTIONS.COLLECT]: 'Zbieraj albo kop surowiec: drewno, kamień, rudy, ziemię (np. "zbierz drewno", "wykop węgiel", "nakop andezytu")',
   [ACTIONS.GIVE]: 'Daj graczowi przedmioty, które masz (np. "daj mi drewno", "daj mi pochodnie", "oddaj wszystko")',
+  [ACTIONS.CRAFT]: 'Zrób (scraftuj) przedmiot z tego, co masz (np. "zrób pochodnie", "zrób kilof", "zrób stół")',
   [ACTIONS.RECOVER_ITEMS]: 'Wróć tam, gdzie zginąłeś, i zbierz swoje rzeczy (np. "wróć po rzeczy", "idź po swoje rzeczy")',
   [ACTIONS.REPORT_INVENTORY]: 'Powiedz, co masz w ekwipunku (np. "co masz?", "jakie masz rudy?", "masz jedzenie?", "ile masz żelaza?", "masz chleb?", "jakie masz inne przedmioty?")',
   [ACTIONS.STATUS]: 'Powiedz, co teraz robisz (np. "co robisz?", "czym się zajmujesz?")',

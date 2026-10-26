@@ -42,6 +42,7 @@ Initial tree (to be refined as skills are built):
 | `FOOD` | `EAT`, `GIVE_FOOD`, `FIND_FOOD` |
 | `MINING` | `COLLECT(resource, count)`, `MINE_DOWN` |
 | `INVENTORY` | `PICK_UP`, `GIVE(resource)`, `REPORT_INVENTORY`, `EQUIP_BEST`, `DROP_ITEMS` |
+| `CRAFTING` | `CRAFT(item, count)`, `SMELT`, `PLACE` |
 | `TALK` | `JOKE`, `STATUS`, `GREETING` |
 | `UNKNOWN` | → LLM |
 

@@ -13,6 +13,7 @@ const PATTERNS = [
   [ACTIONS.RECOVER_ITEMS, /\b(po (swoje |moje )?rzeczy|(zbierz|podnies|wez)\w* (swoje|moje) rzeczy|odzyskaj\w*)\b/],
   [ACTIONS.COLLECT, /\b(zbierz|zbieraj|wykop|kop|nakop|wydobadz|zetnij|scinaj|narab|przynies|znajdz)\b/, collectParams],
   [ACTIONS.GIVE, /\b(daj|oddaj)\b/, giveParams],
+  [ACTIONS.CRAFT, /\b(zrob|stworz|wytworz|craftuj|scraftuj|skraftuj|wycraftuj)\b/, craftParams],
   [ACTIONS.STATUS, /\b(co (teraz )?robisz|co porabiasz|czym sie (teraz )?zajmujesz)\b/],
   [ACTIONS.EQUIP_BEST, /\b(zaloz|ubierz sie|uzbroj sie|wyekwipuj sie)\b/],
   [ACTIONS.REPORT_INVENTORY, /\bile\b.*\b(masz|jest|mamy)\b|\bmasz\b.*\bile\b/, inventoryQuestion], // "ile masz żelaza?"
@@ -89,6 +90,14 @@ function giveParams (normalized) {
   return all ? { ...params, all: true } : params
 }
 
+// "zrób pochodnie", "zrób 16 pochodni", "zrób kilof" — any item by its name in the game. Without
+// one it isn't a command: "zrób to" is said to people too.
+function craftParams (normalized) {
+  const found = itemNames()?.find(normalized, { countAsName: true })
+  if (!found) return null
+  return { items: found.names, label: found.label, count: found.countAsName ? null : parseResource(normalized).count }
+}
+
 // A command that can't run yet: what to collect or to give is missing ("zbierz szesnaście…",
 // "daj mi…"). The rest often comes in the next utterance (src/commands/fragments.js).
 function isIncomplete ({ action, params = {} }) {
@@ -124,6 +133,7 @@ function paramsFor (action, text) {
   switch (action) {
     case ACTIONS.COLLECT: return collectParams(normalized)
     case ACTIONS.GIVE: return giveParams(normalized)
+    case ACTIONS.CRAFT: return craftParams(normalized) ?? {}
     case ACTIONS.SET_SPAWN: return /\b(tu|tutaj)\b/.test(normalized) ? { here: true } : {}
     case ACTIONS.REPORT_INVENTORY: return inventoryQuestion(normalized)
     default: return {}

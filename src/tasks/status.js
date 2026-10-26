@@ -66,6 +66,7 @@ function describeTask (task, target) {
     case ACTIONS.FLEE: return 'Uciekam.'
     case ACTIONS.PICK_UP: return 'Podnoszę przedmiot.'
     case ACTIONS.GIVE: return 'Niosę ci rzeczy.'
+    case ACTIONS.CRAFT: return params.label ? `Robię: ${params.label}.` : 'Robię przedmiot.'
     case ACTIONS.RECOVER_ITEMS: return 'Wracam po swoje rzeczy.'
     case ACTIONS.EQUIP_BEST: return 'Zakładam zbroję.'
     case ACTIONS.REPORT_INVENTORY: return 'Sprawdzam, co mam.'

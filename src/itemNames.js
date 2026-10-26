@@ -9,7 +9,9 @@ const COMMAND_WORDS = new Set([
   'swoje', 'moje', 'twoje', 'tak', 'dobra', 'teraz', 'sztuk', 'sztuki', 'sztuke', 'razy', 'jest', 'mamy',
   // and words around commands in the log that happened to start like an item's name
   'sie', 'przez', 'spac', 'spij', 'czemu', 'dlaczego', 'zeby', 'zebys', 'niech', 'moze', 'tylko', 'bardzo',
-  'jakies', 'jakas', 'wiecej', 'mniej', 'potem', 'dzieki', 'gdzie', 'ktory', 'ktora', 'ktore', 'tobie'
+  'jakies', 'jakas', 'wiecej', 'mniej', 'potem', 'dzieki', 'gdzie', 'ktory', 'ktora', 'ktore', 'tobie',
+  'zrob', 'stworz', 'wytworz', 'craftuj', 'scraftuj', 'skraftuj', 'wycraftuj',
+  'szybko', 'szybciej', 'wolniej', 'zaraz', 'chyba', 'naprawde', 'normalnie', 'czegos', 'jakos', 'dobrze'
 ])
 const MAX_GROUP = 24 // a word shared by more names than this ("czarna", "miedziany") says too little
 const MIN_WORD = 3 // "z", "do", "na" in names ("Pochodnia z czerwonego kamienia") say nothing
@@ -38,14 +40,24 @@ class ItemNames {
     return this.byName.get(name)?.polish ?? null
   }
 
-  // What a normalized command names: { names, label, exact, words } or null.
+  // What a normalized command names: { names, label, exact, words, countAsName } or null.
+  // countAsName in the result: the name was a count word ("piec"), so the command said no count.
   //  exact — every word of an item's name was said ("chleb", "dębowe deski"); names are those
   //          items, plus with variants: true the ones whose names add a word ("Łupkowe złoże złota")
   //  else  — the items sharing the most said words ("deski" → planks of every wood); only with
   //          partial: true
   // label: how to name it in a reply — the item's name, or the shared word ("deski").
-  find (normalized, { variants = false, partial = true } = {}) {
-    const said = normalized.split(' ').filter(w => w.length >= MIN_WORD && !COMMAND_WORDS.has(w) && !isCountWord(w))
+  // countAsName: true — "zrób piec" is a furnace, though "piec" is also "pięć" without its accents:
+  // counts are tried as names when nothing else is one. Only for crafting: "zbierz pięć…" waits
+  // for what to collect (src/commands/fragments.js).
+  find (normalized, { countAsName = false, ...options } = {}) {
+    const words = normalized.split(' ').filter(w => w.length >= MIN_WORD && !COMMAND_WORDS.has(w))
+    const said = words.filter(w => !isCountWord(w))
+    const found = this.match(said, options, false)
+    return found ?? (countAsName && said.length < words.length ? this.match(words, options, true) : null)
+  }
+
+  match (said, { variants = false, partial = true }, countAsName) {
     if (said.length === 0) return null
     const scored = this.entries.map(entry => ({ entry, matched: matchWords(entry.words, said) })).filter(s => s.matched.size > 0)
     if (scored.length === 0) return null
@@ -56,7 +68,7 @@ class ItemNames {
       const best = exact.filter(s => s.entry.words.length === longest)
       const used = [...best[0].matched.values()].map(i => said[i])
       const group = variants ? scored.filter(s => matchWords(used, s.entry.words).size === used.length) : best
-      return { names: unique(group.map(s => s.entry.name)), label: lowerFirst(best[0].entry.polish), exact: true, words: longest }
+      return { names: unique(group.map(s => s.entry.name)), label: lowerFirst(best[0].entry.polish), exact: true, words: longest, countAsName }
     }
     if (!partial) return null
     const most = Math.max(...scored.map(s => s.matched.size))
@@ -65,7 +77,7 @@ class ItemNames {
     // label: the matched words as most of the names spell them ("zbroja", not "Zbrojony łupek")
     const spellings = group.map(s => [...s.matched.keys()].map(i => s.entry.spoken[i]).join(' '))
     const label = spellings.reduce((best, w) => count(spellings, w) > count(spellings, best) ? w : best)
-    return { names: unique(group.map(s => s.entry.name)), label, exact: false, words: most }
+    return { names: unique(group.map(s => s.entry.name)), label, exact: false, words: most, countAsName }
   }
 }
 

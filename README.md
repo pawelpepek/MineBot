@@ -186,6 +186,7 @@ A command cut in two by a pause still works: "Zbierz szesnaście" … "żelaza".
 | `masz chleb?`, `ile masz kilofów?` | what it has of any item, by its name in the Polish game: "Mam: chleb (3)." / "Nie mam: chleb." |
 | `ile masz żelaza?` | how much of one resource it has — raw, ore and ingots together: "Mam 9 sztuk żelaza." |
 | `jakie masz rudy?`, `masz jedzenie?`, `jakie masz inne przedmioty?` | the same for ores and valuables, food, or everything else; "Nie mam jedzenia." when there is none |
+| `zrób pochodnie`, `zrób 16 pochodni`, `zrób kilof`, `zrób skrzynię` | crafts the item and everything on the way from what it carries — logs → planks → sticks → pickaxe; "zrób kilof" makes the best pickaxe it can. Bigger recipes use the nearest crafting table within 32 blocks, or it makes one and puts it down next to itself. What it lacks it names instead of starting: "Do zrobienia: żelazny kilof brakuje mi: sztabka żelaza (3)." It doesn't smelt yet |
 | `załóż zbroję`, `ubierz się` | puts on the best armor and shield it has and takes its best sword (or axe) in hand |
 | `wróć po rzeczy`, `idź po swoje rzeczy` | goes back to where it last died and picks up the items lying there, following ones that drift in water; after a death it tells you where it died (not after dying in lava or the void, where items are gone) |
 | `ustaw spawn tutaj`, `ustaw spawn tu` | sets its respawn point where you stand (`/spawnpoint`, no bed needed) |
