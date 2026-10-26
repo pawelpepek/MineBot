@@ -4,6 +4,7 @@ const { goals } = require('mineflayer-pathfinder')
 const { botDimension } = require('../ownerLocator')
 
 const SEARCH_RADIUS = 32
+const MINE_RADIUS = 64 // ore in a mine lies deeper than 32 blocks from its entrance (iron peaks at y 16, diamonds below 0)
 const TREE_LEAVES_REACH = 3 // natural leaves this close to a log mean it's a tree, not a house wall
 const AT_MINE = 8 // closer to the mine entrance than this, the bot is already there
 
@@ -97,15 +98,21 @@ class Collect {
     }
   }
 
-  // The blocks nearest to the mine entrance, or to the bot without one.
+  // The blocks nearest to the mine entrance, or to the bot without one. A mine runs deeper than
+  // SEARCH_RADIUS from its entrance, so when nothing is left there the search widens, and then
+  // continues around the bot, which by now stands far from the entrance.
   nextTarget (resource, failed, mine = null) {
     const { bot } = this.ctx
-    const positions = bot.findBlocks({ matching: resource.blockIds, maxDistance: SEARCH_RADIUS, count: 64, point: mine ?? undefined })
-    for (const position of positions) {
-      if (failed.has(position.toString())) continue
-      const block = bot.blockAt(position)
-      if (block.name.endsWith('_log') && !isNaturalTree(bot, position)) continue
-      return block
+    const searches = mine
+      ? [{ point: mine, maxDistance: MINE_RADIUS }, { point: undefined, maxDistance: MINE_RADIUS }]
+      : [{ point: undefined, maxDistance: SEARCH_RADIUS }, { point: undefined, maxDistance: MINE_RADIUS }]
+    for (const search of searches) {
+      for (const position of bot.findBlocks({ matching: resource.blockIds, count: 64, ...search })) {
+        if (failed.has(position.toString())) continue
+        const block = bot.blockAt(position)
+        if (block.name.endsWith('_log') && !isNaturalTree(bot, position)) continue
+        return block
+      }
     }
     return null
   }

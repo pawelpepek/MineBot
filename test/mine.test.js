@@ -86,6 +86,33 @@ test('with a mine shown, stone is mined there, not by the bot', async () => {
   assert.deepStrictEqual(said, ['collecting', 'goingToMine', 'collected'])
 })
 
+test('ore deeper than 32 blocks below the entrance is still found, and ore near the bot once the entrance is far', async () => {
+  const places = new Places(placesFile())
+  places.set('mine', MINE, 'overworld')
+  const { bot, mined } = stoneBot()
+  bot.inventory.items().push({ name: 'iron_pickaxe', count: 1 })
+  const ore = (x, y) => {
+    const b = Block.fromProperties('iron_ore', {}, 0)
+    b.position = new Vec3(x, y, 0)
+    return b
+  }
+  const world = [ore(100, -20), ore(140, -30)] // 60 below the entrance; 80 from it, but 41 from the bot once there
+  bot.blockAt = pos => world.find(b => b.position.equals(pos)) ?? Object.assign(Block.fromProperties('air', {}, 0), { position: pos })
+  bot.findBlocks = ({ matching, maxDistance, point }) => {
+    const from = point ?? bot.entity.position
+    return world.filter(b => matching.includes(b.type) && b.position.distanceTo(from) <= maxDistance).map(b => b.position)
+  }
+  bot.collectBlock.collect = async target => {
+    world.splice(world.findIndex(b => b.position.equals(target.position)), 1)
+    mined.push(target.position.x)
+    bot.entity.position = target.position.clone()
+    bot.inventory.items().push({ name: 'raw_iron', count: 1 })
+  }
+  const said = await collect(bot, places, { resource: 'iron', count: 2 })
+  assert.deepStrictEqual(mined, [100, 140])
+  assert.strictEqual(said.at(-1), 'collected')
+})
+
 test('without one, or with one in another dimension, it mines where it is', async () => {
   const none = stoneBot()
   await collect(none.bot, new Places(placesFile()), { resource: 'stone', count: 2 })
