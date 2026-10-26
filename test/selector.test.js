@@ -1,6 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert')
-const { selectBehavior, selectionKey, LOW_HEALTH, HUNGRY } = require('../src/tasks/selector')
+const { selectBehavior, selectionKey, pickThreat, LOW_HEALTH, HUNGRY, GUARD_RADIUS } = require('../src/tasks/selector')
 
 const zombie = { id: 1, name: 'zombie' }
 const warden = { id: 2, name: 'warden' }
@@ -61,6 +61,14 @@ test('eats when hungry, unless an enemy is right next to it', () => {
   assert.deepStrictEqual(selectBehavior(state({ food: HUNGRY - 1, task })), { kind: 'EAT' })
   assert.strictEqual(selectBehavior(state({ food: HUNGRY - 1, hasFood: false })).kind, 'FOLLOW')
   assert.strictEqual(selectBehavior(state({ food: HUNGRY - 1, threat: zombie, threatClose: true })).kind, 'DEFEND')
+})
+
+test('a mob near the owner counts only while the bot is close enough to help', () => {
+  const skeleton = { id: 3, name: 'skeleton' }
+  assert.strictEqual(pickThreat({ nearBot: zombie, nearOwner: skeleton, ownerDistance: 50 }), zombie)
+  assert.strictEqual(pickThreat({ nearBot: null, nearOwner: skeleton, ownerDistance: GUARD_RADIUS }), skeleton)
+  assert.strictEqual(pickThreat({ nearBot: null, nearOwner: skeleton, ownerDistance: GUARD_RADIUS + 1 }), null)
+  assert.strictEqual(pickThreat({ nearBot: null, nearOwner: null, ownerDistance: null }), null)
 })
 
 test('keys identify the same selection across ticks', () => {

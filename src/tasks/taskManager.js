@@ -1,5 +1,5 @@
 const { ACTIONS } = require('../actions')
-const { selectBehavior, selectionKey } = require('./selector')
+const { selectBehavior, selectionKey, pickThreat } = require('./selector')
 const world = require('../world')
 const { Follow } = require('../behaviors/follow')
 const { Stay } = require('../behaviors/stay')
@@ -96,7 +96,8 @@ class TaskManager {
     const nearOwner = ownerEntity
       ? world.nearestEntity(bot, world.isHostile, THREAT_RADIUS_OWNER, ownerEntity.position)
       : null
-    const threat = nearBot ?? nearOwner
+    const ownerDistance = ownerEntity ? world.distanceTo(bot, ownerEntity) : null
+    const threat = pickThreat({ nearBot, nearOwner, ownerDistance })
     return {
       health: bot.health,
       food: bot.food,
@@ -161,7 +162,7 @@ class TaskManager {
 
   createBehavior (selection) {
     const { ctx } = this
-    const { say } = ctx
+    const { bot, say } = ctx
     switch (selection.kind) {
       case 'FLEE':
         say('fleeing')
@@ -170,7 +171,8 @@ class TaskManager {
         say('eating')
         return new Eat(ctx)
       case 'DEFEND':
-        say('enemySpotted', selection.target.name)
+        // A mob that is only near the owner is the owner's news, not a warning about the bot.
+        say(world.distanceTo(bot, selection.target) <= THREAT_RADIUS_BOT ? 'enemySpotted' : 'enemyNearYou', selection.target.name)
         return new Attack(ctx, selection.target)
       case 'TASK':
         return this.createTaskBehavior(selection.task)

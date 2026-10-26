@@ -12,6 +12,7 @@ module.exports = {
   attacking: 'Atakuję!',
   noEnemies: 'Nie widzę żadnych wrogów.',
   enemySpotted: mob => `Uwaga, ${mob}!`,
+  enemyNearYou: mob => `Uwaga, ${mob} koło ciebie! Idę pomóc.`,
   fleeing: 'Uciekam!',
   nothingToFlee: 'Nie ma przed czym uciekać.',
   eating: 'Chwila, coś zjem.',

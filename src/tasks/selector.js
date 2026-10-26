@@ -4,6 +4,14 @@
 
 const LOW_HEALTH = 6 // 3 hearts
 const HUNGRY = 14 // below this the bot stops regenerating comfortably
+const GUARD_RADIUS = 16 // farther from the owner than this, the bot can't help in time
+
+// The hostile the bot should react to: one near itself, or one near the owner when the bot
+// is close enough to help. Further away the player handles it and the bot keeps its task.
+function pickThreat ({ nearBot, nearOwner, ownerDistance }) {
+  if (nearBot) return nearBot
+  return ownerDistance !== null && ownerDistance <= GUARD_RADIUS ? nearOwner : null
+}
 
 // state: {
 //   health, food, hasFood,
@@ -35,4 +43,4 @@ function selectionKey (selection) {
   return selection.kind
 }
 
-module.exports = { selectBehavior, selectionKey, LOW_HEALTH, HUNGRY }
+module.exports = { selectBehavior, selectionKey, pickThreat, LOW_HEALTH, HUNGRY, GUARD_RADIUS }
