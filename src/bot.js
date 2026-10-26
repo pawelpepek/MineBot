@@ -18,6 +18,8 @@ const { equipBestArmor } = require('./equipment')
 const { makeSpace, tierOf, TIER } = require('./inventorySpace')
 const { recordDeath } = require('./deathSpot')
 const { attachHazardLog } = require('./hazardLog')
+const { loadLang } = require('./minecraftLang')
+const { ItemNames, useItemNames, itemNames } = require('./itemNames')
 
 const PICKUP_SETTLE_MS = 500
 const { ownerEntity, isThrownBy } = require('./world')
@@ -50,6 +52,13 @@ function createBot (config, voice = null) {
   bot.on('spawn', () => {
     if (firstSpawn) {
       firstSpawn = false
+      if (!itemNames()) { // the game's Polish item names, downloaded once (src/minecraftLang.js)
+        loadLang(bot.version).then(lang => {
+          if (!lang) return
+          useItemNames(new ItemNames(bot.registry, lang))
+          console.log(`Item names: ${itemNames().entries.length} in Polish`)
+        })
+      }
       movements.companion = new CompanionMovements(bot)
       movements.mining = new MiningMovements(bot)
       bot.pathfinder.setMovements(movements.companion)

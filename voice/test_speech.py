@@ -28,3 +28,16 @@ class CleanTextTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class VocabularyTest(unittest.TestCase):
+    def test_the_prompt_fits_whispers_limit(self):
+        """Whisper keeps the prompt's last 223 tokens; anything longer loses the commands at its start."""
+        from common import MODELS_DIR
+        tokenizers = sorted(MODELS_DIR.glob("whisper/models--Systran--faster-whisper-*/snapshots/*/tokenizer.json"))
+        if not tokenizers:
+            self.skipTest("no Whisper model downloaded")
+        from tokenizers import Tokenizer
+        from speech import VOCABULARY
+        tokens = Tokenizer.from_file(str(tokenizers[0])).encode(" " + VOCABULARY.strip()).ids
+        self.assertLessEqual(len(tokens), 223)

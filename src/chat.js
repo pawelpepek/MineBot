@@ -1,5 +1,6 @@
 const messages = require('./messages')
 const { categoryOf } = require('./itemCategories')
+const { polishName } = require('./itemNames')
 
 const REPEAT_MS = 5000
 
@@ -47,7 +48,8 @@ function itemListCommands (owner, prefix, entries, registry) {
   const commands = []
   let parts = [{ text: prefix, color: 'white' }]
   for (const { name, displayName, count } of entries) {
-    const label = count > 1 ? `${count}× ${displayName}` : displayName
+    const shown = polishName(name) ?? displayName
+    const label = count > 1 ? `${count}× ${shown}` : shown
     const piece = { text: label, color: CATEGORY_COLORS[categoryOf(name, registry)] }
     const next = parts.length > 1 ? [...parts, ', ', piece] : [...parts, piece]
     if (command(next).length > CHAT_LIMIT && parts.length > 1) {

@@ -1,5 +1,7 @@
 const { ACTIONS } = require('../actions')
 const { parseResource } = require('../resources')
+const { normalize } = require('./normalize')
+const { itemNames } = require('../itemNames')
 
 // Polish keywords, matched on normalized text (lowercase, no diacritics), with optional parameters
 // (an object, or a function of the normalized text). Order matters: more specific phrases first
@@ -9,13 +11,14 @@ const PATTERNS = [
   // before COLLECT ("zbierz swoje rzeczy") and COME_HERE ("wróć po rzeczy")
   // "swoje rzeczy" alone isn't enough: "daj mi wszystkie swoje rzeczy" is GIVE
   [ACTIONS.RECOVER_ITEMS, /\b(po (swoje |moje )?rzeczy|(zbierz|podnies|wez)\w* (swoje|moje) rzeczy|odzyskaj\w*)\b/],
-  [ACTIONS.COLLECT, /\b(zbierz|zbieraj|wykop|kop|nakop|wydobadz|zetnij|scinaj|narab|przynies|znajdz)\b/, parseResource],
+  [ACTIONS.COLLECT, /\b(zbierz|zbieraj|wykop|kop|nakop|wydobadz|zetnij|scinaj|narab|przynies|znajdz)\b/, collectParams],
   [ACTIONS.GIVE, /\b(daj|oddaj)\b/, giveParams],
   [ACTIONS.STATUS, /\b(co (teraz )?robisz|co porabiasz|czym sie (teraz )?zajmujesz)\b/],
   [ACTIONS.EQUIP_BEST, /\b(zaloz|ubierz sie|uzbroj sie|wyekwipuj sie)\b/],
   [ACTIONS.REPORT_INVENTORY, /\bile\b.*\b(masz|jest|mamy)\b|\bmasz\b.*\bile\b/, inventoryQuestion], // "ile masz żelaza?"
   [ACTIONS.REPORT_INVENTORY, /\b(masz|jakie|pokaz)\b.*\b(rud\w*|cenn\w*|diament\w*|sztab\w*|jedzeni\w*|zarci\w*|inne|innych)\b/, inventoryQuestion],
   [ACTIONS.REPORT_INVENTORY, /\b(co masz|pokaz (mi )?(co masz|ekwipunek|plecak)|ekwipunek|inwentarz)\b/],
+  [ACTIONS.REPORT_INVENTORY, /\bmasz\b/, haveQuestion], // "masz chleb?"
   [ACTIONS.SET_SPAWN, /\bustaw (sobie )?(spawn|respawn) (tu|tutaj)\b/, { here: true }],
   [ACTIONS.SET_SPAWN, /\b(ustaw (sobie )?(spawn|respawn)|spawn na lozku)\b/],
   [ACTIONS.SLEEP, /\b(idz spac|spij|spac)\b/],
@@ -28,43 +31,70 @@ const PATTERNS = [
   [ACTIONS.ATTACK_NEAREST, /\b(atakuj|zaatakuj|zabij|bij)\b/]
 ]
 
-// Which part of the inventory a question asks about: "jakie masz rudy?", "masz jedzenie?",
-// "jakie masz inne przedmioty?"; no category means everything ("co masz?"). "Ile masz żelaza?"
-// asks how much of one resource.
-function inventoryQuestion (normalized) {
+// What a command names: one of the built-in resources (src/resources.js — "drewno" is any log,
+// "żelazo" raw iron and ingots) or any item by its Polish name in the game (src/itemNames.js).
+// A full name of two or more words beats the built-in words ("żelazny kilof" isn't "żelazo",
+// "węgiel drzewny" isn't "węgiel"); a built-in word beats a partial name ("kamień" = cobblestone).
+// partial: false — only an item's full name counts ("masz czas?" mustn't find "czarna wełna").
+// → { resource } | { items: [item names], label } | {}
+function namedThing (normalized, { partial = true } = {}) {
+  const catalog = itemNames()
+  const specific = catalog?.find(normalized, { partial: false })
+  if (specific && specific.words >= 2) return { items: specific.names, label: specific.label }
   const { resource } = parseResource(normalized)
-  if (resource && /\bile\b/.test(normalized)) return { resource }
-  if (/\b(rud\w*|cenn\w*|diament\w*|sztab\w*)\b/.test(normalized)) return { category: 'valuable' }
-  if (/\b(jedzeni\w*|zarci\w*)\b/.test(normalized)) return { category: 'food' }
-  if (/\b(inne|innych)\b/.test(normalized)) return { category: 'other' }
-  return {}
+  if (resource) return { resource }
+  const found = catalog?.find(normalized, { partial })
+  return found ? { items: found.names, label: found.label } : {}
 }
 
-// "daj mi żelazo" names a resource, "daj mi wszystko" / "oddaj swoje rzeczy" asks for everything;
-// a bare "daj mi" (often cut off by the speech segmenter) is neither — see isIncomplete.
-function giveParams (normalized) {
+// "zbierz 16 drewna" — the built-in resources first, they know where the blocks are; then any
+// block by name with its variants ("Łupkowe złoże złota"). Collect mines only natural ones.
+function collectParams (normalized) {
+  const { resource, count } = parseResource(normalized)
+  if (resource) return { resource, count }
+  const found = itemNames()?.find(normalized, { variants: true })
+  return found ? { resource: null, count, items: found.names, label: found.label } : { resource: null, count }
+}
+
+// Which part of the inventory a question asks about: "jakie masz rudy?", "masz jedzenie?",
+// "jakie masz inne przedmioty?"; no category means everything ("co masz?"). "Ile masz żelaza?"
+// and "masz chleb?" ask about one thing.
+function inventoryQuestion (normalized) {
+  const asksHowMany = /\bile\b/.test(normalized)
   const { resource } = parseResource(normalized)
-  return /\b(wszystk\w*|cal\w*|rzeczy)\b/.test(normalized) ? { resource, all: true } : { resource }
+  if (resource && asksHowMany) return { resource }
+  if (/\b(rud\w*|cenn\w*|diament\w*|sztab\w*)\b/.test(normalized)) return { category: 'valuable' } // "rudy" = ores, not just raw iron
+  if (/\b(jedzeni\w*|zarci\w*)\b/.test(normalized)) return { category: 'food' }
+  if (/\b(inne|innych)\b/.test(normalized)) return { category: 'other' }
+  const { items, label } = namedThing(normalized, { partial: asksHowMany })
+  return items ? { items, label } : (resource ? { resource } : {})
+}
+
+// "Masz chleb?" — only when it names something; "masz rację" is not a question for the bot.
+function haveQuestion (normalized) {
+  const { resource, items, label } = namedThing(normalized, { partial: false })
+  if (resource) return { resource }
+  if (items) return { items, label }
+  return null
+}
+
+// "daj mi żelazo" names a resource, "daj mi pochodnie" an item, "daj mi wszystko" / "oddaj swoje
+// rzeczy" asks for everything; a bare "daj mi" (often cut off by the speech segmenter) is none
+// of these — see isIncomplete.
+function giveParams (normalized) {
+  // "…daj mi wszystko": a stray word nearby mustn't turn everything into one item, so only full names
+  const all = /\b(wszystk\w*|cal\w*|rzeczy)\b/.test(normalized)
+  const { resource = null, items, label } = namedThing(normalized, { partial: !all })
+  const params = items ? { resource, items, label } : { resource }
+  return all ? { ...params, all: true } : params
 }
 
 // A command that can't run yet: what to collect or to give is missing ("zbierz szesnaście…",
 // "daj mi…"). The rest often comes in the next utterance (src/commands/fragments.js).
 function isIncomplete ({ action, params = {} }) {
-  if (action === ACTIONS.COLLECT) return !params.resource
-  if (action === ACTIONS.GIVE) return !params.resource && !params.all
+  if (action === ACTIONS.COLLECT) return !params.resource && !params.items
+  if (action === ACTIONS.GIVE) return !params.resource && !params.items && !params.all
   return false
-}
-
-function normalize (text) {
-  return text
-    .replace(/(\d)[,.](\d)/g, '$1$2') // Whisper wrote "64" as "6,4"; nobody gives the bot decimals
-    .toLowerCase()
-    .replace(/ł/g, 'l')
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-z0-9 ]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
 }
 
 // "Nie, przyjdź do mnie." — a "nie" said on its own, before a pause, takes back what was said
@@ -73,14 +103,17 @@ function withoutCorrection (text) {
   return text.replace(/^\s*(nie\s*[,.!;:–—-]+\s*)+/i, '')
 }
 
-// Returns { action, params } or null when the text is not a known command.
+// Returns { action, params } or null when the text is not a known command. A parameter function
+// returning null means the pattern doesn't apply after all, and the next one is tried.
 function parseCommand (text) {
   const normalized = normalize(withoutCorrection(text))
   for (const [action, pattern, params = {}] of PATTERNS) {
     if (!pattern.test(normalized)) continue
     // "nie atakuj" must not trigger an attack; only STOP is safe to act on when negated.
     if (action !== ACTIONS.STOP && /\bnie\b/.test(normalized)) return null
-    return { action, params: typeof params === 'function' ? params(normalized) : { ...params } }
+    const found = typeof params === 'function' ? params(normalized) : { ...params }
+    if (found === null) continue
+    return { action, params: found }
   }
   return null
 }
@@ -89,7 +122,7 @@ function parseCommand (text) {
 function paramsFor (action, text) {
   const normalized = normalize(text)
   switch (action) {
-    case ACTIONS.COLLECT: return parseResource(normalized)
+    case ACTIONS.COLLECT: return collectParams(normalized)
     case ACTIONS.GIVE: return giveParams(normalized)
     case ACTIONS.SET_SPAWN: return /\b(tu|tutaj)\b/.test(normalized) ? { here: true } : {}
     case ACTIONS.REPORT_INVENTORY: return inventoryQuestion(normalized)

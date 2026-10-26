@@ -8,6 +8,8 @@ MIN_SPEECH_S = 0.3
 MAX_GAIN = 30  # quiet mics get boosted before Whisper, but not noise into nonsense
 
 # Expected words, passed to Whisper as a prompt: small models misrecognize far less with it.
+# At most 223 tokens (test_speech.py checks): Whisper keeps only the prompt's last 223 and would
+# silently drop the commands at the start. It is full — adding a word means removing one.
 VOCABULARY = (
     "Polecenia dla bota: chodź, za mną, chodź tu, do mnie, wróć, stój, stop, przestań, zostań, czekaj, "
     "broń mnie, atakuj, zabij, uciekaj, weź to, podnieś, łap, ustaw spawn tutaj, idź spać, śpij, "

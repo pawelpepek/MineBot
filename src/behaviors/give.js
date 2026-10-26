@@ -5,7 +5,7 @@ const { itemsToGive } = require('../inventory')
 
 const HAND_OVER_DISTANCE = 2
 
-// Walks up to the owner and throws them the items of a resource — or, with no resource named
+// Walks up to the owner and throws them the items of a resource or the items named — or, with nothing named
 // ("daj mi wszystko"), everything except what it keeps: armor, shield, weapons, food and tools
 // (src/inventory.js). What it wears isn't in the inventory list, so it's never given either.
 class Give {
@@ -24,10 +24,14 @@ class Give {
 
   async run () {
     const { bot, owner, say } = this.ctx
-    const items = this.params.resource
-      ? bot.inventory.items().filter(item => resolveResource(bot.registry, this.params.resource).drops.has(item.name))
+    const { resource, items: named, label } = this.params
+    const wanted = named
+      ? new Set(named) // "daj mi pochodnie": items by their names in the game (src/itemNames.js)
+      : resource ? resolveResource(bot.registry, resource).drops : null
+    const items = wanted
+      ? bot.inventory.items().filter(item => wanted.has(item.name))
       : itemsToGive(bot.inventory.items(), bot.registry)
-    if (items.length === 0) return say('nothingToGive')
+    if (items.length === 0) return named ? say('dontHave', label) : say('nothingToGive')
 
     const target = ownerEntity(bot, owner)
     if (!target) return say('cantSeeYou')

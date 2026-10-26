@@ -153,4 +153,24 @@ function resolveResource (registry, key) {
   return { key, ...resource, blockIds: blocks.map(b => b.id), drops }
 }
 
-module.exports = { RESOURCES, parseResource, resolveResource, isNaturalTerrain }
+// Blocks named in the game's words ("andezyt", "złoże złota", "brzozowy pień" — src/itemNames.js),
+// shaped like resolveResource. Only the natural ones among them: polished andesite, stairs and
+// planks are what players build with. No blocks left → nothing the bot will mine.
+function resolveItems (registry, names, label) {
+  const blocks = names.map(name => registry.blocksByName[name])
+    .filter(block => block && (isNaturalTerrain(block.name) || isTreeLog(block.name)))
+  const drops = new Set(blocks.flatMap(b => (b.drops ?? []).map(id => registry.items[id]?.name).filter(Boolean)))
+  return { key: null, label: `bloków: ${label}`, defaultCount: 16, blockIds: blocks.map(b => b.id), drops }
+}
+
+// Logs grow on trees; Collect still checks for natural leaves around one before cutting it.
+function isTreeLog (name) {
+  return name.endsWith('_log') && !name.startsWith('stripped_')
+}
+
+// "16", "szesnaście", "stack": a count, not part of a name.
+function isCountWord (word) {
+  return /^\d+$/.test(word) || NUMBER_WORDS[word] !== undefined
+}
+
+module.exports = { RESOURCES, parseResource, resolveResource, resolveItems, isNaturalTerrain, isCountWord }

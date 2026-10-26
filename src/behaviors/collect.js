@@ -1,4 +1,4 @@
-const { resolveResource } = require('../resources')
+const { resolveResource, resolveItems } = require('../resources')
 const { makeSpace, tierOf, MIN_FREE_SLOTS } = require('../inventorySpace')
 
 const SEARCH_RADIUS = 32
@@ -27,9 +27,12 @@ class Collect {
   async run () {
     const { bot, say, movements } = this.ctx
     const { params } = this.task
-    if (!params.resource) return say('whatToCollect')
+    if (!params.resource && !params.items) return say('whatToCollect')
 
-    const resource = resolveResource(bot.registry, params.resource)
+    const resource = params.resource
+      ? resolveResource(bot.registry, params.resource)
+      : resolveItems(bot.registry, params.items, params.label) // "wykop andezyt": named in the game's words
+    if (resource.blockIds.length === 0) return say('wontMine', params.label)
     const goal = params.count ?? resource.defaultCount
     const failed = this.task.failed ?? (this.task.failed = new Set())
     const progressAtStart = this.task.progress ?? 0
@@ -83,7 +86,7 @@ class Collect {
     for (const position of positions) {
       if (failed.has(position.toString())) continue
       const block = bot.blockAt(position)
-      if (resource.key === 'wood' && !isNaturalTree(bot, position)) continue
+      if (block.name.endsWith('_log') && !isNaturalTree(bot, position)) continue
       return block
     }
     return null

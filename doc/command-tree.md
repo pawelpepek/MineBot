@@ -50,6 +50,7 @@ Initial tree (to be refined as skills are built):
 Basal picks the leaf, not its arguments ("zbierz **16** drewna"). The model card recommends doing exact values in code, so parameters are extracted separately:
 
 - numbers and item names — regex plus a Polish → Minecraft name dictionary (`drewno` → any `*_log`, `kamień` → `stone`/`deepslate`); implemented in `src/resources.js` for stage 1 (`parseResource`: resource by word stem, count from digits or number words, capped at 64);
+- any other item by its name in the Polish game (`src/itemNames.js`): names from the game's own `pl_pl.json` (downloaded once by `src/minecraftLang.js`, not committed — it is Mojang's text) over `minecraft-data`'s item list, 1504 items for 1.21.11. Matched by word stems in any order (Polish puts adjectives either side and inflects: "desek dębowych" = "Dębowe deski"); a stem shares at least 4 letters, and a mobile "e" is ignored ("desek" ~ "deski"). A full multi-word name beats the built-in resource words ("żelazny kilof" isn't "żelazo"), a built-in word beats a partial name, and a word shared by several names means all of them ("deski"), up to 24. Checked against every logged utterance: 7 of 333 parse differently, all for the better or harmless;
 - defaults when missing (`COLLECT` without a count → e.g. 16);
 - anything the extractor can't resolve → LLM.
 
