@@ -17,6 +17,7 @@ const ACTIONS = Object.freeze({
   STATUS: 'STATUS',
   RECOVER_ITEMS: 'RECOVER_ITEMS',
   SET_SPAWN: 'SET_SPAWN',
+  SET_MINE: 'SET_MINE',
   SLEEP: 'SLEEP'
 })
 

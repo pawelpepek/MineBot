@@ -20,6 +20,9 @@ const PATTERNS = [
   [ACTIONS.REPORT_INVENTORY, /\b(masz|jakie|pokaz)\b.*\b(rud\w*|cenn\w*|diament\w*|sztab\w*|jedzeni\w*|zarci\w*|inne|innych)\b/, inventoryQuestion],
   [ACTIONS.REPORT_INVENTORY, /\b(co masz|pokaz (mi )?(co masz|ekwipunek|plecak)|ekwipunek|inwentarz)\b/],
   [ACTIONS.REPORT_INVENTORY, /\bmasz\b/, haveQuestion], // "masz chleb?"
+  // "tu jest kopalnia", "ustaw wejście do kopalni tutaj", "zapomnij kopalnię"
+  [ACTIONS.SET_MINE, /\b(zapomnij|usun|skasuj)\w*\b.*\bkopalni\w*\b/, { clear: true }],
+  [ACTIONS.SET_MINE, /\b(tu|tutaj|ustaw\w*|zapamietaj|oto)\b.*\bkopalni\w*\b|\bkopalni\w*\b.*\b(tu|tutaj)\b/],
   [ACTIONS.SET_SPAWN, /\bustaw (sobie )?(spawn|respawn) (tu|tutaj)\b/, { here: true }],
   [ACTIONS.SET_SPAWN, /\b(ustaw (sobie )?(spawn|respawn)|spawn na lozku)\b/],
   [ACTIONS.SLEEP, /\b(idz spac|spij|spac)\b/],
@@ -135,6 +138,7 @@ function paramsFor (action, text) {
     case ACTIONS.GIVE: return giveParams(normalized)
     case ACTIONS.CRAFT: return craftParams(normalized) ?? {}
     case ACTIONS.SET_SPAWN: return /\b(tu|tutaj)\b/.test(normalized) ? { here: true } : {}
+    case ACTIONS.SET_MINE: return /\b(zapomnij|usun|skasuj)\w*\b/.test(normalized) ? { clear: true } : {}
     case ACTIONS.REPORT_INVENTORY: return inventoryQuestion(normalized)
     default: return {}
   }

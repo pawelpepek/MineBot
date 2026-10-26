@@ -22,6 +22,7 @@ const OPTIONS = {
   [ACTIONS.REPORT_INVENTORY]: 'Powiedz, co masz w ekwipunku (np. "co masz?", "jakie masz rudy?", "masz jedzenie?", "ile masz żelaza?", "masz chleb?", "jakie masz inne przedmioty?")',
   [ACTIONS.STATUS]: 'Powiedz, co teraz robisz (np. "co robisz?", "czym się zajmujesz?")',
   [ACTIONS.EQUIP_BEST]: 'Załóż najlepszą zbroję i weź najlepszą broń (np. "załóż zbroję", "ubierz się")',
+  [ACTIONS.SET_MINE]: 'Zapamiętaj wejście do kopalni tam, gdzie stoi gracz, albo je zapomnij (np. "tu jest kopalnia", "ustaw kopalnię tutaj", "zapomnij kopalnię")',
   [ACTIONS.SET_SPAWN]: 'Ustaw swój punkt odrodzenia (np. "ustaw spawn", "ustaw spawn tutaj")',
   [ACTIONS.SLEEP]: 'Idź spać do łóżka (np. "idź spać", "śpij")',
   [NOT_A_COMMAND]: 'To nie jest polecenie dla bota: rozmowa z kimś innym, okrzyk, przypadkowe słowa',

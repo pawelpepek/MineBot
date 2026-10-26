@@ -19,10 +19,13 @@ const { makeSpace, tierOf, TIER } = require('./inventorySpace')
 const { recordDeath } = require('./deathSpot')
 const { attachHazardLog } = require('./hazardLog')
 const { loadLang } = require('./minecraftLang')
+const { Places } = require('./places')
 const { ItemNames, useItemNames, itemNames } = require('./itemNames')
 
 const PICKUP_SETTLE_MS = 500
 const { ownerEntity, isThrownBy } = require('./world')
+
+const places = new Places() // shared by reconnects: "tu jest kopalnia" survives them and restarts
 
 // voice: the link to the voice service (src/voiceLink.js), or null when running without voice.
 function createBot (config, voice = null) {
@@ -44,7 +47,7 @@ function createBot (config, voice = null) {
     ? new BasalDecider({ owner: config.owner, url: config.decision.basalUrl, threshold: config.decision.threshold })
     : new RuleDecider({ owner: config.owner })
   const movements = {} // companion (walking, no digging) and mining (Collect only), set on first spawn
-  const ctx = { bot, owner: config.owner, say, movements } // shared with every behavior
+  const ctx = { bot, owner: config.owner, say, movements, places } // shared with every behavior
   const tasks = new TaskManager(ctx)
   let firstSpawn = true
   let died = false

@@ -15,6 +15,7 @@ const { EquipBest } = require('../behaviors/equipBest')
 const { ReportInventory } = require('../behaviors/reportInventory')
 const { RecoverItems } = require('../behaviors/recoverItems')
 const { Craft } = require('../behaviors/craft')
+const { SetMine } = require('../behaviors/setMine')
 const { PickUp } = require('../behaviors/pickUp')
 const { describeActivity } = require('./status')
 
@@ -239,6 +240,8 @@ class TaskManager {
         return new ReportInventory(ctx, task.params)
       case ACTIONS.EQUIP_BEST:
         return new EquipBest(ctx)
+      case ACTIONS.SET_MINE:
+        return new SetMine(ctx, task.params)
       case ACTIONS.SET_SPAWN:
         return task.params.here ? new SetSpawnPoint(ctx) : new UseBed(ctx, 'spawn')
       case ACTIONS.SLEEP:

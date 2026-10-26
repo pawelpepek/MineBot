@@ -38,6 +38,7 @@ Initial tree (to be refined as skills are built):
 |---|---|
 | `MOVEMENT` | `FOLLOW`, `STOP`, `COME_HERE`, `STAY`, `GO_TO` |
 | `REST` | `SET_SPAWN`, `SLEEP` |
+| `PLACES` | `SET_MINE` (`clear` forgets it) |
 | `COMBAT` | `ATTACK_NEAREST`, `ATTACK_STRONGEST`, `DEFEND_PLAYER`, `SHOOT_BOW`, `FLEE` |
 | `FOOD` | `EAT`, `GIVE_FOOD`, `FIND_FOOD` |
 | `MINING` | `COLLECT(resource, count)`, `MINE_DOWN` |

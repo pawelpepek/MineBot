@@ -1,12 +1,18 @@
 const { resolveResource, resolveItems } = require('../resources')
 const { makeSpace, tierOf, MIN_FREE_SLOTS } = require('../inventorySpace')
+const { goals } = require('mineflayer-pathfinder')
+const { botDimension } = require('../ownerLocator')
 
 const SEARCH_RADIUS = 32
 const TREE_LEAVES_REACH = 3 // natural leaves this close to a log mean it's a tree, not a house wall
+const AT_MINE = 8 // closer to the mine entrance than this, the bot is already there
 
 // Mines a resource with mineflayer-collectblock until the bot holds the requested amount more
 // than when the task began, then finishes. One block at a time, so it can be interrupted
 // between blocks; progress lives on the task, so a resumed task continues the count.
+// Ores and stone, when the player has shown a mine ("tu jest kopalnia"), are mined from there:
+// the bot walks to the entrance and takes the blocks nearest to it, instead of digging a new hole
+// where it stands (one such hole kept flooding).
 class Collect {
   constructor (ctx, task) {
     this.ctx = ctx
@@ -43,6 +49,17 @@ class Collect {
     }
     if (progressAtStart === 0) say('collecting', resource.label)
     bot.pathfinder.setMovements(movements.mining)
+    const mine = resource.underground ? this.mine() : null
+    if (mine && bot.entity.position.distanceTo(mine) > AT_MINE) {
+      say('goingToMine')
+      try {
+        await bot.pathfinder.goto(new goals.GoalNear(mine.x, mine.y, mine.z, 2))
+      } catch (err) {
+        if (this.stopped) return
+        console.log(`Collect: walking to the mine: ${err.message}`)
+        return say('cantReachMine')
+      }
+    }
     this.ctx.collecting = resource.drops // making space never drops what is being collected
     const forTier = Math.max(...[...resource.drops].map(tierOf))
 
@@ -57,7 +74,7 @@ class Collect {
       }
       if (bot.inventory.emptySlotCount() === 0) return say('noRoomFor', resource.label)
 
-      const block = this.nextTarget(resource, failed)
+      const block = this.nextTarget(resource, failed, mine)
       if (!block) return say(collected > 0 ? 'collectedSome' : 'nothingToCollect', collected > 0 ? collected : resource.label)
 
       movements.mining.allowedTargets = new Set([block.position.toString()])
@@ -80,9 +97,10 @@ class Collect {
     }
   }
 
-  nextTarget (resource, failed) {
+  // The blocks nearest to the mine entrance, or to the bot without one.
+  nextTarget (resource, failed, mine = null) {
     const { bot } = this.ctx
-    const positions = bot.findBlocks({ matching: resource.blockIds, maxDistance: SEARCH_RADIUS, count: 64 })
+    const positions = bot.findBlocks({ matching: resource.blockIds, maxDistance: SEARCH_RADIUS, count: 64, point: mine ?? undefined })
     for (const position of positions) {
       if (failed.has(position.toString())) continue
       const block = bot.blockAt(position)
@@ -90,6 +108,12 @@ class Collect {
       return block
     }
     return null
+  }
+
+  // The mine entrance in this dimension, or null.
+  mine () {
+    const place = this.ctx.places?.get('mine')
+    return place && place.dimension === botDimension(this.ctx.bot) ? place.position : null
   }
 
   restoreMovements () {

@@ -1,6 +1,7 @@
 // Resources the bot can collect, with the Polish words that name them (normalized: lowercase,
 // no diacritics). Blocks are what it mines; what they drop is counted from the game data.
 // Only natural blocks: cobblestone, planks, bricks… are what players build with, so they're never mined.
+// underground: mined from the mine entrance, when the player has shown one ("tu jest kopalnia").
 const RESOURCES = {
   wood: {
     label: 'drewna',
@@ -10,48 +11,56 @@ const RESOURCES = {
   },
   stone: {
     label: 'kamienia',
+    underground: true,
     words: /\b(kamie\w*|kamien\w*|bruk\w*)\b/,
     blocks: name => name === 'stone' || name === 'deepslate',
     defaultCount: 16
   },
   coal: {
     label: 'węgla',
+    underground: true,
     words: /\b(wegl\w*|wegiel)\b/,
     blocks: name => name === 'coal_ore' || name === 'deepslate_coal_ore',
     defaultCount: 16
   },
   iron: {
     label: 'żelaza',
+    underground: true,
     words: /\b(zelaz\w*)\b/,
     blocks: name => name === 'iron_ore' || name === 'deepslate_iron_ore',
     defaultCount: 8
   },
   copper: {
     label: 'miedzi',
+    underground: true,
     words: /\b(miedz\w*|miedzi)\b/,
     blocks: name => name === 'copper_ore' || name === 'deepslate_copper_ore',
     defaultCount: 8
   },
   gold: {
     label: 'złota',
+    underground: true,
     words: /\b(zlot\w*|zl)\b/, // "Wykop 16 zł." — Whisper wrote "złota" as currency
     blocks: name => name === 'gold_ore' || name === 'deepslate_gold_ore',
     defaultCount: 8
   },
   diamond: {
     label: 'diamentów',
+    underground: true,
     words: /\b(diament\w*)\b/,
     blocks: name => name === 'diamond_ore' || name === 'deepslate_diamond_ore',
     defaultCount: 4
   },
   redstone: {
     label: 'redstone',
+    underground: true,
     words: /\b(redston\w*|czerwon\w* pyl\w*)\b/,
     blocks: name => name === 'redstone_ore' || name === 'deepslate_redstone_ore',
     defaultCount: 8
   },
   lapis: {
     label: 'lazurytu',
+    underground: true,
     words: /\b(lapis\w*|lazuryt\w*)\b/,
     blocks: name => name === 'lapis_ore' || name === 'deepslate_lapis_ore',
     defaultCount: 8
@@ -160,7 +169,15 @@ function resolveItems (registry, names, label) {
   const blocks = names.map(name => registry.blocksByName[name])
     .filter(block => block && (isNaturalTerrain(block.name) || isTreeLog(block.name)))
   const drops = new Set(blocks.flatMap(b => (b.drops ?? []).map(id => registry.items[id]?.name).filter(Boolean)))
-  return { key: null, label: `bloków: ${label}`, defaultCount: 16, blockIds: blocks.map(b => b.id), drops }
+  const underground = blocks.length > 0 && blocks.every(block => isUnderground(block.name))
+  return { key: null, label: `bloków: ${label}`, defaultCount: 16, blockIds: blocks.map(b => b.id), drops, underground }
+}
+
+// Ores and the stone they sit in: what a mine is for.
+const UNDERGROUND = new Set(['stone', 'deepslate', 'andesite', 'diorite', 'granite', 'tuff', 'calcite'])
+
+function isUnderground (name) {
+  return UNDERGROUND.has(name) || name.endsWith('_ore')
 }
 
 // Logs grow on trees; Collect still checks for natural leaves around one before cutting it.
