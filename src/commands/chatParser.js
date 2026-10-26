@@ -9,9 +9,10 @@ const PATTERNS = [
   // before COLLECT ("zbierz swoje rzeczy") and COME_HERE ("wróć po rzeczy")
   // "swoje rzeczy" alone isn't enough: "daj mi wszystkie swoje rzeczy" is GIVE
   [ACTIONS.RECOVER_ITEMS, /\b(po (swoje |moje )?rzeczy|(zbierz|podnies|wez)\w* (swoje|moje) rzeczy|odzyskaj\w*)\b/],
-  [ACTIONS.COLLECT, /\b(zbierz|zbieraj|wykop|kop|nakop|wydobadz|zetnij|scinaj|narab|przynies)\b/, parseResource],
+  [ACTIONS.COLLECT, /\b(zbierz|zbieraj|wykop|kop|nakop|wydobadz|zetnij|scinaj|narab|przynies|znajdz)\b/, parseResource],
   [ACTIONS.GIVE, /\b(daj|oddaj)\b/, giveParams],
   [ACTIONS.EQUIP_BEST, /\b(zaloz|ubierz sie|uzbroj sie|wyekwipuj sie)\b/],
+  [ACTIONS.REPORT_INVENTORY, /\bile\b.*\b(masz|jest|mamy)\b|\bmasz\b.*\bile\b/, inventoryQuestion], // "ile masz żelaza?"
   [ACTIONS.REPORT_INVENTORY, /\b(masz|jakie|pokaz)\b.*\b(rud\w*|cenn\w*|diament\w*|sztab\w*|jedzeni\w*|zarci\w*|inne|innych)\b/, inventoryQuestion],
   [ACTIONS.REPORT_INVENTORY, /\b(co masz|pokaz (mi )?(co masz|ekwipunek|plecak)|ekwipunek|inwentarz)\b/],
   [ACTIONS.SET_SPAWN, /\bustaw (sobie )?(spawn|respawn) (tu|tutaj)\b/, { here: true }],
@@ -27,8 +28,11 @@ const PATTERNS = [
 ]
 
 // Which part of the inventory a question asks about: "jakie masz rudy?", "masz jedzenie?",
-// "jakie masz inne przedmioty?"; no category means everything ("co masz?").
+// "jakie masz inne przedmioty?"; no category means everything ("co masz?"). "Ile masz żelaza?"
+// asks how much of one resource.
 function inventoryQuestion (normalized) {
+  const { resource } = parseResource(normalized)
+  if (resource && /\bile\b/.test(normalized)) return { resource }
   if (/\b(rud\w*|cenn\w*|diament\w*|sztab\w*)\b/.test(normalized)) return { category: 'valuable' }
   if (/\b(jedzeni\w*|zarci\w*)\b/.test(normalized)) return { category: 'food' }
   if (/\b(inne|innych)\b/.test(normalized)) return { category: 'other' }
@@ -52,6 +56,7 @@ function isIncomplete ({ action, params = {} }) {
 
 function normalize (text) {
   return text
+    .replace(/(\d)[,.](\d)/g, '$1$2') // Whisper wrote "64" as "6,4"; nobody gives the bot decimals
     .toLowerCase()
     .replace(/ł/g, 'l')
     .normalize('NFD')
@@ -61,9 +66,15 @@ function normalize (text) {
     .trim()
 }
 
+// "Nie, przyjdź do mnie." — a "nie" said on its own, before a pause, takes back what was said
+// before; it doesn't negate the command that follows (that is "nie atakuj", with no pause).
+function withoutCorrection (text) {
+  return text.replace(/^\s*(nie\s*[,.!;:–—-]+\s*)+/i, '')
+}
+
 // Returns { action, params } or null when the text is not a known command.
 function parseCommand (text) {
-  const normalized = normalize(text)
+  const normalized = normalize(withoutCorrection(text))
   for (const [action, pattern, params = {}] of PATTERNS) {
     if (!pattern.test(normalized)) continue
     // "nie atakuj" must not trigger an attack; only STOP is safe to act on when negated.
@@ -86,7 +97,7 @@ function paramsFor (action, text) {
 }
 
 function isNegated (text) {
-  return /\bnie\b/.test(normalize(text))
+  return /\bnie\b/.test(normalize(withoutCorrection(text)))
 }
 
 module.exports = { parseCommand, paramsFor, isNegated, isIncomplete, normalize }

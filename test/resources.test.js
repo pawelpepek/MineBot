@@ -18,6 +18,28 @@ test('collect commands with resource and count', () => {
   assert.deepStrictEqual(parseCommand('zbierz stack ziemi'), collect('dirt', 64))
 })
 
+test('numbers as Whisper garbled them in game', () => {
+  const count = text => parseCommand(text).params.count
+  assert.strictEqual(count('Wykop przeznaście żelazo.'), 16)
+  assert.strictEqual(count('Wykop przez naście żelaza.'), 16)
+  assert.strictEqual(count('Wykop przez noście żelazo.'), 16)
+  assert.strictEqual(count('Znajdź szesnoście żelazo.'), 16)
+  assert.strictEqual(count('Zbierz 6,4 drewno.'), 64)
+  assert.strictEqual(count('Zbierz szef dziesiąt cztery drewnia.'), 64)
+  assert.deepStrictEqual(parseCommand('Wykop 16 zł.'), collect('gold', 16))
+})
+
+test('number words: teens and tens with units', () => {
+  const count = text => parseCommand(text).params.count
+  assert.strictEqual(count('zbierz osiemnaście kamienia'), 18)
+  assert.strictEqual(count('zbierz sześćdziesiąt cztery drewna'), 64)
+  assert.strictEqual(count('zbierz czterdzieści drewna'), 40)
+})
+
+test('"znajdź" collects', () => {
+  assert.deepStrictEqual(parseCommand('znajdź mi węgiel'), collect('coal', null))
+})
+
 test('counts are kept within a stack', () => {
   assert.strictEqual(parseCommand('zbierz 500 drewna').params.count, 64)
   assert.strictEqual(parseCommand('zbierz 0 drewna').params.count, 1)

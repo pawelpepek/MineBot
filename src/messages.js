@@ -48,6 +48,9 @@ module.exports = {
   inventoryValuable: kinds => kinds === 0 ? 'Nie mam żadnych rud.' : 'Mam rudy i cenne rzeczy, lista jest na czacie.',
   inventoryFood: kinds => kinds === 0 ? 'Nie mam jedzenia.' : 'Mam jedzenie, lista jest na czacie.',
   inventoryOther: kinds => kinds === 0 ? 'Nie mam innych przedmiotów.' : 'Inne przedmioty są na czacie.',
+  inventoryCount: (count, label) => count === 0
+    ? `Nie mam ${label}.`
+    : `Mam ${count} ${polishPlural(count, ['sztukę', 'sztuki', 'sztuk'])} ${label}.`,
   equipped: 'Gotowe, jestem gotowy do walki.',
   nothingToEquip: 'Nie mam nic lepszego do założenia.',
   wearing: 'Dzięki, zakładam!',

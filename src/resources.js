@@ -34,7 +34,7 @@ const RESOURCES = {
   },
   gold: {
     label: 'złota',
-    words: /\b(zlot\w*)\b/,
+    words: /\b(zlot\w*|zl)\b/, // "Wykop 16 zł." — Whisper wrote "złota" as currency
     blocks: name => name === 'gold_ore' || name === 'deepslate_gold_ore',
     defaultCount: 8
   },
@@ -93,20 +93,54 @@ function isNaturalTerrain (name) {
   return NATURAL_TERRAIN.has(name) || name.endsWith('_ore')
 }
 
-const NUMBER_WORDS = Object.fromEntries([
-  ['jeden', 1], ['jedna', 1], ['jedno', 1], ['dwa', 2], ['dwie', 2], ['trzy', 3], ['cztery', 4],
-  ['piec', 5], ['szesc', 6], ['siedem', 7], ['osiem', 8], ['dziewiec', 9], ['dziesiec', 10],
-  ['kilka', 5], ['dwanascie', 12], ['pietnascie', 15], ['szesnascie', 16], ['dwadziescia', 20],
-  ['trzydziesci', 30], ['stack', 64], ['staka', 64], ['stak', 64]
-])
+const UNITS = {
+  jeden: 1, jedna: 1, jedno: 1, dwa: 2, dwie: 2, trzy: 3, cztery: 4, piec: 5, szesc: 6, siedem: 7, osiem: 8, dziewiec: 9
+}
+const TENS = { dwadziescia: 20, trzydziesci: 30, czterdziesci: 40, piecdziesiat: 50, szescdziesiat: 60 }
+const NUMBER_WORDS = {
+  ...UNITS,
+  ...TENS,
+  dziesiec: 10,
+  jedenascie: 11,
+  dwanascie: 12,
+  trzynascie: 13,
+  czternascie: 14,
+  pietnascie: 15,
+  szesnascie: 16,
+  siedemnascie: 17,
+  osiemnascie: 18,
+  dziewietnascie: 19,
+  kilka: 5,
+  stack: 64,
+  staka: 64,
+  stak: 64
+}
 const MAX_COUNT = 64
+
+// How Whisper garbled numbers in the command log: "Wykop przez naście żelazo", "Znajdź szesnoście
+// żelazo", "Zbierz szef dziesiąt cztery drewna". Only spellings seen in game, so nothing else changes.
+const MISHEARD_NUMBERS = [
+  [/\bprzez ?n[ao]scie\b/g, 'szesnascie'],
+  [/\b(\w+)noscie\b/g, '$1nascie'],
+  [/\bszef ?dziesiat\b/g, 'szescdziesiat']
+]
+
+// "szesnaście" → 16, "sześćdziesiąt cztery" → 64, digits as they are; null when no count is said.
+function parseCount (normalized) {
+  const text = MISHEARD_NUMBERS.reduce((t, [pattern, fixed]) => t.replace(pattern, fixed), normalized)
+  const digits = text.match(/\b(\d{1,3})\b/)
+  if (digits) return Number(digits[1])
+  const words = text.split(' ')
+  const i = words.findIndex(w => NUMBER_WORDS[w] !== undefined)
+  if (i === -1) return null
+  const tens = TENS[words[i]]
+  return tens !== undefined && UNITS[words[i + 1]] !== undefined ? tens + UNITS[words[i + 1]] : NUMBER_WORDS[words[i]]
+}
 
 // Finds the resource and the count in a normalized command ("zbierz 16 drewna").
 function parseResource (normalized) {
   const key = Object.keys(RESOURCES).find(k => RESOURCES[k].words.test(normalized)) ?? null
-  const digits = normalized.match(/\b(\d{1,3})\b/)
-  const word = normalized.split(' ').find(w => NUMBER_WORDS[w] !== undefined)
-  const raw = digits ? Number(digits[1]) : word ? NUMBER_WORDS[word] : null
+  const raw = parseCount(normalized)
   const count = raw === null ? null : Math.min(MAX_COUNT, Math.max(1, raw))
   return { resource: key, count }
 }

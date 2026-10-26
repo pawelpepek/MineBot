@@ -18,7 +18,7 @@ const OPTIONS = {
   [ACTIONS.COLLECT]: 'Zbieraj albo kop surowiec: drewno, kamień, rudy, ziemię (np. "zbierz drewno", "wykop węgiel")',
   [ACTIONS.GIVE]: 'Daj graczowi przedmioty, które masz (np. "daj mi drewno", "oddaj wszystko")',
   [ACTIONS.RECOVER_ITEMS]: 'Wróć tam, gdzie zginąłeś, i zbierz swoje rzeczy (np. "wróć po rzeczy", "idź po swoje rzeczy")',
-  [ACTIONS.REPORT_INVENTORY]: 'Powiedz, co masz w ekwipunku (np. "co masz?", "jakie masz rudy?", "masz jedzenie?", "jakie masz inne przedmioty?")',
+  [ACTIONS.REPORT_INVENTORY]: 'Powiedz, co masz w ekwipunku (np. "co masz?", "jakie masz rudy?", "masz jedzenie?", "ile masz żelaza?", "jakie masz inne przedmioty?")',
   [ACTIONS.EQUIP_BEST]: 'Załóż najlepszą zbroję i weź najlepszą broń (np. "załóż zbroję", "ubierz się")',
   [ACTIONS.SET_SPAWN]: 'Ustaw swój punkt odrodzenia (np. "ustaw spawn", "ustaw spawn tutaj")',
   [ACTIONS.SLEEP]: 'Idź spać do łóżka (np. "idź spać", "śpij")',

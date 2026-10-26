@@ -1,6 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert')
-const { parseCommand } = require('../src/commands/chatParser')
+const { parseCommand, isNegated } = require('../src/commands/chatParser')
 const { ACTIONS } = require('../src/actions')
 
 const cases = [
@@ -72,6 +72,23 @@ test('unknown text is not a command', () => {
 test('keywords inside other words do not match', () => {
   assert.strictEqual(parseCommand('bijatyka'), null)
   assert.strictEqual(parseCommand('stopień'), null)
+})
+
+test('"ile masz…" asks how much of one resource', () => {
+  const report = params => ({ action: ACTIONS.REPORT_INVENTORY, params })
+  assert.deepStrictEqual(parseCommand('Ile masz żelazo?'), report({ resource: 'iron' }))
+  assert.deepStrictEqual(parseCommand('ile masz diamentów?'), report({ resource: 'diamond' }))
+  assert.deepStrictEqual(parseCommand('Ile masz rudy?'), report({ category: 'valuable' }))
+  assert.deepStrictEqual(parseCommand('Masz diamenty?'), report({ category: 'valuable' }), 'without "ile": the list')
+})
+
+test('"nie," before a pause takes back what was said; it does not negate the command', () => {
+  assert.deepStrictEqual(parseCommand('Nie, przyjdź do mnie.'), { action: ACTIONS.COME_HERE, params: {} })
+  assert.deepStrictEqual(parseCommand('Nie. Chodź za mną.'), { action: ACTIONS.FOLLOW, params: {} })
+  assert.strictEqual(parseCommand('Nie, nie atakuj.'), null)
+  assert.strictEqual(parseCommand('nie przychodź'), null)
+  assert.ok(!isNegated('Nie, przyjdź do mnie.'))
+  assert.ok(isNegated('nie atakuj'))
 })
 
 test('negated commands are ignored, except stop', () => {

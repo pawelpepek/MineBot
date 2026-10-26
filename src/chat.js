@@ -11,10 +11,11 @@ function createSay (bot, onSay = () => {}) {
   return function say (key, ...args) {
     const message = messages[key]
     if (message === undefined) throw new Error(`Unknown message ${key}`)
-    const now = Date.now()
-    if (now - (lastSent.get(key) ?? 0) < REPEAT_MS) return
-    lastSent.set(key, now)
     const text = typeof message === 'function' ? message(...args) : message
+    // only the same words are held back: "Mam 9 sztuk żelaza." and then "Nie mam złota." both get said
+    const now = Date.now()
+    if (now - (lastSent.get(text) ?? 0) < REPEAT_MS) return
+    lastSent.set(text, now)
     bot.chat(text)
     onSay(key, text)
   }

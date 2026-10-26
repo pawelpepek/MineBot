@@ -1,6 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert')
-const { tellHeard } = require('../src/chat')
+const { tellHeard, createSay } = require('../src/chat')
 
 function fakeBot () {
   const sent = []
@@ -62,4 +62,13 @@ test('items are coloured by kind, and every command fits the chat limit', () => 
 
 test('the legend names the colours', () => {
   assert.match(legendCommand('Owner'), /sprzęt.*cenne.*jedzenie.*bloki/)
+})
+
+test('the same words are not repeated within seconds, different answers are', () => {
+  const bot = fakeBot()
+  const say = createSay(bot)
+  say('inventoryCount', 9, 'żelaza')
+  say('inventoryCount', 9, 'żelaza')
+  say('inventoryCount', 0, 'złota')
+  assert.deepStrictEqual(bot.sent, ['Mam 9 sztuk żelaza.', 'Nie mam złota.'])
 })

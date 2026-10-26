@@ -86,6 +86,17 @@ test('nothing of the kind: a spoken "no", no list', () => {
   assert.deepStrictEqual([said, sent], [['inventoryFood:0'], []])
 })
 
+test('"ile masz żelaza?" counts raw iron, iron ore and ingots, and only says it', () => {
+  const said = []
+  const sent = []
+  const bot = reportBot([item('raw_iron', 5), item('iron_ingot', 3), item('deepslate_iron_ore', 1), item('raw_gold', 7)])
+  bot.chat = line => sent.push(line)
+  const ask = resource => new ReportInventory({ bot, owner: 'Owner', say: (...args) => said.push(args.join(':')) }, { resource }).start()
+  ask('iron')
+  ask('diamond')
+  assert.deepStrictEqual([said, sent], [['inventoryCount:9:żelaza', 'inventoryCount:0:diamentów'], []])
+})
+
 function plainText (command) {
   const parts = JSON.parse(command.replace(/^\/tellraw \S+ /, ''))
   return parts.map(part => (typeof part === 'string' ? part : part.text)).join('')
