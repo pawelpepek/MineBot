@@ -101,7 +101,8 @@ Refined when stage 3 is done.
 - [ ] Measure VRAM with Minecraft, Basal, Whisper and Ollama running (`nvidia-smi` at the worst moment); keep 8B Q4 only if ≥ ~0.5 GB stays free.
 - [ ] Test set for the LLM: 20–30 multi-step and unusual commands, each with a game state; score plan, leaves and parameters, Polish of the reply, time. Compare candidates (Qwen3 4B/8B, Bielik) on it.
 - [ ] Agent loop on top of the fallback: plan of 3–5 steps, each step expanded into leaves only when it is next (with the current state and the previous step's result), 1–2 repair tries on failure; `stop` clears the plan, a new command abandons it.
-- [ ] Leaves the agent needs: `CRAFT(item)` resolving the recipe chain in code, `SMELT`, `PLACE`.
+- [ ] Item knowledge module on `minecraft-data` (`bot.registry`, pinned 1.21.11): recipes and their dependency chains, required tool per block, weapon damage, food values. Code answers "what do I need for X" and the LLM only picks the goal — no separate Minecraft-docs skill (it would duplicate data that goes stale); anything outside `minecraft-data` (mob behavior, redstone, structures) is checked on demand and recorded with a source in [research.md](research.md).
+- [ ] Leaves the agent needs: `CRAFT(item)` resolving the recipe chain in code (on the knowledge module above), `SMELT`, `PLACE`.
 - [ ] Escape leaves for [stuck recovery](#stage-1--rule-based-bot) step 4 (`DIG_UP`, `PILLAR_UP`, `DIG_TOWARD`, `SWIM_TO`), chosen by the LLM from the text snapshot when the code ladder fails.
 - [ ] Piper live for dynamic replies.
 - [ ] Jokes: curated list first, then LLM-generated with the safety filter.
