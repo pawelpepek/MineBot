@@ -3,6 +3,7 @@ const { polishPlural } = require('./inventory')
 // Everything the bot says in game chat. Polish, short.
 module.exports = {
   greeting: 'Cześć! MineBot gotowy do drogi.',
+  status: text => text, // "co robisz?" — src/tasks/status.js
   didntUnderstand: 'Nie rozumiem.',
   following: 'Idę za tobą.',
   staying: 'Czekam tutaj.',

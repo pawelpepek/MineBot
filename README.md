@@ -182,6 +182,7 @@ A command cut in two by a pause still works: "Zbierz szesnaście" … "żelaza".
 | `zbierz 16 drewna`, `wykop węgiel`, `zetnij drzewo`, `nakop 10 kamienia`, `znajdź żelazo` | mines a resource until it has that many more (default 4–16); see below |
 | `daj mi drewno`, `daj mi wszystko` | comes to you and throws you that resource — or everything except what it wears, armor, shield, weapons, tools and food it eats |
 | `co masz?`, `pokaż ekwipunek` | says how many kinds of items it carries and lists them — only to you, coloured by kind (blue gear, gold valuables, green food, gray common blocks) with a legend — leaving out junk (flowers, seeds, cobwebs…) and what it wears |
+| `co robisz?`, `czym się zajmujesz?` | says what it is busy with — "Szukam żelaza, mam już 5 z 16.", "Walczę z potworem: szkielet. Potem dalej: szukam żelaza…", "Idę za tobą." — without stopping it |
 | `ile masz żelaza?` | how much of one resource it has — raw, ore and ingots together: "Mam 9 sztuk żelaza." |
 | `jakie masz rudy?`, `masz jedzenie?`, `jakie masz inne przedmioty?` | the same for ores and valuables, food, or everything else; "Nie mam jedzenia." when there is none |
 | `załóż zbroję`, `ubierz się` | puts on the best armor and shield it has and takes its best sword (or axe) in hand |

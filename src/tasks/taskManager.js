@@ -15,6 +15,7 @@ const { EquipBest } = require('../behaviors/equipBest')
 const { ReportInventory } = require('../behaviors/reportInventory')
 const { RecoverItems } = require('../behaviors/recoverItems')
 const { PickUp } = require('../behaviors/pickUp')
+const { describeActivity } = require('./status')
 
 const TICK_MS = 250
 const REFLEX_PAUSE_MS = 10000 // after "stój" the bot doesn't pick new fights for a while
@@ -32,6 +33,7 @@ class TaskManager {
     this.base = ACTIONS.FOLLOW
     this.running = null
     this.runningKey = null
+    this.selection = null // what selectBehavior picked for the running behavior
     this.reflexPauseUntil = 0
     this.nextTaskId = 1
     this.timer = null
@@ -69,6 +71,9 @@ class TaskManager {
           this.queue = []
           this.base = ACTIONS.STAY
           say('staying')
+          break
+        case ACTIONS.STATUS: // "co robisz?" — answered without touching what it's doing
+          say('status', this.describe())
           break
         case ACTIONS.DEFEND_PLAYER:
           this.reflexPauseUntil = 0
@@ -134,6 +139,7 @@ class TaskManager {
     }
     this.running = this.createBehavior(selection)
     this.runningKey = key
+    this.selection = selection
     this.running.task = selection.task ?? null
     this.running.start()
   }
@@ -158,6 +164,19 @@ class TaskManager {
     this.running.stop()
     this.running = null
     this.runningKey = null
+    this.selection = null
+  }
+
+  describe () {
+    const selection = this.running ? this.selection : null
+    return describeActivity({
+      kind: selection?.kind,
+      task: selection?.task,
+      target: selection?.target ?? this.running?.target,
+      pending: this.queue[0] ?? null,
+      base: this.base,
+      sleeping: this.ctx.bot.isSleeping
+    })
   }
 
   createBehavior (selection) {

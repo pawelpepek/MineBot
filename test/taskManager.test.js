@@ -88,3 +88,17 @@ test('the sleep task itself does not wake the bot', () => {
   assert.strictEqual(bot.wakeCalls, 0)
   assert.strictEqual(tasks.running.constructor.name, 'UseBed')
 })
+
+test('"co robisz?" answers without interrupting the task', () => {
+  const bot = fakeBot()
+  bot.players = { Owner: { entity: { position: new Vec3(20, 64, 0) } } }
+  const said = []
+  const tasks = new TaskManager({ bot, owner: 'Owner', say: (key, ...args) => said.push([key, ...args]) })
+  tasks.handle([{ action: ACTIONS.COME_HERE, params: {} }])
+  const running = tasks.running
+  tasks.handle([{ action: ACTIONS.STATUS, params: {} }])
+  assert.strictEqual(tasks.running, running, 'still the same behavior')
+  assert.strictEqual(tasks.queue[0].action, ACTIONS.COME_HERE)
+  assert.deepStrictEqual(said.at(-1), ['status', 'Idę do ciebie.'])
+  tasks.stop()
+})

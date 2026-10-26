@@ -1,0 +1,78 @@
+const { ACTIONS } = require('../actions')
+const { RESOURCES } = require('../resources')
+
+// Polish names of the mobs the bot meets most, in the nominative ("Walczę z potworem: szkielet.");
+// any other goes by its game name.
+const MOBS = {
+  zombie: 'zombie',
+  husk: 'zombie',
+  zombie_villager: 'zombie',
+  drowned: 'utopiec',
+  skeleton: 'szkielet',
+  stray: 'szkielet',
+  spider: 'pająk',
+  cave_spider: 'pająk',
+  creeper: 'creeper',
+  witch: 'wiedźma',
+  enderman: 'enderman',
+  slime: 'szlam',
+  phantom: 'fantom',
+  warden: 'warden'
+}
+
+function mobName (entity) {
+  return MOBS[entity.name] ?? entity.name.replace(/_/g, ' ')
+}
+
+// The answer to "co robisz?": what the bot is busy with now, and the task it gets back to after
+// a fight or a meal. state: {
+//   kind,     // what selectBehavior picked: FLEE, EAT, DEFEND, TASK, or the base mode; null when idle
+//   task,     // the task being worked on (kind TASK)
+//   target,   // the mob it fights or flees from
+//   pending,  // head of the task queue
+//   base,     // FOLLOW or STAY
+//   sleeping
+// }
+function describeActivity ({ kind = null, task = null, target = null, pending = null, base, sleeping = false }) {
+  if (sleeping) return 'Śpię.'
+  const now = describeKind(kind, task, target) ?? (base === ACTIONS.STAY ? 'Czekam tutaj.' : 'Idę za tobą.')
+  if (!pending || pending === task) return now
+  const later = describeTask(pending, null)
+  return `${now} Potem dalej: ${later[0].toLowerCase()}${later.slice(1)}`
+}
+
+function describeKind (kind, task, target) {
+  switch (kind) {
+    case 'FLEE': return target ? `Uciekam, bo ${mobName(target)} jest za blisko.` : 'Uciekam.'
+    case 'EAT': return 'Jem.'
+    case 'DEFEND': return target ? `Walczę z potworem: ${mobName(target)}.` : 'Walczę.'
+    case 'TASK': return describeTask(task, target)
+    default: return null
+  }
+}
+
+function describeTask (task, target) {
+  const { params = {} } = task
+  switch (task.action) {
+    case ACTIONS.COLLECT: {
+      const resource = RESOURCES[params.resource]
+      if (!resource) return 'Zbieram surowce.'
+      const goal = params.count ?? resource.defaultCount
+      const have = task.progress ?? 0
+      return have > 0 ? `Szukam ${resource.label}, mam już ${have} z ${goal}.` : `Szukam ${resource.label}, potrzebuję ${goal}.`
+    }
+    case ACTIONS.COME_HERE: return 'Idę do ciebie.'
+    case ACTIONS.ATTACK_NEAREST: return target ? `Walczę z potworem: ${mobName(target)}.` : 'Walczę.'
+    case ACTIONS.FLEE: return 'Uciekam.'
+    case ACTIONS.PICK_UP: return 'Podnoszę przedmiot.'
+    case ACTIONS.GIVE: return 'Niosę ci rzeczy.'
+    case ACTIONS.RECOVER_ITEMS: return 'Wracam po swoje rzeczy.'
+    case ACTIONS.EQUIP_BEST: return 'Zakładam zbroję.'
+    case ACTIONS.REPORT_INVENTORY: return 'Sprawdzam, co mam.'
+    case ACTIONS.SET_SPAWN: return 'Idę ustawić spawn.'
+    case ACTIONS.SLEEP: return 'Idę spać.'
+    default: return 'Wykonuję polecenie.'
+  }
+}
+
+module.exports = { describeActivity }
