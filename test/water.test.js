@@ -70,6 +70,7 @@ test('swims to the bank when stuck, and lets go once out of the water', t => {
 test('swims straight up when running out of air, even while pathfinder is in charge', () => {
   const bot = poolBot()
   bot.moving = true
+  bot.entity.position = new Vec3(0.5, 62, 0.5) // head under
   setAir(bot, 5)
   attachWaterHandler(bot)
   bot.emit('physicsTick')
@@ -82,6 +83,16 @@ test('swims straight up when running out of air, even while pathfinder is in cha
   setAir(bot, 20)
   bot.emit('physicsTick')
   assert.strictEqual(bot.controls.jump, false, 'then pathfinder takes over again')
+})
+
+test('a low air reading with the head out of the water is ignored', () => {
+  const bot = poolBot()
+  bot.moving = true // pathfinder is climbing out of the pit
+  setAir(bot, -1) // stale: logs showed it for minutes while the bot floated at the surface
+  attachWaterHandler(bot)
+  bot.emit('physicsTick')
+  assert.strictEqual(bot.controls.jump, undefined, 'pathfinder stays in charge')
+  assert.strictEqual(bot.controls.forward, undefined)
 })
 
 test('another entity\'s air is not the bot\'s', () => {

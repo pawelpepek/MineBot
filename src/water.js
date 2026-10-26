@@ -11,12 +11,13 @@ const SURFACE_SEARCH = 16
 const LOG_PATH = path.join(__dirname, '..', 'logs', 'stuck.log')
 const LOG_EVERY_MS = 4000
 const SNAPSHOT_RADIUS = 3
+const EYE_HEIGHT = 1.62
 const AIR_SUPPLY_KEY = 1 // entity metadata index of air_supply (minecraft-data 1.21.11, every living entity)
 
 // Keeps the bot from drowning, burning or getting stuck in water. Pathfinder swims while it follows
 // a path, but often can't plan a way out of water onto a bank one block higher; then the bot just sinks.
-//  - in lava, or in water and running out of air: take over at once — straight up when there is
-//    open air above, else to the nearest bank — until it is out (or has its breath back)
+//  - in lava, or in water with the head under and running out of air: take over at once — straight
+//    up when there is open air above, else to the nearest bank — until it is out (or has its breath back)
 //  - in water and not pathing: hold jump to stay at the surface
 //  - in water for STUCK_MS without moving a block: steer to the nearest bank and jump out
 // Each takeover is written to logs/stuck.log (blocks around the bot, controls, air) to see what traps it.
@@ -34,7 +35,7 @@ function attachWaterHandler (bot, { logPath = LOG_PATH } = {}) {
     const position = bot.entity.position
 
     const inLava = Boolean(bot.entity.isInLava)
-    if (inLava || (bot.entity.isInWater && isOutOfAir(bot, emergency))) {
+    if (inLava || (bot.entity.isInWater && headInWater(bot) && isOutOfAir(bot, emergency))) {
       emergency = true
       logStuck(inLava ? 'in lava' : 'out of air')
       steer(inLava || !openAbove(bot) ? nearestBank(bot) : null)
@@ -169,6 +170,15 @@ function isOutOfAir (bot, surfacing) {
 function airLevel (bot) {
   const air = bot.entity?.metadata?.[AIR_SUPPLY_KEY]
   return typeof air === 'number' ? Math.round(air / 15) : 20
+}
+
+// Air only runs out while the head is under. With the head out, a low reading is stale (logs showed
+// -1 for minutes while the bot floated at the surface of a pit) and taking over — jumping in place,
+// never forward — fought pathfinder's way out of the pool the whole time.
+function headInWater (bot) {
+  const eyes = bot.entity.position.offset(0, EYE_HEIGHT, 0).floored()
+  const block = bot.blockAt(eyes)
+  return block !== null && WET.has(block.name)
 }
 
 // Only water between the bot's head and open air: swimming straight up is the quickest way out.
