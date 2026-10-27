@@ -102,3 +102,35 @@ test('"co robisz?" answers without interrupting the task', () => {
   assert.deepStrictEqual(said.at(-1), ['status', 'Idę do ciebie.'])
   tasks.stop()
 })
+
+test('"ile masz rudy?" is answered without dropping the task', () => {
+  const bot = fakeBot()
+  bot.players = { Owner: { entity: { position: new Vec3(20, 64, 0) } } }
+  bot.chat = () => {}
+  bot.registry = require('prismarine-registry')('1.21.11')
+  bot.inventory.slots = []
+  bot.getEquipmentDestSlot = () => 0
+  const said = []
+  const tasks = new TaskManager({ bot, owner: 'Owner', say: (key, ...args) => said.push([key, ...args]) })
+  tasks.handle([{ action: ACTIONS.COME_HERE, params: {} }])
+  const running = tasks.running
+  tasks.handle([{ action: ACTIONS.REPORT_INVENTORY, params: { category: 'valuable' } }])
+  assert.strictEqual(tasks.running, running, 'still the same behavior')
+  assert.deepStrictEqual(tasks.queue.map(t => t.action), [ACTIONS.COME_HERE])
+  assert.deepStrictEqual(said.at(-1), ['inventoryValuable', 0])
+  tasks.stop()
+})
+
+test('"daj mi…" in the middle of a task is done first, then the task goes on', () => {
+  const bot = fakeBot()
+  bot.players = { Owner: { entity: { position: new Vec3(20, 64, 0) } } }
+  const tasks = new TaskManager({ bot, owner: 'Owner', say () {} })
+  tasks.handle([{ action: ACTIONS.COME_HERE, params: {} }])
+  tasks.handle([{ action: ACTIONS.GIVE, params: { resource: 'iron' } }])
+  tasks.handle([{ action: ACTIONS.GIVE, params: { resource: 'gold' } }])
+  assert.deepStrictEqual(tasks.queue.map(t => [t.action, t.params.resource]),
+    [[ACTIONS.GIVE, 'gold'], [ACTIONS.COME_HERE, undefined]], 'a second "daj mi" replaces the first, not the task')
+  tasks.handle([{ action: ACTIONS.FOLLOW, params: {} }])
+  assert.deepStrictEqual(tasks.queue, [], 'other commands still replace it')
+  tasks.stop()
+})

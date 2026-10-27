@@ -23,6 +23,12 @@ const PATTERNS = [
   // "tu jest kopalnia", "ustaw wejście do kopalni tutaj", "zapomnij kopalnię"
   [ACTIONS.SET_MINE, /\b(zapomnij|usun|skasuj)\w*\b.*\bkopalni\w*\b/, { clear: true }],
   [ACTIONS.SET_MINE, /\b(tu|tutaj|ustaw\w*|zapamietaj|oto)\b.*\bkopalni\w*\b|\bkopalni\w*\b.*\b(tu|tutaj)\b/],
+  // "tu jest dom", "ustaw dom tutaj", "zapomnij dom"; "prowadź do domu" and "wróć do domu" come first —
+  // both name the home too, and "wróć" is also COME_HERE
+  [ACTIONS.SET_HOME, /\b(zapomnij|usun|skasuj)\w*\b.*\bdom(u|ek|ku|em)?\b/, { clear: true }],
+  [ACTIONS.LEAD_HOME, /\b(prowadz|poprowadz|zaprowadz)\w*\b.*\bdo dom(u|ku)\b/],
+  [ACTIONS.GO_HOME, /\b(idz|pojdz|chodz|wroc|wracaj|biegnij|ruszaj)\b.*\bdo dom(u|ku)\b/],
+  [ACTIONS.SET_HOME, /\b(tu|tutaj|ustaw\w*|zapamietaj|oto)\b.*\bdom(u|ek|ku|em)?\b|\bdom(u|ek|ku|em)?\b.*\b(tu|tutaj)\b/],
   [ACTIONS.SET_SPAWN, /\bustaw (sobie )?(spawn|respawn) (tu|tutaj)\b/, { here: true }],
   [ACTIONS.SET_SPAWN, /\b(ustaw (sobie )?(spawn|respawn)|spawn na lozku)\b/],
   [ACTIONS.SLEEP, /\b(idz spac|spij|spac)\b/],
@@ -86,6 +92,11 @@ function haveQuestion (normalized) {
 // rzeczy" asks for everything; a bare "daj mi" (often cut off by the speech segmenter) is none
 // of these — see isIncomplete.
 function giveParams (normalized) {
+  // "daj mi rudy" means what "jakie masz rudy?" lists — raw iron, gold, diamonds… — not the game's
+  // items with "rudy" in their name (blocks of raw iron and copper, which it never has)
+  if (/\b(rud\w*|cenn\w*)\b/.test(normalized) && !parseResource(normalized).resource) {
+    return { resource: null, category: 'valuable' }
+  }
   // "…daj mi wszystko": a stray word nearby mustn't turn everything into one item, so only full names
   const all = /\b(wszystk\w*|cal\w*|rzeczy)\b/.test(normalized)
   const { resource = null, items, label } = namedThing(normalized, { partial: !all })
@@ -105,7 +116,7 @@ function craftParams (normalized) {
 // "daj mi…"). The rest often comes in the next utterance (src/commands/fragments.js).
 function isIncomplete ({ action, params = {} }) {
   if (action === ACTIONS.COLLECT) return !params.resource && !params.items
-  if (action === ACTIONS.GIVE) return !params.resource && !params.items && !params.all
+  if (action === ACTIONS.GIVE) return !params.resource && !params.items && !params.all && !params.category
   return false
 }
 
@@ -139,6 +150,7 @@ function paramsFor (action, text) {
     case ACTIONS.CRAFT: return craftParams(normalized) ?? {}
     case ACTIONS.SET_SPAWN: return /\b(tu|tutaj)\b/.test(normalized) ? { here: true } : {}
     case ACTIONS.SET_MINE: return /\b(zapomnij|usun|skasuj)\w*\b/.test(normalized) ? { clear: true } : {}
+    case ACTIONS.SET_HOME: return /\b(zapomnij|usun|skasuj)\w*\b/.test(normalized) ? { clear: true } : {}
     case ACTIONS.REPORT_INVENTORY: return inventoryQuestion(normalized)
     default: return {}
   }

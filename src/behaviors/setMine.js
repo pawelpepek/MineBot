@@ -1,5 +1,4 @@
-const { ownerEntity } = require('../world')
-const { locateOwner, botDimension } = require('../ownerLocator')
+const { ownerPlace } = require('../ownerLocator')
 
 // "Tu jest kopalnia": remembers where the owner stands as the mine entrance (ctx.places, kept
 // across restarts). Collect then mines ores and stone from there instead of digging a new hole
@@ -29,13 +28,6 @@ class SetMine {
   }
 
   stop () {}
-}
-
-// Where the owner stands: in sight, or asked from the server; the bot's own spot if neither works.
-async function ownerPlace (bot, owner) {
-  const entity = ownerEntity(bot, owner)
-  if (entity) return { position: entity.position, dimension: botDimension(bot) }
-  return await locateOwner(bot, owner) ?? { position: bot.entity.position, dimension: botDimension(bot) }
 }
 
 module.exports = { SetMine }

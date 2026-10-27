@@ -23,7 +23,8 @@ const { Places } = require('./places')
 const { ItemNames, useItemNames, itemNames } = require('./itemNames')
 
 const PICKUP_SETTLE_MS = 500
-const { ownerEntity, isThrownBy } = require('./world')
+const GIFT_RADIUS = 8 // a gift is handed over close by; a throw further off is not meant for the bot
+const { ownerEntity, isThrownBy, distanceTo } = require('./world')
 
 const places = new Places() // shared by reconnects: "tu jest kopalnia" survives them and restarts
 
@@ -96,13 +97,15 @@ function createBot (config, voice = null) {
     if (entity.username === config.owner && !bot.isSleeping) tasks.handle([{ action: ACTIONS.SLEEP, params: {} }])
   })
 
-  // An item the owner throws is a gift: go and pick it up.
+  // An item the owner throws near the bot is a gift: go and pick it up.
   const seenItems = new Set()
   bot.on('itemDrop', item => {
     if (seenItems.has(item.id)) return // emitted again on every metadata update
     seenItems.add(item.id)
     const owner = ownerEntity(bot, config.owner)
-    if (owner && isThrownBy(item, owner)) tasks.handle([{ action: ACTIONS.PICK_UP, params: { entityId: item.id } }])
+    if (owner && isThrownBy(item, owner) && distanceTo(bot, item) <= GIFT_RADIUS) {
+      tasks.handle([{ action: ACTIONS.PICK_UP, params: { entityId: item.id } }])
+    }
   })
   bot.on('entityGone', entity => seenItems.delete(entity.id))
 

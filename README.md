@@ -180,6 +180,7 @@ A command cut in two by a pause still works: "Zbierz szesnaście" … "żelaza".
 | `uciekaj` | runs away from the nearest hostile mob |
 | `weź to`, `podnieś`, `łap` | picks up the nearest item lying on the ground (8 blocks) |
 | `zbierz 16 drewna`, `wykop węgiel`, `zetnij drzewo`, `nakop 10 kamienia`, `znajdź żelazo` | mines a resource until it has that many more (default 4–16); see below |
+| `daj mi rudy` | gives you the ores and valuables `jakie masz rudy?` lists (raw iron and gold, diamonds…); in the middle of a task it comes, hands them over and goes back to the task — so do `daj mi …` and `załóż zbroję`, while questions (`co masz?`, `ile masz…?`, `co robisz?`) are answered without stopping it at all |
 | `daj mi drewno`, `daj mi pochodnie`, `daj mi wszystko` | comes to you and throws you that resource or item — or everything except what it wears, armor, shield, weapons, tools and food it eats |
 | `co masz?`, `pokaż ekwipunek` | says how many kinds of items it carries and lists them — only to you, coloured by kind (blue gear, gold valuables, green food, gray common blocks) with a legend — leaving out junk (flowers, seeds, cobwebs…) and what it wears |
 | `co robisz?`, `czym się zajmujesz?` | says what it is busy with — "Szukam żelaza, mam już 5 z 16.", "Walczę z potworem: szkielet. Potem dalej: szukam żelaza…", "Idę za tobą." — without stopping it |
@@ -190,6 +191,9 @@ A command cut in two by a pause still works: "Zbierz szesnaście" … "żelaza".
 | `załóż zbroję`, `ubierz się` | puts on the best armor and shield it has and takes its best sword (or axe) in hand |
 | `wróć po rzeczy`, `idź po swoje rzeczy` | goes back to where it last died and picks up the items lying there, following ones that drift in water; after a death it tells you where it died (not after dying in lava or the void, where items are gone) |
 | `tu jest kopalnia`, `ustaw wejście do kopalni tutaj` | remembers where you stand as the mine entrance (kept in `data/places.json`, so also after a restart); ores and stone are then mined from there — the bot walks to it first — instead of a new hole wherever it is. `zapomnij kopalnię` forgets it |
+| `tu jest dom`, `ustaw dom tutaj` | remembers where you stand as home (`data/places.json`, survives restarts); `zapomnij dom` forgets it |
+| `wróć do domu`, `idź do domu` | walks home on its own and waits there (the base mode becomes "stay" — `chodź` makes it follow you again) |
+| `prowadź do domu`, `zaprowadź mnie do domu` | leads you home: if you fall more than 10 blocks behind it stops and waits ("Czekam na ciebie."), if you are more than 24 blocks away or out of sight it walks back to you, and goes on once you are within 6 blocks; at home it keeps following you |
 | `ustaw spawn tutaj`, `ustaw spawn tu` | sets its respawn point where you stand (`/spawnpoint`, no bed needed) |
 | `ustaw spawn` | walks to the nearest free bed (32 blocks) and sets its respawn point there; without a usable bed, where you stand |
 | `idź spać`, `śpij` | sleeps in the nearest free bed (at night) |

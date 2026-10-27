@@ -16,6 +16,9 @@ const { ReportInventory } = require('../behaviors/reportInventory')
 const { RecoverItems } = require('../behaviors/recoverItems')
 const { Craft } = require('../behaviors/craft')
 const { SetMine } = require('../behaviors/setMine')
+const { SetHome } = require('../behaviors/setHome')
+const { GoHome } = require('../behaviors/goHome')
+const { LeadHome } = require('../behaviors/leadHome')
 const { PickUp } = require('../behaviors/pickUp')
 const { describeActivity } = require('./status')
 
@@ -25,6 +28,7 @@ const THREAT_RADIUS_BOT = 8
 const THREAT_RADIUS_OWNER = 10
 const THREAT_CLOSE = 4
 const TARGET_SEARCH_RADIUS = 16
+const INTERJECTIONS = new Set([ACTIONS.GIVE, ACTIONS.EQUIP_BEST]) // done in between, then back to the task
 
 // Owns the task queue and the base mode, and runs exactly one behavior at a time:
 // whatever selectBehavior() picks. A pre-empted task stays queued and restarts later.
@@ -77,14 +81,22 @@ class TaskManager {
         case ACTIONS.STATUS: // "co robisz?" — answered without touching what it's doing
           say('status', this.describe())
           break
+        case ACTIONS.REPORT_INVENTORY: // "ile masz rudy?" while mining: answered now, the mining goes on
+          new ReportInventory(this.ctx, params).start()
+          break
         case ACTIONS.DEFEND_PLAYER:
           this.reflexPauseUntil = 0
           this.base = ACTIONS.FOLLOW
           say('defending')
           break
-        default:
-          // Stage 1 runs one command task at a time: a new one replaces the old.
-          this.queue = [{ id: this.nextTaskId++, action, params }]
+        default: {
+          const task = { id: this.nextTaskId++, action, params }
+          // "daj mi rudy" while mining: hand them over, then mine on (the task keeps its progress).
+          // Anything else replaces the task: stage 1 runs one command task at a time.
+          this.queue = INTERJECTIONS.has(action)
+            ? [task, ...this.queue.filter(queued => !INTERJECTIONS.has(queued.action))]
+            : [task]
+        }
       }
     }
     this.tick()
@@ -156,6 +168,7 @@ class TaskManager {
 
   finishRunning () {
     if (this.running.task && this.queue[0] === this.running.task) this.queue.shift()
+    if (this.running.staysAfter) this.base = ACTIONS.STAY // "wróć do domu": it waits there
     // A finished behavior still holds things only stop() releases: event listeners, a pvp target
     // (pvp ignores attack() on the same entity while it is set), a pathfinder goal.
     this.stopRunning()
@@ -242,6 +255,12 @@ class TaskManager {
         return new EquipBest(ctx)
       case ACTIONS.SET_MINE:
         return new SetMine(ctx, task.params)
+      case ACTIONS.SET_HOME:
+        return new SetHome(ctx, task.params)
+      case ACTIONS.GO_HOME:
+        return new GoHome(ctx)
+      case ACTIONS.LEAD_HOME:
+        return new LeadHome(ctx)
       case ACTIONS.SET_SPAWN:
         return task.params.here ? new SetSpawnPoint(ctx) : new UseBed(ctx, 'spawn')
       case ACTIONS.SLEEP:

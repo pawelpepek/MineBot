@@ -96,3 +96,10 @@ test('negated commands are ignored, except stop', () => {
   assert.strictEqual(parseCommand('nie uciekaj'), null)
   assert.deepStrictEqual(parseCommand('nie, stój'), { action: ACTIONS.STOP, params: {} })
 })
+
+test('"daj mi rudy" gives the valuables "jakie masz rudy?" lists', () => {
+  const valuables = { action: ACTIONS.GIVE, params: { resource: null, category: 'valuable' } }
+  assert.deepStrictEqual(parseCommand('Daj mi rudy.'), valuables)
+  assert.deepStrictEqual(parseCommand('daj mi wszystkie rudy'), valuables, 'not everything')
+  assert.deepStrictEqual(parseCommand('daj mi rudę złota').params.resource, 'gold', 'a named ore is that resource')
+})

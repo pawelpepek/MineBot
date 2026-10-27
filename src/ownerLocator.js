@@ -1,4 +1,5 @@
 const { Vec3 } = require('vec3')
+const { ownerEntity } = require('./world')
 
 // The server only sends the bot players within entity-tracking range (~128 blocks with
 // view-distance 8). Beyond that the bot asks the server where the owner is with
@@ -53,4 +54,11 @@ function botDimension (bot) {
   return stripNamespace(bot.game.dimension)
 }
 
-module.exports = { locateOwner, parseReply, isLocatorReply, botDimension }
+// Where the owner stands: in sight, or asked from the server; the bot's own spot if neither works.
+async function ownerPlace (bot, owner) {
+  const entity = ownerEntity(bot, owner)
+  if (entity) return { position: entity.position, dimension: botDimension(bot) }
+  return await locateOwner(bot, owner) ?? { position: bot.entity.position, dimension: botDimension(bot) }
+}
+
+module.exports = { locateOwner, parseReply, isLocatorReply, botDimension, ownerPlace }

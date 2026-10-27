@@ -2,6 +2,7 @@ const { goals } = require('mineflayer-pathfinder')
 const { ownerEntity } = require('../world')
 const { resolveResource } = require('../resources')
 const { itemsToGive } = require('../inventory')
+const { categoryOf } = require('../itemCategories')
 
 const HAND_OVER_DISTANCE = 2
 
@@ -24,14 +25,19 @@ class Give {
 
   async run () {
     const { bot, owner, say } = this.ctx
-    const { resource, items: named, label } = this.params
+    const { resource, items: named, label, category } = this.params
     const wanted = named
       ? new Set(named) // "daj mi pochodnie": items by their names in the game (src/itemNames.js)
       : resource ? resolveResource(bot.registry, resource).drops : null
-    const items = wanted
-      ? bot.inventory.items().filter(item => wanted.has(item.name))
-      : itemsToGive(bot.inventory.items(), bot.registry)
-    if (items.length === 0) return named ? say('dontHave', label) : say('nothingToGive')
+    const items = category // "daj mi rudy": the valuables, as "jakie masz rudy?" lists them
+      ? bot.inventory.items().filter(item => categoryOf(item.name, bot.registry) === category)
+      : wanted
+        ? bot.inventory.items().filter(item => wanted.has(item.name))
+        : itemsToGive(bot.inventory.items(), bot.registry)
+    if (items.length === 0) {
+      if (category) return say('inventoryValuable', 0)
+      return named ? say('dontHave', label) : say('nothingToGive')
+    }
 
     const target = ownerEntity(bot, owner)
     if (!target) return say('cantSeeYou')
