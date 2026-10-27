@@ -77,13 +77,41 @@ def is_speech(segment):
     return not (segment.no_speech_prob > NO_SPEECH_PROB and segment.avg_logprob < MIN_AVG_LOGPROB)
 
 
+# Greetings Whisper "heard" every few seconds in always-on play (81 of 572 utterances were only
+# "Dzień dobry." or "Cześć."). Never a command, and joined to a real one they garbled it.
+GREETINGS = ("dzien dobry", "czesc")
+
+
 def clean_text(segments):
-    """Joins segment texts; '' when what's left is only punctuation or a known hallucination."""
+    """Joins segment texts; '' when what's left is only punctuation, a known hallucination (said once
+    or over and over) or the prompt's nouns read back."""
     text = "".join(segment.text for segment in segments).strip()
     words = normalize(text)
-    if not words or words in HALLUCINATIONS or any(words.startswith(h) for h in HALLUCINATIONS if len(h) > 15):
+    if not words or any(words.startswith(h) for h in HALLUCINATIONS if len(h) > 15):
+        return ""
+    if only_phrases(words, HALLUCINATIONS + GREETINGS):
+        return ""
+    said = words.split()
+    if len(said) >= 2 and all(word in prompt_nouns() for word in said):
         return ""
     return text
+
+
+def only_phrases(words, phrases):
+    """True when the words are nothing but these phrases, each any number of times."""
+    rest = words
+    while rest:
+        match = next((p for p in sorted(phrases, key=len, reverse=True) if rest == p or rest.startswith(p + " ")), None)
+        if match is None:
+            return False
+        rest = rest[len(match):].strip()
+    return True
+
+
+def prompt_nouns():
+    """The nouns at the end of VOCABULARY. From noise Whisper sometimes reads its prompt back
+    ("Szkielet, miedź, ziemia, piasek."); one alone is kept, as "Węgiel." may answer "Co mam zebrać?"."""
+    return frozenset(normalize(VOCABULARY.rsplit(". ", 1)[-1]).split())
 
 
 def normalize(text):

@@ -17,6 +17,17 @@ class CleanTextTest(unittest.TestCase):
         for text in [" Dziękuję.", " Dziękuję za uwagę!", " Napisy stworzone przez społeczność Amara.org", " ..."]:
             self.assertEqual(clean_text([segment(text)]), "", text)
 
+    def test_greetings_heard_from_noise_are_dropped(self):
+        for text in (" Dzień dobry.", " Dzień dobry. Dzień dobry.", " Cześć, cześć!", " Dzień dobry, do zobaczenia."):
+            self.assertEqual(clean_text([segment(text)]), "", text)
+        self.assertEqual(clean_text([segment(" Cześć, chodź za mną.")]), "Cześć, chodź za mną.")
+
+    def test_the_prompt_read_back_is_dropped(self):
+        for text in (" Szkielet, miedź, ziemia, piasek.", " Pająk, żelazo.", " Węgiel. Węgiel."):
+            self.assertEqual(clean_text([segment(text)]), "", text)
+        self.assertEqual(clean_text([segment(" Węgiel.")]), "Węgiel.", "a one-word answer to a question")
+        self.assertEqual(clean_text([segment(" 16 żelaza.")]), "16 żelaza.")
+
     def test_hallucination_words_inside_a_real_sentence_are_kept(self):
         self.assertEqual(clean_text([segment(" Dziękuję, chodź tu.")]), "Dziękuję, chodź tu.")
 

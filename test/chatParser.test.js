@@ -103,3 +103,10 @@ test('"daj mi rudy" gives the valuables "jakie masz rudy?" lists', () => {
   assert.deepStrictEqual(parseCommand('daj mi wszystkie rudy'), valuables, 'not everything')
   assert.deepStrictEqual(parseCommand('daj mi rudę złota').params.resource, 'gold', 'a named ore is that resource')
 })
+
+test('"pójdę spać" is the player talking about themselves', () => {
+  assert.strictEqual(parseCommand('Pójdę spać.'), null)
+  assert.strictEqual(parseCommand('Idę spać'), null)
+  assert.strictEqual(parseCommand('Idź spać!').action, ACTIONS.SLEEP)
+  assert.strictEqual(parseCommand('pora spać').action, ACTIONS.SLEEP)
+})

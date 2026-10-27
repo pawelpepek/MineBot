@@ -40,6 +40,8 @@ function attachHazardLog (bot, { activity = () => null, logPath = LOG_PATH } = {
   bot.on('death', () => {
     if (!bot.entity) return
     const state = snapshot(bot, activity)
+    // the task manager has already forgotten its task by now (every death logged "doing": null)
+    state.doing ??= [...history].reverse().find(s => s.doing)?.doing ?? null
     const recent = history.map(({ t, health, oxygen, inWater, inLava, onFire }) =>
       ({ ago: state.t - t, health, oxygen, inWater, inLava, onFire }))
     history = []

@@ -1,6 +1,7 @@
 const { goals } = require('mineflayer-pathfinder')
 const { isDroppedItem } = require('../world')
 const { botDimension } = require('../ownerLocator')
+const { isSubmerged } = require('../water')
 
 const ARRIVE_DISTANCE = 3
 const WALK_ATTEMPTS = 3 // long walks can fail half-way; plan again from where it got to
@@ -13,6 +14,8 @@ const POLL_MS = 200
 // "Wróć po rzeczy": walks back to where it last died and picks up the items lying around there,
 // nearest first, following each one while it drifts (in water they float up to the surface and
 // flow away). Picked-up armor goes back on by itself (the pickup hook in src/bot.js).
+// Never into a flooded cave: items with no air above them are left, and an item it runs out of air
+// going for is given up (in game it drowned again going back for what it lost when it drowned).
 class RecoverItems {
   constructor (ctx) {
     this.ctx = ctx
@@ -20,13 +23,17 @@ class RecoverItems {
     this.stopped = false
     this.picked = 0
     this.onCollect = (collector) => { if (collector === ctx.bot.entity) this.picked++ }
+    this.giveUpItem = false
+    this.onWaterEmergency = () => { this.giveUpItem = true }
   }
 
   start () {
+    this.ctx.bot.on('waterEmergency', this.onWaterEmergency)
     this.run()
       .catch(err => console.log(`Recovering items failed: ${err.message}`))
       .finally(() => {
         this.ctx.bot.removeListener('playerCollect', this.onCollect)
+        this.ctx.bot.removeListener('waterEmergency', this.onWaterEmergency)
         this.done = true
       })
   }
@@ -77,6 +84,7 @@ class RecoverItems {
     for (const entity of Object.values(bot.entities)) {
       if (!isDroppedItem(entity) || !entity.isValid || tried.has(entity.id)) continue
       if (entity.position.distanceTo(center) > SEARCH_RADIUS) continue
+      if (isSubmerged(bot, entity.position)) continue
       const distance = entity.position.distanceTo(bot.entity.position)
       if (!best || distance < best.distance) best = { entity, distance }
     }
@@ -86,16 +94,19 @@ class RecoverItems {
   // Follows one item (dynamically: it may be drifting) until it is picked up or gone.
   async fetch (item) {
     const { bot } = this.ctx
+    this.giveUpItem = false
     bot.pathfinder.setGoal(new goals.GoalFollow(item, PICKUP_RANGE), true)
     const until = Date.now() + ITEM_TIMEOUT_MS
-    while (!this.stopped && item.isValid && Date.now() < until) {
+    while (!this.stopped && !this.giveUpItem && item.isValid && Date.now() < until) {
       await new Promise(resolve => setTimeout(resolve, POLL_MS))
     }
+    if (this.giveUpItem) bot.pathfinder.setGoal(null) // the water handler gets it out; the next item is chosen after
   }
 
   stop () {
     this.stopped = true
     this.ctx.bot.removeListener('playerCollect', this.onCollect)
+    this.ctx.bot.removeListener('waterEmergency', this.onWaterEmergency)
     this.ctx.bot.pathfinder.setGoal(null)
   }
 }

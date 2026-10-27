@@ -23,6 +23,8 @@ class CompanionMovements extends Movements {
     this.placeCost = 10
     this.liquidCost = 3 // swim only when there's no reasonable way around: getting out of water is fiddly
     this.allowedTargets = new Set() // "(x, y, z)" of a block the bot may break although it isn't terrain
+    // walking through them hurts: in game the bot lost health to berry bushes while following
+    this.blocksToAvoid.add(bot.registry.blocksByName.sweet_berry_bush.id)
     this.handOpenable = new Set(bot.registry.blocksArray.filter(b => isHandOpenable(b.name)).map(b => b.id))
   }
 

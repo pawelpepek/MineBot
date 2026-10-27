@@ -119,6 +119,12 @@ test('paths go straight through a doorway, never diagonally', () => {
   }
 })
 
+test('paths never go through sweet berry bushes: they hurt', () => {
+  const berries = registry.blocksByName.sweet_berry_bush.id
+  assert.ok(new CompanionMovements(hutBot('oak_door')).blocksToAvoid.has(berries))
+  assert.ok(new MiningMovements(hutBot('oak_door')).blocksToAvoid.has(berries))
+})
+
 test('swimming costs more than walking', () => {
   assert.ok(new CompanionMovements(hutBot('oak_door')).liquidCost > 1)
 })

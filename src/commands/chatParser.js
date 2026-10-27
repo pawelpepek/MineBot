@@ -31,7 +31,8 @@ const PATTERNS = [
   [ACTIONS.SET_HOME, /\b(tu|tutaj|ustaw\w*|zapamietaj|oto)\b.*\bdom(u|ek|ku|em)?\b|\bdom(u|ek|ku|em)?\b.*\b(tu|tutaj)\b/],
   [ACTIONS.SET_SPAWN, /\bustaw (sobie )?(spawn|respawn) (tu|tutaj)\b/, { here: true }],
   [ACTIONS.SET_SPAWN, /\b(ustaw (sobie )?(spawn|respawn)|spawn na lozku)\b/],
-  [ACTIONS.SLEEP, /\b(idz spac|spij|spac)\b/],
+  // "Pójdę spać." is the player talking about themselves, not a command
+  [ACTIONS.SLEEP, /\b(idz spac|spij|(?<!\b(pojde|ide|bede|chce|musze|moge|chyba) )spac)\b/],
   [ACTIONS.PICK_UP, /\b(wez|podnies|zabierz|lap)\b/],
   [ACTIONS.COME_HERE, /\b(do mnie|chodz tu|chodz tutaj|wracaj|wroc)\b/],
   [ACTIONS.DEFEND_PLAYER, /\b(bron mnie|pilnuj mnie|ochraniaj mnie)\b/],

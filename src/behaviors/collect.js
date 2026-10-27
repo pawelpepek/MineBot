@@ -2,6 +2,7 @@ const { resolveResource, resolveItems } = require('../resources')
 const { makeSpace, tierOf, MIN_FREE_SLOTS } = require('../inventorySpace')
 const { goals } = require('mineflayer-pathfinder')
 const { botDimension } = require('../ownerLocator')
+const { isDeepWaterAt } = require('../water')
 
 const SEARCH_RADIUS = 32
 const MINE_RADIUS = 64 // ore in a mine lies deeper than 32 blocks from its entrance (iron peaks at y 16, diamonds below 0)
@@ -20,12 +21,23 @@ class Collect {
     this.task = task
     this.done = false
     this.stopped = false
+    this.target = null
+    // Out of air or in lava on the way to a block: that block is given up, and the water handler
+    // gets the bot out. Going back for it is how it drowned three times in one flooded corridor.
+    this.onWaterEmergency = () => {
+      if (!this.target) return
+      this.task.failed?.add(this.target.position.toString())
+      console.log(`Collect: giving up ${this.target.name} at ${this.target.position} (water emergency)`)
+      this.ctx.bot.collectBlock.cancelTask().catch(() => {})
+    }
   }
 
   start () {
+    this.ctx.bot.on('waterEmergency', this.onWaterEmergency)
     this.run()
       .catch(err => console.log(`Collect failed: ${err.message}`))
       .finally(() => {
+        this.ctx.bot.removeListener('waterEmergency', this.onWaterEmergency)
         this.restoreMovements()
         this.done = true
       })
@@ -79,6 +91,7 @@ class Collect {
       if (!block) return say(collected > 0 ? 'collectedSome' : 'nothingToCollect', collected > 0 ? collected : resource.label)
 
       movements.mining.allowedTargets = new Set([block.position.toString()])
+      this.target = block
       try {
         await bot.collectBlock.collect(block)
         // collectblock quietly leaves a block alone when it won't break it (water or gravel next to
@@ -94,6 +107,7 @@ class Collect {
         failed.add(block.position.toString())
         console.log(`Collect: skipping ${block.name} at ${block.position} (${err.message})`)
       }
+      this.target = null
       await nextTick() // never spin without letting physics, chat and timers run
     }
   }
@@ -111,6 +125,7 @@ class Collect {
         if (failed.has(position.toString())) continue
         const block = bot.blockAt(position)
         if (block.name.endsWith('_log') && !isNaturalTree(bot, position)) continue
+        if (isDeepWaterAt(bot, position)) continue // it would mine it with its head under water
         return block
       }
     }
@@ -132,6 +147,7 @@ class Collect {
 
   stop () {
     this.stopped = true
+    this.ctx.bot.removeListener('waterEmergency', this.onWaterEmergency)
     this.ctx.bot.collectBlock.cancelTask().catch(() => {})
     this.restoreMovements()
   }

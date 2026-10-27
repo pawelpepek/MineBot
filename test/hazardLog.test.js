@@ -29,7 +29,8 @@ test('logs damage with no mob around, and a death with its cause and recent air'
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'] })
   const logPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'minebot-')), 'hazards.jsonl')
   const bot = fakeBot()
-  attachHazardLog(bot, { activity: () => 'COLLECT', logPath })
+  let doing = 'COLLECT'
+  attachHazardLog(bot, { activity: () => doing, logPath })
   bot.oxygenLevel = 400 // mineflayer sets this from any entity's air; the log must not believe it
 
   bot.emit('health') // the first reading is only the baseline
@@ -38,6 +39,7 @@ test('logs damage with no mob around, and a death with its cause and recent air'
   bot.emit('health')
   bot.health = 0
   bot.emit('health')
+  doing = null // the task manager forgets its task on death, before the log hears of it
   bot.emit('death')
   bot.emit('messagestr', 'MineBot drowned')
   t.mock.timers.tick(2000)
@@ -52,6 +54,7 @@ test('logs damage with no mob around, and a death with its cause and recent air'
   assert.strictEqual(damage.doing, 'COLLECT')
   assert.strictEqual(death.event, 'death')
   assert.strictEqual(death.cause, 'MineBot drowned')
+  assert.strictEqual(death.doing, 'COLLECT', 'what it was doing when it died')
   assert.deepStrictEqual(death.history.map(s => s.oxygen), [20, 0, 0])
 })
 

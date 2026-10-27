@@ -146,3 +146,34 @@ test('digging stone with a full inventory: drops only junk, then stops — never
   assert.ok(!left.includes('poppy'), 'junk went')
   assert.ok(left.includes('gravel') && left.includes('wooden_pickaxe'), 'blocks and tools stayed')
 })
+
+test('blocks under deep water are left alone: it would mine them with its head under water', async () => {
+  const bot = woodBot()
+  const flood = new Map()
+  for (let x = 0; x < 5; x++) {
+    for (const y of [65, 66]) flood.set(`${x},${y},0`, block('water', new Vec3(x, y, 0)))
+  }
+  const dry = bot.blockAt
+  bot.blockAt = pos => flood.get(`${pos.x},${pos.y},${pos.z}`) ?? dry(pos)
+  await run(bot, { resource: 'wood', count: 3 })
+  const left = x => bot.blockAt(new Vec3(x, 64, 0)).name === 'oak_log'
+  assert.ok([0, 1, 2, 3, 4].every(left), 'the flooded ones stay')
+  assert.ok(left(5), 'and the one beside them: the bot would stand in that water')
+  assert.ok(!left(6) && !left(7) && !left(8))
+})
+
+test('out of air on the way to a block, that block is given up', async () => {
+  const bot = woodBot()
+  const collect = bot.collectBlock.collect
+  bot.collectBlock.collect = target => {
+    if (target.position.x !== 0) return collect(target)
+    return new Promise((resolve, reject) => {
+      bot.collectBlock.cancelTask = async () => reject(new Error('Cancelled'))
+      bot.emit('waterEmergency', 'air') // the water handler takes over on the way there
+    })
+  }
+  const { task } = await run(bot, { resource: 'wood', count: 2 })
+  assert.ok(task.failed.has('(0, 64, 0)'))
+  assert.strictEqual(bot.blockAt(new Vec3(0, 64, 0)).name, 'oak_log')
+  assert.strictEqual(bot.listenerCount('waterEmergency'), 0)
+})

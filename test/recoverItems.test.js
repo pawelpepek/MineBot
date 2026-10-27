@@ -19,6 +19,10 @@ function fakeBot ({ items = [], reachable = true, dimension = 'minecraft:overwor
     entity,
     game: { dimension, minY: -64 },
     entities: Object.fromEntries(items.map(i => [i.id, i])),
+    // a flooded cave: water at y 30–34 under a stone ceiling, for x ≥ 200
+    blockAt: pos => pos.x >= 200 && pos.y >= 30 && pos.y <= 35
+      ? (pos.y === 35 ? { name: 'stone', boundingBox: 'block' } : { name: 'water', boundingBox: 'empty' })
+      : { name: 'air', boundingBox: 'empty' },
     goals: [],
     pathfinder: {
       async goto (goal) {
@@ -94,4 +98,30 @@ test('a death in lava or below the world loses the items', () => {
   bot.entity.isInLava = false
   bot.entity.position = new Vec3(5.5, -70, -3.2)
   assert.strictEqual(recordDeath(bot).lost, true)
+})
+
+test('items in a flooded cave, with no air above them, are left there', async () => {
+  const caveDeath = { position: new Vec3(205, 31, 100), dimension: 'overworld', lost: false }
+  const drowned = item(1, 206, 31, 100)
+  const { said } = await run(fakeBot({ items: [drowned] }), caveDeath)
+  assert.deepStrictEqual(said, [['goingForItems'], ['recoveredNothing', 0]])
+  assert.ok(drowned.isValid)
+})
+
+test('an item it runs out of air going for is given up for the next one', async () => {
+  const bot = fakeBot({ items: [item(1, 101, 40, 100), item(2, 103, 40, 100)] })
+  const setGoal = bot.pathfinder.setGoal
+  let first = true
+  bot.pathfinder.setGoal = goal => {
+    if (goal?.entity?.id === 1 && first) { // the water handler takes over on the way to it
+      first = false
+      setImmediate(() => bot.emit('waterEmergency', 'air'))
+      return
+    }
+    setGoal(goal)
+  }
+  const { said } = await run(bot, death)
+  assert.deepStrictEqual(said.at(-1), ['recovered', 1])
+  assert.ok(bot.entities[1].isValid, 'the first one stayed')
+  assert.strictEqual(bot.listenerCount('waterEmergency'), 0)
 })

@@ -36,6 +36,8 @@ function attachWaterHandler (bot, { logPath = LOG_PATH } = {}) {
 
     const inLava = Boolean(bot.entity.isInLava)
     if (inLava || (bot.entity.isInWater && headInWater(bot) && isOutOfAir(bot, emergency))) {
+      // behaviors give up what took the bot there (Collect's block, RecoverItems' item), or it goes back
+      if (!emergency) bot.emit('waterEmergency', inLava ? 'lava' : 'air')
       emergency = true
       logStuck(inLava ? 'in lava' : 'out of air')
       steer(inLava || !openAbove(bot) ? nearestBank(bot) : null)
@@ -194,6 +196,27 @@ function openAbove (bot) {
   return false
 }
 
+// Water two blocks deep over the block itself or one beside it: to mine it, the bot would stand
+// with its head under water. In game it drowned three times in a flooded corridor going for ore.
+function isDeepWaterAt (bot, position) {
+  const water = (dx, dy, dz) => bot.blockAt(position.offset(dx, dy, dz))?.name === 'water'
+  return [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => water(dx, 1, dz) && water(dx, 2, dz))
+}
+
+// An item under water with no air above it (in a flooded cave): to fetch it the bot would dive and
+// not come up. In open water items float to the surface, where it can reach them.
+function isSubmerged (bot, position) {
+  const at = position.floored()
+  if (!WET.has(bot.blockAt(at)?.name)) return false
+  for (let dy = 1; dy < SURFACE_SEARCH; dy++) {
+    const block = bot.blockAt(at.offset(0, dy, 0))
+    if (!block) return true
+    if (WET.has(block.name)) continue
+    return block.boundingBox !== 'empty'
+  }
+  return true
+}
+
 // The closest spot next to the water where the bot can stand: solid block, two free blocks above.
 function nearestBank (bot) {
   const origin = bot.entity.position.floored()
@@ -230,4 +253,4 @@ function isFree (block) {
   return block.boundingBox === 'empty' && !WET.has(block.name)
 }
 
-module.exports = { attachWaterHandler, nearestBank, airLevel }
+module.exports = { attachWaterHandler, nearestBank, airLevel, isDeepWaterAt, isSubmerged }
