@@ -3,7 +3,10 @@ const { ACTIONS } = require('../actions')
 // The one question Basal answers for every command: which action the player wants
 // (doc/command-tree.md — one flat question over all leaves). Labels are what the model reads;
 // examples in them separate look-alike commands ("chodź tu" vs "chodź za mną").
-const NOT_A_COMMAND = 'TALK'
+// There is no "not a command" (TALK) option: measured on 447 logged utterances, without it Basal
+// was confidently right on 91 commands instead of 60 and silenced none (with it, 1), while room talk
+// went to UNKNOWN (115 of 160), where the rules decide and find nothing. Its veto of rule keywords
+// in conversation had silenced none of 39 such sentences (doc/command-tree.md#rules).
 const UNKNOWN = 'UNKNOWN'
 
 const OPTIONS = {
@@ -28,18 +31,17 @@ const OPTIONS = {
   [ACTIONS.LEAD_HOME]: 'Zaprowadź gracza do domu, czekając na niego po drodze (np. "prowadź do domu", "zaprowadź mnie do domu")',
   [ACTIONS.SET_SPAWN]: 'Ustaw swój punkt odrodzenia (np. "ustaw spawn", "ustaw spawn tutaj")',
   [ACTIONS.SLEEP]: 'Idź spać do łóżka (np. "idź spać", "śpij")',
-  [NOT_A_COMMAND]: 'To nie jest polecenie dla bota: rozmowa z kimś innym, okrzyk, przypadkowe słowa',
   [UNKNOWN]: 'Polecenie dla bota, ale nie wiadomo jakie'
 }
 
 const QUESTION = 'Co gracz każe zrobić botowi?'
 
 // Phrased so it doesn't presuppose the words were meant for the bot: "Gracz powiedział do bota: …"
-// made Basal take "Mamo, zaraz przyjdę" for COME_HERE. With this wording it calls such sentences
-// TALK, and where it's unsure about a real command the rules still act (doc/plan.md, stage 3).
+// made Basal take "Mamo, zaraz przyjdę" for COME_HERE. Where it's unsure the rules still act
+// (doc/plan.md, stage 3).
 function stateFor (text) {
   return `Gracz gra w Minecraft z botem-towarzyszem i ma włączony mikrofon. Usłyszane zdanie: „${text}”. ` +
     'Bot ma reagować tylko na polecenia skierowane do niego.'
 }
 
-module.exports = { OPTIONS, QUESTION, NOT_A_COMMAND, UNKNOWN, stateFor }
+module.exports = { OPTIONS, QUESTION, UNKNOWN, stateFor }

@@ -46,18 +46,19 @@ test('stop never waits for the model', async () => {
   assert.strictEqual(asked.length, 0)
 })
 
-test('a confident "not a command" overrides a keyword the rules found', async () => {
-  const { decider: d } = decider({ 'chodź na obiad': { choice: 'TALK', confidence: 0.85 } })
-  assert.deepStrictEqual(await d.decide(voice('chodź na obiad')), [])
+test('there is no "not a command" option: room talk goes to UNKNOWN', async () => {
+  const { OPTIONS } = require('../src/decision/basalOptions')
+  assert.ok(!('TALK' in OPTIONS))
+  assert.ok('UNKNOWN' in OPTIONS)
 })
 
-test('confident small talk is recognizable afterwards, so the chat can stay quiet about it', async () => {
+test('a confident UNKNOWN is recognizable afterwards, so the chat can stay quiet about it', async () => {
   const { decider: d } = decider({
-    'Mamo, zaraz przyjdę': { choice: 'TALK', confidence: 0.8 },
-    hmm: { choice: 'TALK', confidence: 0.4 },
+    'Mamo, zaraz przyjdę': { choice: 'UNKNOWN', confidence: 0.8 },
+    hmm: { choice: 'UNKNOWN', confidence: 0.4 },
     'chodź za mną': { choice: 'FOLLOW', confidence: 0.9 }
   })
-  await d.decide(voice('Mamo, zaraz przyjdę'))
+  assert.deepStrictEqual(await d.decide(voice('Mamo, zaraz przyjdę')), [])
   assert.strictEqual(d.wasSmallTalk(), true)
   await d.decide(voice('hmm'))
   assert.strictEqual(d.wasSmallTalk(), false, 'unsure: might have been a command, so show it')

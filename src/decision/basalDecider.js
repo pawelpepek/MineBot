@@ -1,15 +1,13 @@
 const { ACTIONS } = require('../actions')
 const { paramsFor, isNegated } = require('../commands/chatParser')
 const { RuleDecider } = require('./ruleDecider')
-const { OPTIONS, QUESTION, NOT_A_COMMAND, stateFor } = require('./basalOptions')
+const { OPTIONS, QUESTION, UNKNOWN, stateFor } = require('./basalOptions')
 
 const TIMEOUT_MS = 1500
 
 // Decision interface backed by Basal (basal-serve, /v1/systemone): one question over all actions.
 //  - "stój" never waits for a model: the rules catch it first (level 0, doc/command-tree.md).
-//  - Below the confidence threshold, or when Basal is unreachable, the rules decide.
-//  - Basal confidently saying "not a command" overrides a keyword the rules found
-//    ("chodź na obiad" said to someone else).
+//  - Below the confidence threshold, on UNKNOWN, or when Basal is unreachable, the rules decide.
 // Every action carries decidedBy / confidence for the command log.
 class BasalDecider {
   constructor ({ owner, url, threshold = 0.6, timeoutMs = TIMEOUT_MS, ask = askBasal }) {
@@ -23,9 +21,11 @@ class BasalDecider {
     this.lastDecision = null // { choice, confidence } of the last Basal answer, also when no action came of it
   }
 
-  // True when Basal was confident the last sentence wasn't meant for the bot (room conversation, noise).
+  // True when Basal was confident the last sentence was no command it knows — where room conversation
+  // and noise end up (there is no "not a command" option, see basalOptions.js). Only asked when no
+  // action came of the sentence, to keep it out of the chat.
   wasSmallTalk () {
-    return this.lastDecision?.choice === NOT_A_COMMAND && this.lastDecision.confidence >= this.threshold
+    return this.lastDecision?.choice === UNKNOWN && this.lastDecision.confidence >= this.threshold
   }
 
   async decide (input, state) {
@@ -49,7 +49,6 @@ class BasalDecider {
     this.lastDecision = { choice, confidence }
     const basal = { basalChoice: choice, confidence: round(confidence) }
     if (confidence < this.threshold) return ruled.map(a => ({ ...a, ...basal }))
-    if (choice === NOT_A_COMMAND) return []
     if (!ACTIONS[choice]) return ruled.map(a => ({ ...a, ...basal })) // UNKNOWN: Basal can't tell either
     if (isNegated(input.text)) return [] // "nie atakuj" — never act on a negated command
     return [{ action: choice, params: paramsFor(choice, input.text), decidedBy: 'basal', ...basal }]

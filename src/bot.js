@@ -168,7 +168,7 @@ function createBot (config, voice = null) {
     const pushToTalk = mode === 'push-to-talk'
     try {
       const { kind, text: understood, actions } = await handleCommand('voice', config.owner, text)
-      // Always-on listening hears the room; what Basal is sure was conversation or noise stays out of the chat.
+      // Always-on listening hears the room; what Basal is sure is no command (a confident UNKNOWN) stays out of the chat.
       if (kind !== 'none' || pushToTalk || !decider.wasSmallTalk()) {
         tellHeard(bot, config.owner, kind === 'none' ? text : understood, kind !== 'none', describeDecision(actions[0]))
       }
