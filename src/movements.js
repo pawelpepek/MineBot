@@ -21,6 +21,10 @@ class CompanionMovements extends Movements {
     this.digCost = 2
     this.allow1by1towers = true // jump and place dirt/cobblestone from the inventory under itself
     this.placeCost = 10
+    // what it bridges gaps, water and lava with (and pillars up): pathfinder's dirt and cobblestone,
+    // cobbled deepslate — what mining below y 0 gives instead of cobblestone — and netherrack, the
+    // block it would have in the Nether, where the lakes are lava
+    this.scafoldingBlocks.push(bot.registry.itemsByName.cobbled_deepslate.id, bot.registry.itemsByName.netherrack.id)
     this.liquidCost = 3 // swim only when there's no reasonable way around: getting out of water is fiddly
     this.allowedTargets = new Set() // "(x, y, z)" of a block the bot may break although it isn't terrain
     // walking through them hurts: in game the bot lost health to berry bushes while following

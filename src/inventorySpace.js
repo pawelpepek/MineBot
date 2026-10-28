@@ -6,7 +6,7 @@ const { isJunk, isCommonBlock } = require('./itemCategories')
 
 // When the inventory is nearly full, the bot drops what's worth least, in this order:
 //  1. junk — things nobody keeps on purpose,
-//  2. common blocks — keeping one stack of dirt or cobblestone to pillar out of holes with,
+//  2. common blocks — keeping one stack of dirt, cobblestone (or cobbled deepslate, netherrack) to pillar and bridge with,
 //  3. gear outclassed by what it wears or holds, worst first.
 // Never: what it wears, its best weapon and best tool of each kind, food it eats, anything else
 // (logs, ores, ingots, diamonds…), or what it is collecting right now. If that isn't enough it
@@ -16,7 +16,7 @@ const { isJunk, isCommonBlock } = require('./itemCategories')
 
 const MIN_FREE_SLOTS = 2 // at or below this, make space…
 const TARGET_FREE_SLOTS = 4 // …until this many are free
-const SCAFFOLD = ['dirt', 'cobblestone']
+const SCAFFOLD = ['dirt', 'cobblestone', 'cobbled_deepslate', 'netherrack'] // what pathfinder bridges and pillars with (src/movements.js)
 const SCAFFOLD_RESERVE = 64
 
 // Worth tiers: what may be dropped to make room for an item of a higher tier.

@@ -215,3 +215,9 @@ test('which blocks open by hand', () => {
   assert.ok(!isHandOpenable('iron_door'))
   assert.ok(!isHandOpenable('oak_trapdoor'))
 })
+
+test('it bridges with dirt, cobblestone, cobbled deepslate and netherrack', () => {
+  const ids = new CompanionMovements(hutBot('oak_door')).scafoldingBlocks
+  for (const name of ['dirt', 'cobblestone', 'cobbled_deepslate', 'netherrack']) assert.ok(ids.includes(registry.itemsByName[name].id), name)
+  assert.ok(new MiningMovements(hutBot('oak_door')).scafoldingBlocks.includes(registry.itemsByName.netherrack.id))
+})
