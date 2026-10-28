@@ -26,8 +26,10 @@ function passagePoints (doorPosition, facing, botPosition, toward = null) {
 // The first point of the path well past the door, to tell which way the bot wanted to go.
 function pathBeyond (path, door) {
   const center = door.position.offset(0.5, 0, 0.5)
-  const node = path.find(n => horizontalDistance(new Vec3(n.x + 0.5, n.y, n.z + 0.5), center) > 1.2)
-  return node ? new Vec3(node.x + 0.5, node.y, node.z + 0.5) : null
+  // nodes are block corners or, once pathfinder has post-processed them, points inside the block
+  const middle = n => new Vec3(Math.floor(n.x) + 0.5, n.y, Math.floor(n.z) + 0.5)
+  const node = path.find(n => horizontalDistance(middle(n), center) > 1.2)
+  return node ? middle(node) : null
 }
 
 // Gets the bot unstuck in doorways. Pathfinder counts a path node as reached 0.35 blocks from its
