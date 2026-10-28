@@ -66,8 +66,83 @@ test('swims to the bank when stuck, and lets go once out of the water', t => {
 
   bot.entity.isInWater = false
   bot.emit('physicsTick')
+  assert.strictEqual(bot.controls.forward, true, 'out of the water mid-jump is not out yet')
+
+  bot.entity.onGround = true
+  bot.emit('physicsTick')
   assert.strictEqual(bot.controls.forward, false)
   assert.strictEqual(bot.controls.jump, false)
+})
+
+test('bobbing out of the water at every jump does not restart the stuck clock', t => {
+  t.mock.timers.enable({ apis: ['Date'] })
+  const bot = poolBot()
+  attachWaterHandler(bot, QUIET)
+  for (let i = 0; i < 6; i++) { // 3 s of bobbing, half of it above the surface
+    bot.entity.isInWater = i % 2 === 0
+    bot.emit('physicsTick')
+    t.mock.timers.tick(500)
+  }
+  bot.entity.isInWater = true
+  bot.emit('physicsTick')
+  bot.emit('physicsTick')
+  assert.strictEqual(bot.controls.forward, true, 'swims to the bank')
+})
+
+// A flooded shaft: water at y 60–62 in the column x = 0, z = 0, cobblestone all round up to y 65,
+// air above. No bank within a jump of the water.
+function shaftBot ({ scaffold = true } = {}) {
+  const bot = poolBot()
+  const block = (name, boundingBox, position) => ({ name, boundingBox, position })
+  bot.entity.position = new Vec3(0.5, 62.3, 0.5)
+  bot.blockAt = pos => {
+    const at = pos.clone()
+    if (pos.y <= 59) return block('stone', 'block', at)
+    if (pos.x === 0 && pos.z === 0) return pos.y <= 62 ? block('water', 'empty', at) : block('air', 'empty', at)
+    return pos.y <= 65 ? block('cobblestone', 'block', at) : block('air', 'empty', at)
+  }
+  const cobblestone = { type: 14, name: 'cobblestone', count: 32 }
+  bot.inventory = { items: () => scaffold ? [cobblestone] : [] }
+  bot.placed = []
+  bot.equip = async item => { bot.held = item }
+  bot.placeBlock = async (reference, face) => { bot.placed.push({ reference: reference.position, face }) }
+  return bot
+}
+
+test('in a flooded shaft, puts a block under itself at the top of a bob', async t => {
+  t.mock.timers.enable({ apis: ['Date'] })
+  const bot = shaftBot()
+  attachWaterHandler(bot, { ...QUIET, scaffold: [14] })
+  bot.emit('physicsTick')
+  t.mock.timers.tick(2500)
+  bot.emit('physicsTick')
+  bot.emit('physicsTick')
+  assert.strictEqual(bot.controls.jump, true)
+  assert.strictEqual(bot.controls.forward, false, 'no bank to swim to')
+  assert.deepStrictEqual(bot.placed, [], 'the bot is still in the block it would fill')
+
+  Object.assign(bot.entity, { position: new Vec3(0.5, 63.1, 0.5), isInWater: false })
+  bot.emit('physicsTick')
+  await new Promise(resolve => setImmediate(resolve))
+  assert.strictEqual(bot.held.name, 'cobblestone')
+  assert.strictEqual(bot.placed.length, 1)
+  const { reference, face } = bot.placed[0]
+  assert.deepStrictEqual([reference.x, reference.y, reference.z], [1, 62, 0], 'against the shaft wall')
+  assert.deepStrictEqual([face.x, face.y, face.z], [-1, 0, 0], 'into the water column')
+})
+
+test('in a flooded shaft without scaffold blocks, only floats', t => {
+  t.mock.timers.enable({ apis: ['Date'] })
+  const bot = shaftBot({ scaffold: false })
+  attachWaterHandler(bot, { ...QUIET, scaffold: [14] })
+  bot.emit('physicsTick')
+  t.mock.timers.tick(2500)
+  Object.assign(bot.entity, { position: new Vec3(0.5, 63.1, 0.5), isInWater: false })
+  bot.emit('physicsTick')
+  bot.entity.isInWater = true
+  bot.emit('physicsTick')
+  assert.deepStrictEqual(bot.placed, [])
+  assert.strictEqual(bot.controls.jump, true)
 })
 
 test('swims straight up when running out of air, even while pathfinder is in charge', () => {

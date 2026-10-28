@@ -69,7 +69,8 @@ function createBot (config, voice = null) {
       bot.pathfinder.setMovements(movements.companion)
       bot.pvp.movements = movements.companion // pvp otherwise chases with its own movements, which may dig
       bot.collectBlock.movements = null // collectblock would switch pathfinder to its own digging movements for good
-      attachWaterHandler(bot) // here, not earlier: its physicsTick handler must run after pathfinder's
+      // here, not earlier: its physicsTick handler must run after pathfinder's
+      attachWaterHandler(bot, { scaffold: movements.companion.scafoldingBlocks })
       attachDoorUnstick(bot) // same
       attachHazardLog(bot, { activity: () => tasks.running?.task?.action ?? tasks.running?.constructor.name ?? null })
       console.log(`Spawned on ${config.server.host}:${config.server.port} (${bot.version}) at ${bot.entity.position}`)
