@@ -57,12 +57,7 @@ class Craft {
   }
 
   async craftStep (step, table) {
-    const { bot } = this.ctx
-    const item = bot.registry.itemsByName[step.name]
-    // mineflayer picks the variant it has the ingredients for, as the plan did
-    const [recipe] = bot.recipesFor(item.id, null, step.times * step.recipe.result.count, table)
-    if (!recipe) throw new Error(`no ingredients for ${step.name} at this point`)
-    await bot.craft(recipe, step.times, table)
+    await craftStep(this.ctx.bot, step, table)
   }
 
   nearestTable () {
@@ -91,6 +86,15 @@ class Craft {
   }
 }
 
+// One step of a plan (src/recipes.js); table is null for 2×2 recipes.
+async function craftStep (bot, step, table) {
+  const item = bot.registry.itemsByName[step.name]
+  // mineflayer picks the variant it has the ingredients for, as the plan did
+  const [recipe] = bot.recipesFor(item.id, null, step.times * step.recipe.result.count, table)
+  if (!recipe) throw new Error(`no ingredients for ${step.name} at this point`)
+  await bot.craft(recipe, step.times, table)
+}
+
 // Free air on solid ground next to the bot, not where someone stands.
 function tableSpot (bot) {
   const feet = bot.entity.position.floored()
@@ -113,4 +117,4 @@ function describeMissing ({ name, count }) {
   return `${(polishName(name) ?? name.replace(/_/g, ' ')).toLowerCase()} (${count})`
 }
 
-module.exports = { Craft, tableSpot, describeMissing }
+module.exports = { Craft, craftStep, tableSpot, describeMissing }

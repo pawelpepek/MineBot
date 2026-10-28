@@ -1,5 +1,7 @@
 const { ACTIONS } = require('../actions')
-const { parseResource } = require('../resources')
+const { RESOURCES, parseResource, parseOreGroup } = require('../resources')
+const { METALS } = require('../smelting')
+const { parseMob } = require('../mobs')
 const { normalize } = require('./normalize')
 const { itemNames } = require('../itemNames')
 
@@ -11,8 +13,11 @@ const PATTERNS = [
   // before COLLECT ("zbierz swoje rzeczy") and COME_HERE ("wróć po rzeczy")
   // "swoje rzeczy" alone isn't enough: "daj mi wszystkie swoje rzeczy" is GIVE
   [ACTIONS.RECOVER_ITEMS, /\b(po (swoje |moje )?rzeczy|(zbierz|podnies|wez)\w* (swoje|moje) rzeczy|odzyskaj\w*)\b/],
-  [ACTIONS.COLLECT, /\b(zbierz|zbieraj|wykop|kop|nakop|wydobadz|zetnij|scinaj|narab|przynies|znajdz)\b/, collectParams],
+  [ACTIONS.COLLECT, /\b(zbierz|zbieraj|wykop|kop|nakop|wydobadz|zetnij|scinaj|narab|przynies|znajdz|szukaj|poszukaj|zdobadz|zdobywaj)\b/, collectParams],
   [ACTIONS.GIVE, /\b(daj|oddaj)\b/, giveParams],
+  // "przetop żelazo", "upiecz mięso"; "zrób sztabki / węgiel drzewny / szkło" too — a furnace makes those
+  [ACTIONS.SMELT, /\b(przetop\w*|wytop\w*|upiecz\w*|usmaz\w*|ugotuj\w*)\b/, smeltParams],
+  [ACTIONS.SMELT, /\b(zrob\w*)\b.*\b(sztab\w*|szkl\w*|drzewn\w*)\b/, smeltParams],
   [ACTIONS.CRAFT, /\b(zrob|stworz|wytworz|craftuj|scraftuj|skraftuj|wycraftuj)\b/, craftParams],
   [ACTIONS.STATUS, /\b(co (teraz )?robisz|co porabiasz|czym sie (teraz )?zajmujesz)\b/],
   [ACTIONS.EQUIP_BEST, /\b(zaloz|ubierz sie|uzbroj sie|wyekwipuj sie)\b/],
@@ -39,8 +44,26 @@ const PATTERNS = [
   [ACTIONS.FOLLOW, /\b(chodz|za mna)\b/],
   [ACTIONS.STAY, /\b(zostan|czekaj)\b/],
   [ACTIONS.FLEE, /\b(uciekaj)\b/],
-  [ACTIONS.ATTACK_NEAREST, /\b(atakuj|zaatakuj|zabij|bij)\b/]
+  [ACTIONS.ATTACK_NEAREST, /\b(atakuj|zaatakuj|zabij|bij|upoluj|poluj)\b/, attackParams]
 ]
+
+// What to smelt (src/smelting.js): a metal, food, charcoal, or anything by its name in the game.
+function smeltParams (normalized) {
+  if (/\bdrzewn\w*\b/.test(normalized)) return { charcoal: true, label: 'węgiel drzewny' }
+  if (/\b(jedzeni\w*|mies\w*|zarci\w*)\b/.test(normalized)) return { food: true, label: 'jedzenie' }
+  const { resource } = parseResource(normalized)
+  if (METALS[resource]) return { metal: resource, label: RESOURCES[resource].label }
+  if (resource === 'wood') return { charcoal: true, label: 'węgiel drzewny' }
+  if (/\bsztab\w*\b/.test(normalized)) return { metal: 'iron', label: 'żelaza' }
+  const found = itemNames()?.find(normalized)
+  return found ? { names: found.names, label: found.label } : {}
+}
+
+// "zabij świnkę", "atakuj szkieleta" — a named mob (src/mobs.js); "atakuj" alone: the nearest hostile one.
+function attackParams (normalized) {
+  const mob = parseMob(normalized)
+  return mob ? { mob } : {}
+}
 
 // What a command names: one of the built-in resources (src/resources.js — "drewno" is any log,
 // "żelazo" raw iron and ingots) or any item by its Polish name in the game (src/itemNames.js).
@@ -63,6 +86,10 @@ function namedThing (normalized, { partial = true } = {}) {
 function collectParams (normalized) {
   const { resource, count } = parseResource(normalized)
   if (resource) return { resource, count }
+  const ores = parseOreGroup(normalized) // "szukaj wszystkich rud", "wykop cenne rudy"
+  if (ores) return { resource: null, count, ores }
+  // "szukaj jedzenia", "zdobądź mięso": hunting the nearest animal kept for food
+  if (/\b(jedzeni\w*|mies\w*|zarci\w*)\b/.test(normalized)) return { resource: null, count, food: true }
   const found = itemNames()?.find(normalized, { variants: true })
   return found ? { resource: null, count, items: found.names, label: found.label } : { resource: null, count }
 }
@@ -116,7 +143,7 @@ function craftParams (normalized) {
 // A command that can't run yet: what to collect or to give is missing ("zbierz szesnaście…",
 // "daj mi…"). The rest often comes in the next utterance (src/commands/fragments.js).
 function isIncomplete ({ action, params = {} }) {
-  if (action === ACTIONS.COLLECT) return !params.resource && !params.items
+  if (action === ACTIONS.COLLECT) return !params.resource && !params.items && !params.ores && !params.food
   if (action === ACTIONS.GIVE) return !params.resource && !params.items && !params.all && !params.category
   return false
 }
@@ -153,6 +180,8 @@ function paramsFor (action, text) {
     case ACTIONS.SET_MINE: return /\b(zapomnij|usun|skasuj)\w*\b/.test(normalized) ? { clear: true } : {}
     case ACTIONS.SET_HOME: return /\b(zapomnij|usun|skasuj)\w*\b/.test(normalized) ? { clear: true } : {}
     case ACTIONS.REPORT_INVENTORY: return inventoryQuestion(normalized)
+    case ACTIONS.ATTACK_NEAREST: return attackParams(normalized)
+    case ACTIONS.SMELT: return smeltParams(normalized)
     default: return {}
   }
 }

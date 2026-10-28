@@ -75,3 +75,20 @@ test('only natural terrain may be dug through', () => {
   for (const name of ['stone', 'dirt', 'grass_block', 'iron_ore', 'deepslate_diamond_ore']) assert.ok(isNaturalTerrain(name), name)
   for (const name of ['cobblestone', 'oak_planks', 'stone_bricks', 'glass', 'oak_log', 'chest']) assert.ok(!isNaturalTerrain(name), name)
 })
+
+test('"szukaj" collects, and ores can be asked for all at once', () => {
+  assert.deepStrictEqual(parseCommand('Szukaj 16 żelazo.'), collect('iron', 16))
+  assert.deepStrictEqual(parseCommand('Poszukaj diamentów'), collect('diamond', null))
+  assert.deepStrictEqual(parseCommand('Szukaj wszystkich rud.').params, { resource: null, count: null, ores: 'all' })
+  assert.deepStrictEqual(parseCommand('Zbierz 16 cennych rud').params, { resource: null, count: 16, ores: 'valuable' })
+  assert.deepStrictEqual(parseCommand('wykop rudę złota'), collect('gold', null), 'a named ore is that resource')
+  assert.strictEqual(parseCommand('Jakie masz rudy?').action, ACTIONS.REPORT_INVENTORY, 'a question, not mining')
+})
+
+test('valuable ores are all but coal and copper', () => {
+  const { ORE_GROUPS, resolveOreGroup } = require('../src/resources')
+  assert.deepStrictEqual(ORE_GROUPS.valuable.keys.filter(k => k === 'coal' || k === 'copper'), [])
+  const valuable = resolveOreGroup(registry, 'valuable')
+  assert.ok(valuable.drops.has('diamond') && valuable.drops.has('raw_iron') && !valuable.drops.has('coal'))
+  assert.ok(valuable.ore && valuable.underground)
+})

@@ -4,7 +4,7 @@ const { isCountWord } = require('./resources')
 // Words of a command that are never part of what it names ("daj mi 10 desek" → "desek").
 const COMMAND_WORDS = new Set([
   'daj', 'oddaj', 'mnie', 'masz', 'czy', 'ile', 'jakie', 'jaki', 'jakis', 'zbierz', 'zbieraj', 'wykop', 'kop',
-  'nakop', 'wydobadz', 'zetnij', 'scinaj', 'narab', 'przynies', 'znajdz', 'wszystko', 'wszystkie', 'cale',
+  'nakop', 'wydobadz', 'zetnij', 'scinaj', 'narab', 'przynies', 'znajdz', 'szukaj', 'poszukaj', 'zdobadz', 'wszystko', 'wszystkie', 'cale',
   'cala', 'caly', 'troche', 'prosze', 'jeszcze', 'dalej', 'sobie', 'tego', 'tej', 'ten', 'tam', 'tutaj',
   'swoje', 'moje', 'twoje', 'tak', 'dobra', 'teraz', 'sztuk', 'sztuki', 'sztuke', 'razy', 'jest', 'mamy',
   // and words around commands in the log that happened to start like an item's name

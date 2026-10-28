@@ -15,12 +15,14 @@ const { EquipBest } = require('../behaviors/equipBest')
 const { ReportInventory } = require('../behaviors/reportInventory')
 const { RecoverItems } = require('../behaviors/recoverItems')
 const { Craft } = require('../behaviors/craft')
+const { Smelt } = require('../behaviors/smelt')
 const { SetMine } = require('../behaviors/setMine')
 const { SetHome } = require('../behaviors/setHome')
 const { GoHome } = require('../behaviors/goHome')
 const { LeadHome } = require('../behaviors/leadHome')
 const { PickUp } = require('../behaviors/pickUp')
 const { describeActivity } = require('./status')
+const { MOBS, isHuntable } = require('../mobs')
 
 const TICK_MS = 250
 const REFLEX_PAUSE_MS = 10000 // after "stój" the bot doesn't pick new fights for a while
@@ -28,6 +30,7 @@ const THREAT_RADIUS_BOT = 8
 const THREAT_RADIUS_OWNER = 10
 const THREAT_CLOSE = 4
 const TARGET_SEARCH_RADIUS = 16
+const HUNT_RADIUS = 32 // a named animal is looked for further than any hostile
 const INTERJECTIONS = new Set([ACTIONS.GIVE, ACTIONS.EQUIP_BEST]) // done in between, then back to the task
 
 // Owns the task queue and the base mode, and runs exactly one behavior at a time:
@@ -225,9 +228,16 @@ class TaskManager {
       case ACTIONS.COME_HERE:
         return new ComeHere(ctx)
       case ACTIONS.ATTACK_NEAREST: {
-        const target = nearest(world.isHostile)
-        say(target ? 'attacking' : 'noEnemies')
-        return new Attack(ctx, target)
+        const { mob } = task.params
+        if (!mob) {
+          const target = nearest(world.isHostile)
+          say(target ? 'attacking' : 'noEnemies')
+          return new Attack(ctx, target)
+        }
+        // "zabij świnkę", "atakuj szkieleta": that kind only, never a named one (src/mobs.js)
+        const target = world.nearestEntity(bot, e => isHuntable(e, mob), HUNT_RADIUS)
+        say(target ? 'huntingMob' : 'noSuchMob', MOBS[mob].label)
+        return new Attack(ctx, target, { pickUpDrops: Boolean(MOBS[mob].food) })
       }
       case ACTIONS.FLEE: {
         const threat = nearest(e => world.isHostile(e) || world.isAvoided(e))
@@ -241,8 +251,15 @@ class TaskManager {
         say(item ? 'pickingUp' : 'noItem')
         return new PickUp(ctx, item)
       }
-      case ACTIONS.COLLECT:
-        return new Collect(ctx, task)
+      case ACTIONS.COLLECT: {
+        if (!task.params.food) return new Collect(ctx, task)
+        // "szukaj jedzenia": the nearest animal kept for food, and what it drops
+        const target = world.nearestEntity(bot, e => isHuntable(e), HUNT_RADIUS)
+        say(target ? 'huntingFood' : 'noFoodAnimals')
+        return new Attack(ctx, target, { pickUpDrops: true })
+      }
+      case ACTIONS.SMELT:
+        return new Smelt(ctx, task.params)
       case ACTIONS.GIVE:
         return new Give(ctx, task.params)
       case ACTIONS.CRAFT:

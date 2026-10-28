@@ -1,13 +1,17 @@
-const { resolveResource, resolveItems } = require('../resources')
+const { resolveResource, resolveItems, resolveOreGroup } = require('../resources')
 const { makeSpace, tierOf, MIN_FREE_SLOTS } = require('../inventorySpace')
 const { goals } = require('mineflayer-pathfinder')
 const { botDimension } = require('../ownerLocator')
 const { isDeepWaterAt } = require('../water')
+const { lightUp } = require('../torches')
 
 const SEARCH_RADIUS = 32
 const MINE_RADIUS = 64 // ore in a mine lies deeper than 32 blocks from its entrance (iron peaks at y 16, diamonds below 0)
 const TREE_LEAVES_REACH = 3 // natural leaves this close to a log mean it's a tree, not a house wall
 const AT_MINE = 8 // closer to the mine entrance than this, the bot is already there
+const VEIN_REACH = 2 // an ore this close to one it mined belongs to the same vein
+const VEIN_SEARCH = 12
+const VEIN_EXTRA = 12 // at most this many more blocks than asked for (the largest veins are ~10)
 
 // Mines a resource with mineflayer-collectblock until the bot holds the requested amount more
 // than when the task began, then finishes. One block at a time, so it can be interrupted
@@ -46,11 +50,13 @@ class Collect {
   async run () {
     const { bot, say, movements } = this.ctx
     const { params } = this.task
-    if (!params.resource && !params.items) return say('whatToCollect')
+    if (!params.resource && !params.items && !params.ores) return say('whatToCollect')
 
     const resource = params.resource
       ? resolveResource(bot.registry, params.resource)
-      : resolveItems(bot.registry, params.items, params.label) // "wykop andezyt": named in the game's words
+      : params.ores
+        ? resolveOreGroup(bot.registry, params.ores) // "szukaj wszystkich rud", "wykop cenne rudy"
+        : resolveItems(bot.registry, params.items, params.label) // "wykop andezyt": named in the game's words
     if (resource.blockIds.length === 0) return say('wontMine', params.label)
     const goal = params.count ?? resource.defaultCount
     const failed = this.task.failed ?? (this.task.failed = new Set())
@@ -76,10 +82,15 @@ class Collect {
     this.ctx.collecting = resource.drops // making space never drops what is being collected
     const forTier = Math.max(...[...resource.drops].map(tierOf))
 
+    const mined = [] // where it took blocks: the vein it is in
+    let veinExtra = 0
     while (!this.stopped) {
       const collected = progressAtStart + countItems(bot, resource.drops) - itemsAtStart
       this.task.progress = collected
-      if (collected >= goal) return say('collected', collected)
+      // Enough — but ore comes in veins, and leaving half a vein of diamonds behind is a waste:
+      // the rest of the vein it is in still gets mined (only that vein, not every ore in sight).
+      const enough = collected >= goal
+      if (enough && (!resource.ore || veinExtra >= VEIN_EXTRA)) return say('collected', collected)
       if (bot.inventory.emptySlotCount() <= MIN_FREE_SLOTS) {
         // room for stone may cost junk, not blocks or gear; room for ore or logs may cost more
         const dropped = await makeSpace(bot, { owner: this.ctx.owner, keep: resource.drops, forTier })
@@ -87,8 +98,10 @@ class Collect {
       }
       if (bot.inventory.emptySlotCount() === 0) return say('noRoomFor', resource.label)
 
-      const block = this.nextTarget(resource, failed, mine)
+      const block = enough ? this.nextInVein(resource, failed, mined) : this.nextTarget(resource, failed, mine)
+      if (!block && enough) return say('collected', collected)
       if (!block) return say(collected > 0 ? 'collectedSome' : 'nothingToCollect', collected > 0 ? collected : resource.label)
+      if (enough) veinExtra++
 
       movements.mining.allowedTargets = new Set([block.position.toString()])
       this.target = block
@@ -100,6 +113,8 @@ class Collect {
         if (bot.blockAt(block.position)?.type === block.type) {
           failed.add(block.position.toString())
           console.log(`Collect: ${block.name} at ${block.position} was left in place, skipping it`)
+        } else {
+          mined.push(block.position)
         }
       } catch (err) {
         if (this.stopped) return
@@ -108,6 +123,10 @@ class Collect {
         console.log(`Collect: skipping ${block.name} at ${block.position} (${err.message})`)
       }
       this.target = null
+      if (resource.underground && !this.stopped) {
+        // a dark corridor fills with mobs: twice in game the bot died to zombies 50 blocks down
+        await lightUp(bot).catch(err => console.log(`Collect: no torch placed (${err.message})`))
+      }
       await nextTick() // never spin without letting physics, chat and timers run
     }
   }
@@ -128,6 +147,20 @@ class Collect {
         if (isDeepWaterAt(bot, position)) continue // it would mine it with its head under water
         return block
       }
+    }
+    return null
+  }
+
+  // A block of the resource touching (or one block from) a block already mined: the same vein.
+  nextInVein (resource, failed, mined) {
+    const { bot } = this.ctx
+    if (mined.length === 0) return null
+    const last = mined[mined.length - 1]
+    for (const position of bot.findBlocks({ matching: resource.blockIds, count: 64, point: last, maxDistance: VEIN_SEARCH })) {
+      if (failed.has(position.toString())) continue
+      if (!mined.some(done => done.distanceTo(position) <= VEIN_REACH)) continue
+      if (isDeepWaterAt(bot, position)) continue
+      return bot.blockAt(position)
     }
     return null
   }

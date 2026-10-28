@@ -65,6 +65,13 @@ const RESOURCES = {
     blocks: name => name === 'lapis_ore' || name === 'deepslate_lapis_ore',
     defaultCount: 8
   },
+  emerald: {
+    label: 'szmaragdów',
+    underground: true,
+    words: /\b(szmaragd\w*)\b/,
+    blocks: name => name === 'emerald_ore' || name === 'deepslate_emerald_ore',
+    defaultCount: 4
+  },
   dirt: {
     label: 'ziemi',
     words: /\b(ziemi\w*|ziemia)\b/,
@@ -159,7 +166,38 @@ function resolveResource (registry, key) {
   const resource = RESOURCES[key]
   const blocks = registry.blocksArray.filter(b => resource.blocks(b.name))
   const drops = new Set(blocks.flatMap(b => (b.drops ?? []).map(id => registry.items[id]?.name).filter(Boolean)))
-  return { key, ...resource, blockIds: blocks.map(b => b.id), drops }
+  return { key, ...resource, blockIds: blocks.map(b => b.id), drops, ore: isOre(blocks) }
+}
+
+// "zbierz rudy", "szukaj wszystkich rud" — every ore; "wykop cenne rudy" — all but coal and copper.
+const ORE_GROUPS = {
+  all: { label: 'rud', keys: ['coal', 'iron', 'copper', 'gold', 'diamond', 'redstone', 'lapis', 'emerald'] },
+  valuable: { label: 'cennych rud', keys: ['iron', 'gold', 'diamond', 'redstone', 'lapis', 'emerald'] }
+}
+
+// Which ore group a command names, if it names ores without a particular one ("rudy złota" is gold).
+function parseOreGroup (normalized) {
+  if (!/\brud\w*\b/.test(normalized)) return null
+  return /\bcenn\w*\b/.test(normalized) ? 'valuable' : 'all'
+}
+
+// An ore group shaped like resolveResource: the blocks and drops of all its ores together.
+function resolveOreGroup (registry, group) {
+  const parts = ORE_GROUPS[group].keys.map(key => resolveResource(registry, key))
+  return {
+    key: null,
+    label: ORE_GROUPS[group].label,
+    underground: true,
+    ore: true,
+    defaultCount: 8,
+    blockIds: parts.flatMap(part => part.blockIds),
+    drops: new Set(parts.flatMap(part => [...part.drops]))
+  }
+}
+
+// Ore comes in veins: Collect finishes the one it is in even when it has enough.
+function isOre (blocks) {
+  return blocks.length > 0 && blocks.every(block => block.name.endsWith('_ore'))
 }
 
 // Blocks named in the game's words ("andezyt", "złoże złota", "brzozowy pień" — src/itemNames.js),
@@ -170,7 +208,7 @@ function resolveItems (registry, names, label) {
     .filter(block => block && (isNaturalTerrain(block.name) || isTreeLog(block.name)))
   const drops = new Set(blocks.flatMap(b => (b.drops ?? []).map(id => registry.items[id]?.name).filter(Boolean)))
   const underground = blocks.length > 0 && blocks.every(block => isUnderground(block.name))
-  return { key: null, label: `bloków: ${label}`, defaultCount: 16, blockIds: blocks.map(b => b.id), drops, underground }
+  return { key: null, label: `bloków: ${label}`, defaultCount: 16, blockIds: blocks.map(b => b.id), drops, underground, ore: isOre(blocks) }
 }
 
 // Ores and the stone they sit in: what a mine is for.
@@ -190,4 +228,4 @@ function isCountWord (word) {
   return /^\d+$/.test(word) || NUMBER_WORDS[word] !== undefined
 }
 
-module.exports = { RESOURCES, parseResource, resolveResource, resolveItems, isNaturalTerrain, isCountWord }
+module.exports = { RESOURCES, ORE_GROUPS, parseResource, parseOreGroup, resolveResource, resolveOreGroup, resolveItems, isNaturalTerrain, isCountWord }

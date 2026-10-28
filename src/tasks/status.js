@@ -1,5 +1,6 @@
 const { ACTIONS } = require('../actions')
-const { RESOURCES } = require('../resources')
+const { RESOURCES, ORE_GROUPS } = require('../resources')
+const { isHuntable } = require('../mobs')
 
 // Polish names of the mobs the bot meets most, in the nominative ("Walczę z potworem: szkielet.");
 // any other goes by its game name.
@@ -17,7 +18,13 @@ const MOBS = {
   enderman: 'enderman',
   slime: 'szlam',
   phantom: 'fantom',
-  warden: 'warden'
+  warden: 'warden',
+  pig: 'świnia',
+  cow: 'krowa',
+  mooshroom: 'krowa',
+  sheep: 'owca',
+  chicken: 'kura',
+  rabbit: 'królik'
 }
 
 function mobName (entity) {
@@ -55,18 +62,22 @@ function describeTask (task, target) {
   const { params = {} } = task
   switch (task.action) {
     case ACTIONS.COLLECT: {
-      const resource = RESOURCES[params.resource]
+      if (params.food) return target ? `Poluję na jedzenie: ${mobName(target)}.` : 'Szukam jedzenia.'
+      const resource = RESOURCES[params.resource] ?? (params.ores ? { ...ORE_GROUPS[params.ores], defaultCount: 8 } : null)
       if (!resource) return 'Zbieram surowce.'
       const goal = params.count ?? resource.defaultCount
       const have = task.progress ?? 0
       return have > 0 ? `Szukam ${resource.label}, mam już ${have} z ${goal}.` : `Szukam ${resource.label}, potrzebuję ${goal}.`
     }
     case ACTIONS.COME_HERE: return 'Idę do ciebie.'
-    case ACTIONS.ATTACK_NEAREST: return target ? `Walczę z potworem: ${mobName(target)}.` : 'Walczę.'
+    case ACTIONS.ATTACK_NEAREST:
+      if (!target) return 'Walczę.'
+      return isHuntable(target) ? `Poluję: ${mobName(target)}.` : `Walczę z potworem: ${mobName(target)}.`
     case ACTIONS.FLEE: return 'Uciekam.'
     case ACTIONS.PICK_UP: return 'Podnoszę przedmiot.'
     case ACTIONS.GIVE: return 'Niosę ci rzeczy.'
     case ACTIONS.CRAFT: return params.label ? `Robię: ${params.label}.` : 'Robię przedmiot.'
+    case ACTIONS.SMELT: return 'Przetapiam w piecu.'
     case ACTIONS.RECOVER_ITEMS: return 'Wracam po swoje rzeczy.'
     case ACTIONS.EQUIP_BEST: return 'Zakładam zbroję.'
     case ACTIONS.REPORT_INVENTORY: return 'Sprawdzam, co mam.'

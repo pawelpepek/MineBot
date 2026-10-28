@@ -15,7 +15,7 @@ const OPTIONS = {
   [ACTIONS.STAY]: 'Zostań w miejscu i czekaj (np. "zostań", "czekaj")',
   [ACTIONS.STOP]: 'Natychmiast przestań robić to, co robisz (np. "stój", "stop", "przestań")',
   [ACTIONS.DEFEND_PLAYER]: 'Broń gracza przed potworami (np. "broń mnie", "pilnuj mnie")',
-  [ACTIONS.ATTACK_NEAREST]: 'Zaatakuj najbliższego potwora (np. "atakuj", "zabij go")',
+  [ACTIONS.ATTACK_NEAREST]: 'Zaatakuj najbliższego potwora albo zwierzę, które gracz nazwie (np. "atakuj", "zabij go", "zabij świnkę")',
   [ACTIONS.FLEE]: 'Uciekaj przed potworem (np. "uciekaj")',
   [ACTIONS.PICK_UP]: 'Podnieś przedmiot leżący na ziemi (np. "weź to", "podnieś", "łap")',
   // Collect, give and inventory questions say what sets them apart: "Kop 16 żelaza" was taken for
@@ -23,6 +23,7 @@ const OPTIONS = {
   [ACTIONS.COLLECT]: 'Idź i wykop albo zbierz surowiec, którego jeszcze nie masz: drewno, kamień, rudy, ziemię (np. "zbierz drewno", "wykop węgiel", "nakop andezytu", "wykop 10 miedzi", "przynieś mi złoto z kopalni")',
   [ACTIONS.GIVE]: 'Oddaj graczowi przedmioty, które już masz przy sobie (np. "daj mi drewno", "daj mi pochodnie", "oddaj wszystko", "oddaj mi to, co nazbierałeś")',
   [ACTIONS.CRAFT]: 'Zrób (scraftuj) przedmiot z tego, co masz (np. "zrób pochodnie", "zrób kilof", "zrób stół")',
+  [ACTIONS.SMELT]: 'Przetop coś w piecu: rudę na sztabki, surowe mięso, drewno na węgiel drzewny (np. "przetop żelazo", "upiecz mięso", "zrób węgiel drzewny")',
   [ACTIONS.RECOVER_ITEMS]: 'Wróć tam, gdzie zginąłeś, i zbierz swoje rzeczy (np. "wróć po rzeczy", "idź po swoje rzeczy")',
   [ACTIONS.REPORT_INVENTORY]: 'Tylko odpowiedz na pytanie gracza, co masz w ekwipunku; nic nie zbieraj i nie oddawaj (np. "co masz?", "jakie masz rudy?", "masz jedzenie?", "ile masz węgla?", "masz chleb?")',
   [ACTIONS.STATUS]: 'Powiedz, co teraz robisz (np. "co robisz?", "czym się zajmujesz?")',
