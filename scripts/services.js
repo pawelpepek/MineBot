@@ -1,0 +1,136 @@
+// Starts MineBot's services on this PC and watches them: used by scripts/play.js for this PC and
+// by scripts/agent.js when play.js runs on another PC. What runs where: src/topology.js.
+const { spawn } = require('child_process')
+const fs = require('fs')
+const net = require('net')
+const path = require('path')
+const { DEFAULTS } = require('../src/config')
+const { hasTopology, listensOnLan, portOf, DEFAULT_BASAL_PORT, DEFAULT_LLM_PORT } = require('../src/topology')
+
+const ROOT = path.join(__dirname, '..')
+const VOICE_PYTHON = path.join(ROOT, 'voice', '.venv', 'Scripts', 'python.exe')
+const BASAL_SERVE = path.join(ROOT, 'basal', '.venv', 'Scripts', 'basal-serve.exe')
+const OLLAMA = path.join(process.env.LOCALAPPDATA || '', 'Programs', 'Ollama', 'ollama.exe')
+
+// Calls onLine for every complete, non-empty line of a child's output, without progress bars.
+function eachLine (stream, onLine) {
+  let pending = ''
+  stream.setEncoding('utf8')
+  stream.on('data', chunk => {
+    const lines = (pending + chunk).split(/\r?\n|\r/)
+    pending = lines.pop()
+    for (const line of lines) if (line.trim() && !isProgressBar(line)) onLine(line)
+  })
+}
+
+function isProgressBar (line) {
+  return /\d+%\|/.test(line) || /\d+%\s*▕/.test(line)
+}
+
+class Supervisor {
+  // onLine(name, line); onExit(name, code, critical)
+  constructor ({ onLine, onExit }) {
+    this.children = []
+    this.onLine = onLine
+    this.onExit = onExit
+  }
+
+  // critical: when it exits, everything stops (the bot); the others just report it.
+  spawn (name, command, args, { critical = false, env = {} } = {}) {
+    const child = spawn(command, args, { cwd: ROOT, env: { ...process.env, PYTHONIOENCODING: 'utf-8', ...env } })
+    eachLine(child.stdout, line => this.onLine(name, line))
+    eachLine(child.stderr, line => this.onLine(name, line))
+    child.on('error', err => this.onLine(name, `could not start: ${err.message}`))
+    child.on('close', code => this.onExit(name, code, critical))
+    this.children.push(child)
+    return child
+  }
+
+  stopAll () {
+    for (const child of this.children) if (child.exitCode === null && !child.killed) child.kill()
+  }
+
+  get running () {
+    return this.children.some(child => child.exitCode === null && !child.killed)
+  }
+}
+
+function isListening (host, port, timeoutMs = 500) {
+  return new Promise(resolve => {
+    const socket = net.connect({ host, port })
+    const done = result => { socket.destroy(); resolve(result) }
+    socket.setTimeout(timeoutMs, () => done(false))
+    socket.once('connect', () => done(true))
+    socket.once('error', () => done(false))
+  })
+}
+
+async function waitForPort (host, port, timeoutMs) {
+  const until = Date.now() + timeoutMs
+  while (Date.now() < until) {
+    if (await isListening(host, port)) return true
+    await new Promise(resolve => setTimeout(resolve, 1000))
+  }
+  return false
+}
+
+function findOllama () {
+  if (fs.existsSync(OLLAMA)) return OLLAMA
+  const onPath = (process.env.PATH || '').split(path.delimiter).map(dir => path.join(dir, 'ollama.exe'))
+  return onPath.find(file => fs.existsSync(file)) || null
+}
+
+// Starts one service. `raw` is config.json as written (with "roles", or without for a single PC),
+// `config` the config for this PC (applyTopology), passed to the processes when `passConfig`.
+async function startService (name, { raw, config, supervisor, log, passConfig }) {
+  const env = passConfig ? { MINEBOT_CONFIG: JSON.stringify(config) } : {}
+  const lan = service => hasTopology(raw) && listensOnLan(raw, service)
+  switch (name) {
+    case 'server':
+      return startServer({ ...DEFAULTS.server, ...config.server }, log)
+    case 'basal': {
+      const decision = { ...DEFAULTS.decision, ...config.decision }
+      const port = portOf(decision.basalUrl, DEFAULT_BASAL_PORT)
+      return supervisor.spawn('basal', BASAL_SERVE,
+        ['--model', decision.basalModel, '--mode', 'eager', '--host', lan('basal') ? '0.0.0.0' : '127.0.0.1', '--port', String(port)],
+        { env: { HF_HOME: path.join(ROOT, 'basal', 'models'), HF_HUB_DISABLE_SYMLINKS_WARNING: '1' } })
+    }
+    case 'llm':
+      return startLlm(config.llm || {}, lan('llm'), supervisor, log)
+    case 'bot':
+      return supervisor.spawn('bot', process.execPath, ['index.js'], { critical: true, env })
+    case 'recognizer':
+      return supervisor.spawn('recognizer', VOICE_PYTHON, ['-u', path.join('voice', 'recognizer_service.py')], { env })
+    case 'voice':
+      return supervisor.spawn('voice', VOICE_PYTHON, ['-u', path.join('voice', 'voice_service.py')], { env })
+    default:
+      throw new Error(`Unknown service ${name}`)
+  }
+}
+
+// In its own console window, so the server keeps running (and takes commands) when MineBot stops.
+async function startServer (server, log) {
+  if (await isListening('127.0.0.1', server.port)) return log(`Minecraft server already running on port ${server.port}`)
+  if (!fs.existsSync(path.join(server.path, 'start.bat'))) throw new Error(`No start.bat in ${server.path} - run npm run setup on this PC`)
+  spawn(`start "Minecraft server" /D "${server.path}" start.bat`, { shell: true, detached: true, stdio: 'ignore' }).unref()
+  log(`Minecraft server starting in its own window (${server.path})`)
+  if (await waitForPort('127.0.0.1', server.port, 180000)) log('Minecraft server is up')
+  else log('Minecraft server did not open its port within 3 minutes - check its window')
+}
+
+async function startLlm (llm, lan, supervisor, log) {
+  const port = llm.port || DEFAULT_LLM_PORT
+  const ollama = findOllama()
+  if (!ollama) throw new Error('Ollama is not installed - run npm run setup on this PC')
+  if (await isListening('127.0.0.1', port)) {
+    log(`Ollama already running on port ${port}`)
+    if (lan) log('If the bot can\'t reach it from the other PC, quit Ollama from the tray: MineBot then starts it for the LAN')
+  } else {
+    supervisor.spawn('llm', ollama, ['serve'], { env: { OLLAMA_HOST: `${lan ? '0.0.0.0' : '127.0.0.1'}:${port}` } })
+    await waitForPort('127.0.0.1', port, 30000)
+  }
+  // Quick when the model is there already; the first time it downloads a few GB.
+  if (llm.model) supervisor.spawn('llm-pull', ollama, ['pull', llm.model], { env: { OLLAMA_HOST: `127.0.0.1:${port}` } })
+}
+
+module.exports = { ROOT, VOICE_PYTHON, BASAL_SERVE, Supervisor, startService, eachLine, isListening, findOllama }

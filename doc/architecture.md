@@ -16,11 +16,38 @@ How MineBot is put together: processes, layers, the task queue and the resource 
 | Process | Language | Role | Talks to |
 |---|---|---|---|
 | Bot | Node.js | game connection, task queue, behaviors, safety rules | Minecraft server (protocol), Basal / LLM / voice (HTTP) |
+| MineBot agent | Node.js | starts this PC's part when `npm run play` runs on another PC | the launcher (WebSocket) |
 | `basal-serve` | Python | typed decisions with basal-omni-pico | HTTP `/v1/systemone` |
 | Voice service | Python | push-to-talk capture, Whisper STT, audio playback | bot (HTTP or WebSocket) |
 | Ollama (later) | — | local LLM (~4B, 8B Q4 if it fits — see [LLM](#llm)) | HTTP API |
 
-Eventually a single start script launches and supervises all of them. The bot must keep working (rule-based, chat commands) when any model service is down.
+`npm run play` (`scripts/play.js`) launches and supervises all of them, on every PC at once — see [Machines](#machines). The bot must keep working (rule-based, chat commands) when any model service is down.
+
+## Machines
+
+The parts run on two PCs, and which part runs where changes with the hardware (e.g. Whisper and Basal moving to the server PC once it has a new GPU, so the bot PC's whole GPU goes to the LLM). So `config.json` names the PCs and assigns roles, and everything else follows:
+
+```json
+"machines": { "pc1": { "name": "Komputer 1", "host": "192.168.1.20" }, "pc2": { "name": "Komputer 2", "host": "192.168.1.21" } },
+"roles": { "server": "pc1", "microphone": "pc1", "whisper": "pc2", "bot": "pc2", "basal": "pc2", "llm": null }
+```
+
+| Role | Runs | Notes |
+|---|---|---|
+| `server` | the Minecraft server, in its own console window (`server.path`, set up by `scripts/setup-server.ps1`) | not stopped with MineBot; `null` = a server MineBot doesn't manage (`server.host`) |
+| `bot` | the bot (`index.js`) | required; when it exits, everything stops |
+| `microphone` | the voice service: mic and speakers | the PC where the player sits; `null` = no voice |
+| `whisper` | speech recognition: in the voice service when on the mic's PC, else `voice/recognizer_service.py` | |
+| `basal` | `basal-serve` | `null` = the rules decide |
+| `llm` | Ollama (`llm.model` is pulled on start) | not used by the bot yet (stage 4) |
+
+- **Derived settings** (`src/topology.js`, unit-tested): `server.host`, `voice.remote` / `voice.botHost` / `voice.recognizeOn`, `decision.basalUrl`, `llm.url`. A service another PC talks to listens on the LAN (`basal-serve --host 0.0.0.0`, `OLLAMA_HOST`), otherwise on localhost only. Without `voice.token` the launcher makes a random one per run. The launcher passes the resulting config to each process in `MINEBOT_CONFIG` (read by `src/config.js` and `voice/common.py`), so the roles are read from the launching PC's `config.json` only.
+- **Which PC am I:** the machine whose `host` is one of this PC's addresses or its name; `MINEBOT_MACHINE` overrides.
+- **Starting the other PC:** `npm run play` connects to the MineBot agent there (`scripts/agent.js`, WebSocket, port `agent.port` 8766, `agent.token` required) and streams its output back, prefixed `[Komputer 2/bot]`. The agent runs only MineBot's own setup steps and services — a closed list, as with the models — never commands from the network. It starts hidden at logon from the Startup folder (`npm run agent:install`), so it runs in the user's session: microphone, speakers and GPU work as in a console (an SSH session or a Windows service would not have the user's audio devices). Each connection runs in a fresh process (`scripts/agentSession.js`), so a `git pull` takes effect without restarting the agent. When the connection drops (Ctrl+C at the launcher, network), the agent stops its services. The launcher warns when the two PCs are on different commits.
+- **Installing:** before starting, each PC installs what its roles need (`scripts/setup.js`): Node packages, `voice/.venv` (+ CUDA libraries where Whisper runs on an NVIDIA GPU), `basal/.venv`, Ollama (winget), the Minecraft server (only at that PC's own console, since the setup asks to accept the EULA). Each step records what it installed (hash of `package-lock.json` / requirement files), so a repeated start costs seconds; a changed requirement installs again.
+- **Firewall:** `npm run agent:install` as administrator opens MineBot's ports (agent 8766, voice link 8765, Basal 8000, Ollama 11434) only to the other PCs' addresses, on every PC — the roles may move. basal-serve and Ollama have no authentication; the address scope is what keeps them private.
+- **Start order:** the server's PC first (the launcher waits until the server's port is open), then the others. Everything else tolerates order: the voice service and recognizer retry, the bot reconnects, the rules decide until Basal answers.
+- **Without `machines`/`roles`** `npm run play` works as before: everything on this PC, helpers started only when their venv exists, nothing installed.
 
 ## Layers
 

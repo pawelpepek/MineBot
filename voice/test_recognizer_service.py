@@ -35,7 +35,7 @@ class RecognizerServiceTest(unittest.TestCase):
 
             async with serve_websocket(bot, "127.0.0.1", 0) as server:
                 port = server.sockets[0].getsockname()[1]
-                service = asyncio.create_task(serve({"port": port, "token": None}, FailsOnShortAudio()))
+                service = asyncio.create_task(serve({"botHost": "127.0.0.1", "port": port, "token": None},FailsOnShortAudio()))
                 try:
                     return await asyncio.wait_for(replies.get(), timeout=5)
                 finally:

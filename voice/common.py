@@ -1,6 +1,7 @@
 """Shared helpers for the voice service and the clip generator."""
 import hashlib
 import json
+import os
 import subprocess
 from pathlib import Path
 
@@ -46,11 +47,16 @@ def enable_cuda_dlls():
 
 
 def load_voice_config():
+    # `npm run play` passes the config with the settings derived from "roles" for this PC (src/topology.js).
+    passed = os.environ.get("MINEBOT_CONFIG")
     path = REPO_DIR / "config.json"
-    if not path.exists():
+    if passed:
+        raw = json.loads(passed)
+    elif not path.exists():
         print(f"No {path} - using defaults (bot on this PC, speech recognized here)")
         return dict(DEFAULTS)
-    raw = json.loads(path.read_text(encoding="utf-8"))
+    else:
+        raw = json.loads(path.read_text(encoding="utf-8"))
     voice = raw.get("voice", {})
     unknown = sorted(set(voice) - set(DEFAULTS))
     if unknown:

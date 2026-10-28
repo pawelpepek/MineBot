@@ -6,6 +6,9 @@
   "scripts": {
     "start": "node index.js",
     "play": "node scripts/play.js",
+    "setup": "node scripts/play.js --setup-only",
+    "agent": "node scripts/agent.js",
+    "agent:install": "node scripts/agent.js --install",
     "lint": "standard",
     "test": "node --test"
   },

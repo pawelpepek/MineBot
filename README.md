@@ -74,6 +74,37 @@ Every stage ends with something playable. Task breakdown and progress: [doc/plan
 
 Lint with `npm run lint` ([standard](https://standardjs.com/) style), unit tests with `npm test`.
 
+### One start for every PC
+
+MineBot's parts can run on different PCs: the Minecraft server, the bot, the microphone (voice service), Whisper, Basal and the LLM. Say in `config.json` which PC runs which, and `npm run play` on either PC installs what's missing and starts everything, everywhere, with all output in one window; Ctrl+C stops it on all PCs (the Minecraft server keeps running in its own window).
+
+```json
+"machines": {
+  "pc1": { "name": "Komputer 1", "host": "192.168.1.20" },
+  "pc2": { "name": "Komputer 2", "host": "192.168.1.21" }
+},
+"roles": { "server": "pc1", "microphone": "pc1", "whisper": "pc2", "bot": "pc2", "basal": "pc2", "llm": null },
+"agent": { "port": 8766, "token": "some-long-random-password" }
+```
+
+Moving a part is a one-word change, e.g. `"whisper": "pc1", "basal": "pc1"`. `null` turns a part off (`basal: null` → the rules decide, `microphone: null` → no voice, `llm: null` → no Ollama). The addresses between the parts (`voice.remote`, `voice.botHost`, `voice.recognizeOn`, `decision.basalUrl`, `server.host`) follow from the roles — don't set them. Details: [doc/architecture.md](doc/architecture.md#machines).
+
+Once per PC:
+1. Node.js 24, Git, the repo, `npm install`.
+2. The same `config.json` on both PCs (copy it; at least `machines` and `agent` must match).
+3. In an administrator console, so the firewall rules can be added:
+   ```bash
+   npm run agent:install
+   ```
+   This starts the MineBot agent hidden at every logon; through it `npm run play` on one PC starts the other PC's part. It runs only MineBot's own services, and only for whoever knows `agent.token`.
+4. On the PC with the Minecraft server, the first time: `npm run setup` there — the server setup asks you to accept the Minecraft EULA.
+
+Then, on either PC:
+```bash
+npm run play
+```
+The first start installs Python 3.12 environments, PyTorch, the CUDA libraries and the models (several GB). `npm run setup` only installs, `npm run play -- --no-setup` skips the check. The other PC must be on and logged in.
+
 ### Voice
 
 The voice service runs on the PC where you play — it needs your microphone and speakers. That can be the bot's PC or another one on the LAN (see [Bot and player on different PCs](#bot-and-player-on-different-pcs)). It needs Python 3.12 — faster-whisper and Piper have no packages for newer versions yet.
@@ -123,6 +154,8 @@ voice/.venv/Scripts/python -m pip install -r voice/requirements-gpu.txt
 ```
 
 #### Bot and player on different PCs
+
+With `machines` and `roles` in `config.json` all of this is set up and started by `npm run play` — see [One start for every PC](#one-start-for-every-pc). Below is the manual way.
 
 When the bot runs on one PC and you play on another, the voice service runs on **your** PC (microphone, speakers) and connects to the bot over the LAN, with a shared password. Speech can be recognized on the bot's PC — use that when it has the better GPU/CPU: your PC then only records and plays.
 

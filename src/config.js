@@ -1,10 +1,12 @@
 const fs = require('fs')
 const path = require('path')
+const { hasTopology, topologyErrors, applyTopology } = require('./topology')
 
 const CONFIG_PATH = path.join(__dirname, '..', 'config.json')
 
 const DEFAULTS = {
-  server: { port: 25565, version: '1.21.11' },
+  // path: the server folder npm run play starts it from (roles.server), as written by scripts/setup-server.ps1
+  server: { port: 25565, version: '1.21.11', path: 'C:\\MinecraftServer' },
   bot: { username: 'MineBot' },
   // Also read by voice/voice_service.py — keep the defaults in sync.
   voice: {
@@ -28,21 +30,35 @@ const DEFAULTS = {
     basalUrl: 'http://127.0.0.1:8000',
     basalModel: 'Remek/basal-omni-pico',
     threshold: 0.6, // below this Basal confidence the rules decide
-    startBasal: true // npm run play starts basal-serve when basal/.venv exists
+    startBasal: true // without "roles": npm run play starts basal-serve when basal/.venv exists
   }
 }
 
-function loadConfig (configPath = CONFIG_PATH) {
+// config.json as written, or the config `npm run play` passes to the processes it starts
+// (MINEBOT_CONFIG), which may come from another PC's config.json.
+function readRawConfig (configPath = CONFIG_PATH) {
+  if (configPath === CONFIG_PATH && process.env.MINEBOT_CONFIG) return JSON.parse(process.env.MINEBOT_CONFIG)
   if (!fs.existsSync(configPath)) {
     throw new Error(`Missing ${path.basename(configPath)} - copy config.example.json and fill in the server address.`)
   }
+  return JSON.parse(fs.readFileSync(configPath, 'utf8'))
+}
 
-  const raw = JSON.parse(fs.readFileSync(configPath, 'utf8'))
+function loadConfig (configPath = CONFIG_PATH) {
+  let raw = readRawConfig(configPath)
+  // With "machines" and "roles" the addresses of the server, Basal and the voice link follow from the roles.
+  if (hasTopology(raw)) {
+    const errors = topologyErrors(raw)
+    if (errors.length) throw new Error(`config.json: ${errors.join('; ')}`)
+    raw = applyTopology(raw)
+  }
+
   const config = {
     server: { ...DEFAULTS.server, ...raw.server },
     bot: { ...DEFAULTS.bot, ...raw.bot },
     voice: { ...DEFAULTS.voice, ...raw.voice },
     decision: { ...DEFAULTS.decision, ...raw.decision },
+    llm: raw.llm || null,
     owner: raw.owner,
     players: raw.players || []
   }
@@ -54,4 +70,4 @@ function loadConfig (configPath = CONFIG_PATH) {
   return config
 }
 
-module.exports = { loadConfig }
+module.exports = { loadConfig, readRawConfig, DEFAULTS }

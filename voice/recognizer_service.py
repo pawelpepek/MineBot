@@ -1,8 +1,10 @@
-"""Recognizer for a voice service on another PC: runs Whisper next to the bot, on its GPU.
+"""Recognizer for a voice service on another PC: runs Whisper on a PC with a GPU, usually the bot's.
 
 The player's PC only records and plays (voice.recognizeOn: "bot" there); it sends each utterance's
-audio to the bot, which hands it to this process and handles the text that comes back.
-Started by `npm run play` on the bot's PC when voice.remote is true. See doc/voice.md.
+audio to the bot, which hands it to this process and handles the text that comes back. Connects to
+the bot at voice.botHost (127.0.0.1 when Whisper runs next to the bot).
+Started by `npm run play` on the PC that has roles.whisper (or on the bot's PC when voice.remote is
+true, without "roles"). See doc/voice.md.
 
     voice\\.venv\\Scripts\\python voice\\recognizer_service.py
 """
@@ -25,7 +27,7 @@ RECONNECT_S = 3
 
 async def serve(config, recognizer):
     query = f"role=recognizer&token={quote(config['token'])}" if config["token"] else "role=recognizer"
-    url = f"ws://127.0.0.1:{config['port']}/?{query}"
+    url = f"ws://{config['botHost']}:{config['port']}/?{query}"
     while True:
         try:
             async with connect(url, max_size=None) as socket:

@@ -1,22 +1,36 @@
 {
+  "machines": {
+    "pc1": { "name": "Komputer 1", "host": "192.168.1.20" },
+    "pc2": { "name": "Komputer 2", "host": "192.168.1.21" }
+  },
+  "roles": {
+    "server": "pc1",
+    "microphone": "pc1",
+    "whisper": "pc2",
+    "bot": "pc2",
+    "basal": "pc2",
+    "llm": null
+  },
+  "agent": {
+    "port": 8766,
+    "token": "change-me-to-a-long-random-password"
+  },
   "server": {
     "host": "192.168.1.20",
     "port": 25565,
-    "version": "1.21.11"
+    "version": "1.21.11",
+    "path": "C:\\MinecraftServer"
   },
   "bot": {
     "username": "MineBot"
   },
   "voice": {
     "enabled": true,
-    "remote": false,
-    "botHost": "127.0.0.1",
     "token": null,
     "port": 8765,
     "mode": "always",
     "pushToTalkKey": "v",
     "vadThreshold": 0.0015,
-    "recognizeOn": "here",
     "whisperModel": "small",
     "whisperDevice": "auto",
     "piperVoice": "pl_PL-gosia-medium",
@@ -27,8 +41,11 @@
     "engine": "basal",
     "basalUrl": "http://127.0.0.1:8000",
     "basalModel": "Remek/basal-omni-pico",
-    "threshold": 0.6,
-    "startBasal": true
+    "threshold": 0.6
+  },
+  "llm": {
+    "model": "qwen3:4b",
+    "port": 11434
   },
   "owner": "Steve",
   "players": ["Steve", "Alex"]

@@ -1,74 +1,234 @@
-// Starts the bot with its helpers, with prefixed output; Ctrl+C stops everything.
-//  - voice: the voice service, or only the recognizer when the voice service runs on the player's PC (voice.remote)
-//  - basal: basal-serve, when the bot decides with Basal (decision.engine) and basal/.venv exists
+// Starts MineBot on every PC at once, with prefixed output; Ctrl+C stops it everywhere (the Minecraft
+// server keeps running in its own window).
+//   npm run play                 install what's missing, then start
+//   npm run setup                only install, on every PC
+//   npm run play -- --no-setup   start without checking the installation
+// With "machines" and "roles" in config.json (doc/architecture.md#machines) it starts this PC's part
+// itself and the other PCs' parts through their agents (scripts/agent.js, `npm run agent:install`).
+// Without them everything runs on this PC, as before: the bot, plus the voice service (or only the
+// recognizer when voice.remote) and basal-serve when they are set up.
 // The bot doesn't depend on the helpers: if one dies, the bot keeps playing without it, and until
 // Basal is ready (or if it fails) the rules decide (doc/architecture.md#processes).
-//   npm run play
-const { spawn } = require('child_process')
+const { execFileSync } = require('child_process')
+const crypto = require('crypto')
 const fs = require('fs')
-const path = require('path')
-const { loadConfig } = require('../src/config')
+const os = require('os')
+const { loadConfig, readRawConfig } = require('../src/config')
+const { hasTopology, topologyErrors, applyTopology, servicesFor, machinesInUse, findMachine, machineName } = require('../src/topology')
+const { ROOT, VOICE_PYTHON, BASAL_SERVE, Supervisor, startService } = require('./services')
+const { setup } = require('./setup')
 
-const root = path.join(__dirname, '..')
-const python = path.join(root, 'voice', '.venv', 'Scripts', 'python.exe')
-const basalServe = path.join(root, 'basal', '.venv', 'Scripts', 'basal-serve.exe')
-const { voice, decision } = loadConfig()
+const DEFAULT_AGENT_PORT = 8766
+const CONNECT_TIMEOUT_MS = 5000
 
-// voice.remote: the voice service runs on the player's PC, this PC only recognizes its speech.
-const voiceScript = voice.remote ? 'recognizer_service.py' : 'voice_service.py'
-let voiceHere = voice.enabled
-if (voiceHere && !fs.existsSync(python)) {
-  console.log('Voice not set up - see "Voice" in README.md. Starting without it.')
-  voiceHere = false
-}
-
-let basalHere = decision.engine === 'basal' && decision.startBasal
-if (basalHere && !fs.existsSync(basalServe)) {
-  console.log('Basal not set up - see "Basal" in README.md. The bot decides with the rules.')
-  basalHere = false
-}
-const basalPort = new URL(decision.basalUrl).port || '8000'
-
-const children = [
-  start('bot', process.execPath, ['index.js'], { critical: true }),
-  voiceHere && start(voice.remote ? 'recognizer' : 'voice', python, ['-u', path.join('voice', voiceScript)]),
-  basalHere && start('basal', basalServe,
-    ['--model', decision.basalModel, '--mode', 'eager', '--host', '127.0.0.1', '--port', basalPort],
-    { env: { HF_HOME: path.join(root, 'basal', 'models'), HF_HUB_DISABLE_SYMLINKS_WARNING: '1' } })
-].filter(Boolean)
-
-// critical: when it exits, everything stops (the bot); helpers just report it.
-function start (name, command, args, { critical = false, env = {} } = {}) {
-  const child = spawn(command, args, { cwd: root, env: { ...process.env, PYTHONIOENCODING: 'utf-8', ...env } })
-  const prefix = line => `[${name}] ${line}`
-  for (const stream of [child.stdout, child.stderr]) {
-    let pending = ''
-    stream.setEncoding('utf8')
-    stream.on('data', chunk => {
-      const lines = (pending + chunk).split(/\r?\n|\r/)
-      pending = lines.pop()
-      for (const line of lines) if (line.trim() && !isProgressBar(line)) console.log(prefix(line))
-    })
-  }
-  child.on('exit', code => {
-    console.log(prefix(`exited (${code})`))
-    if (critical) stopAll()
-    else if (!stopping && code !== 0) console.log(prefix(`the bot keeps running without ${name}; restart \`npm run play\` to get it back`))
-  })
-  return child
-}
-
-function isProgressBar (line) {
-  return /\d+%\|/.test(line)
-}
+const args = process.argv.slice(2)
+const setupOnly = args.includes('--setup-only')
+const skipSetup = args.includes('--no-setup')
 
 let stopping = false
-function stopAll () {
+const stoppers = []
+
+function stopAll (code = 0) {
   if (stopping) return
   stopping = true
-  for (const child of children) if (child.exitCode === null) child.kill()
-  setTimeout(() => process.exit(0), 1000)
+  for (const stop of stoppers) stop()
+  setTimeout(() => process.exit(code), 1500)
 }
 
-process.on('SIGINT', stopAll)
-process.on('SIGTERM', stopAll)
+process.on('SIGINT', () => stopAll())
+process.on('SIGTERM', () => stopAll())
+
+function fail (message) {
+  if (stopping) return
+  console.log(`\x1b[31m${message}\x1b[0m`)
+  stopAll(1)
+}
+
+// Output and exits of one PC's services, local or reported by an agent.
+function reporter (prefix) {
+  return {
+    onLine: (name, line) => console.log(`[${prefix(name)}] ${line}`),
+    onExit: (name, code, critical) => {
+      console.log(`[${prefix(name)}] exited (${code})`)
+      if (critical) stopAll()
+      else if (!stopping && code !== 0) console.log(`[${prefix(name)}] MineBot keeps running without ${name}; restart npm run play to get it back`)
+    }
+  }
+}
+
+function localSupervisor (prefix) {
+  const supervisor = new Supervisor(reporter(prefix))
+  stoppers.push(() => supervisor.stopAll())
+  return supervisor
+}
+
+// --- One PC (no "roles" in config.json) ------------------------------------------------
+
+async function singlePc () {
+  const config = loadConfig()
+  const { voice, decision } = config
+  let voiceHere = voice.enabled
+  if (voiceHere && !fs.existsSync(VOICE_PYTHON)) {
+    console.log('Voice not set up - see "Voice" in README.md. Starting without it.')
+    voiceHere = false
+  }
+  let basalHere = decision.engine === 'basal' && decision.startBasal
+  if (basalHere && !fs.existsSync(BASAL_SERVE)) {
+    console.log('Basal not set up - see "Basal" in README.md. The bot decides with the rules.')
+    basalHere = false
+  }
+  // voice.remote: the voice service runs on the player's PC, this PC only recognizes its speech.
+  const services = ['bot', voiceHere && (voice.remote ? 'recognizer' : 'voice'), basalHere && 'basal'].filter(Boolean)
+  const supervisor = localSupervisor(name => name)
+  const log = line => console.log(line)
+  for (const name of services) await startService(name, { raw: config, config, supervisor, log, passConfig: false })
+}
+
+// --- Several PCs ----------------------------------------------------------------------
+
+function gitCommit () {
+  try {
+    return execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+  } catch {
+    return null
+  }
+}
+
+// Another PC's part, through its agent.
+class Remote {
+  constructor (raw, id, prefix) {
+    this.raw = raw
+    this.id = id
+    this.name = machineName(raw, id)
+    this.host = raw.machines[id].host
+    this.port = raw.agent?.port || DEFAULT_AGENT_PORT
+    this.report = reporter(prefix)
+    this.prefix = prefix
+    this.pending = null
+  }
+
+  connect () {
+    const WebSocket = require('ws')
+    const token = encodeURIComponent(this.raw.agent?.token || '')
+    const unreachable = `Can't reach the MineBot agent on ${this.name} (${this.host}:${this.port}). ` +
+      'Is that PC on and logged in? Set it up once there with npm run agent:install (as administrator).'
+    return new Promise((resolve, reject) => {
+      const socket = new WebSocket(`ws://${this.host}:${this.port}/?token=${token}`, { handshakeTimeout: CONNECT_TIMEOUT_MS })
+      this.socket = socket
+      socket.on('unexpected-response', (req, res) => reject(new Error(res.statusCode === 401
+        ? `The agent on ${this.name} refused the connection: agent.token must be the same in both config.json files`
+        : `The agent on ${this.name} answered HTTP ${res.statusCode}`)))
+      socket.on('error', () => reject(new Error(unreachable)))
+      socket.on('close', (code, reason) => {
+        if (code === 4000) return reject(new Error(`The agent on ${this.name} is busy: ${reason}`))
+        if (!this.connected) return reject(new Error(unreachable))
+        this.pending?.reject(new Error(`Lost the connection to ${this.name}`))
+        if (!stopping) {
+          console.log(`[${this.name}] connection lost - stopping MineBot`)
+          stopAll(1)
+        }
+      })
+      socket.on('message', data => {
+        const message = JSON.parse(data)
+        if (message.type === 'hello') this.connected = true
+        if (message.type === 'hello') resolve(message)
+        else if (message.type === 'log') this.report.onLine(message.name, message.line)
+        else if (message.type === 'exit') this.report.onExit(message.name, message.code, message.critical)
+        else if (message.type === 'done') this.pending?.resolve()
+        else if (message.type === 'failed') this.pending?.reject(new Error(`${this.name}: ${message.message}`))
+      })
+    })
+  }
+
+  run (step, token) {
+    return new Promise((resolve, reject) => {
+      this.pending = { resolve, reject }
+      this.socket.send(JSON.stringify({ type: 'run', step, machine: this.id, config: this.raw, token }))
+    })
+  }
+
+  stop () {
+    if (this.socket?.readyState === 1) {
+      this.socket.send(JSON.stringify({ type: 'stop' }))
+      this.socket.close()
+    }
+  }
+}
+
+async function severalPcs (raw) {
+  const errors = topologyErrors(raw)
+  if (errors.length) return fail(`config.json: ${errors.join('; ')}`)
+
+  const addresses = Object.values(os.networkInterfaces()).flat().map(address => address.address)
+  const here = findMachine(raw, { addresses, hostname: os.hostname(), override: process.env.MINEBOT_MACHINE })
+  if (!here) {
+    const own = addresses.filter(address => !address.includes(':')).join(', ')
+    return fail(`This PC is none of config.json "machines" - put one of its addresses (${own}) or its name (${os.hostname()}) as its host there.`)
+  }
+
+  // For the voice link across the LAN when config.json has no voice.token; every PC gets the same.
+  const token = crypto.randomBytes(16).toString('hex')
+  const used = machinesInUse(raw, here)
+  const several = used.length > 1
+  const prefixFor = id => name => several ? `${machineName(raw, id)}/${name}` : name
+
+  console.log('MineBot:')
+  for (const id of used) {
+    const where = id === here ? 'this PC' : raw.machines[id].host
+    console.log(`  ${machineName(raw, id)} (${where}): ${servicesFor(raw, id).join(', ')}`)
+  }
+
+  const commit = gitCommit()
+  const parts = []
+  for (const id of used) {
+    if (id === here) {
+      const config = applyTopology(raw, id, { token })
+      const supervisor = localSupervisor(prefixFor(id))
+      let stepName = 'setup'
+      const log = line => console.log(`[${prefixFor(id)(stepName)}] ${line}`)
+      parts.push({
+        id,
+        run: async step => {
+          stepName = step
+          const services = servicesFor(raw, id)
+          if (step === 'setup') return setup(services, config, { log, interactive: true })
+          for (const name of services) await startService(name, { raw, config, supervisor, log, passConfig: true })
+        }
+      })
+    } else {
+      const remote = new Remote(raw, id, prefixFor(id))
+      stoppers.push(() => remote.stop())
+      const hello = await remote.connect()
+      if (commit && hello.commit && hello.commit !== commit) {
+        console.log(`\x1b[33m${remote.name} has another version of MineBot (${hello.commit}, here ${commit}) - git pull on both PCs.\x1b[0m`)
+      }
+      parts.push({ id, run: step => remote.run(step, token) })
+    }
+  }
+
+  if (!skipSetup) {
+    console.log('Checking the installation...')
+    // This PC first: its setup may ask questions (the Minecraft EULA), which the other PCs' output would bury.
+    const [first, ...rest] = parts
+    if (first.id === here) await first.run('setup')
+    await Promise.all((first.id === here ? rest : parts).map(part => part.run('setup')))
+    if (setupOnly) {
+      console.log('Everything is installed.')
+      return stopAll()
+    }
+  }
+
+  // The server's PC first, so the bot finds the server running.
+  const order = [...parts].sort((a, b) => (servicesFor(raw, b.id).includes('server')) - (servicesFor(raw, a.id).includes('server')))
+  for (const part of order) await part.run('start')
+  console.log('MineBot is running. Ctrl+C stops it (the Minecraft server keeps running).')
+}
+
+async function main () {
+  const raw = readRawConfig()
+  if (hasTopology(raw)) await severalPcs(raw)
+  else if (setupOnly) console.log('npm run setup needs "machines" and "roles" in config.json - see config.example.json.')
+  else await singlePc()
+}
+
+main().catch(err => fail(err.message))
