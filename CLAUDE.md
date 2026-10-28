@@ -12,6 +12,7 @@ Read the relevant document before working on that part, and update it when a des
 - [doc/voice.md](doc/voice.md) — speech input/output, jokes.
 - [doc/server.md](doc/server.md) — server requirements, pinned Minecraft version, test server.
 - [doc/research.md](doc/research.md) — external findings with sources.
+- [doc/basal-experiments.md](doc/basal-experiments.md) — how Basal was measured, every experiment with its tables, and what was kept; check it before trying a new way of asking Basal.
 
 For Mineflayer API questions use the `mineflayer` skill (`.claude/skills/mineflayer`).
 

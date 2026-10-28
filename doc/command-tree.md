@@ -58,6 +58,9 @@ A new command gets its own option in the main question. It joins a group only if
 
 ## Rules
 
+The measurements behind these rules, with all their tables: [basal-experiments.md](basal-experiments.md).
+
+
 - **Update after measuring (Oct 2026):** basal-omni-pico takes up to 255 options per question, and one flat question over all actions matched the rules as often as the two-level tree (23/28 logged commands) in one ~100 ms call instead of two. So the classifier asks **one flat question over all leaves**; categories stay as a way to organise the vocabulary and as context for the LLM fallback. The two-level design below applies if a model with the 10-option limit is used.
 - **Two levels**, at most 10 options per node (basal-1.5's limit). Deeper trees add places where a wrong turn can't be undone.
 - **No not-a-command option (`TALK`), only `UNKNOWN`** (changed Oct 2026, measured). `TALK` was meant to make the bot ignore conversation even when it contained a command word. On 447 logged utterances (287 short commands labelled by the rules, 160 longer sentences without a command labelled as talk) it hardly did: of 39 longer sentences with a rule keyword it silenced none, and it silenced 1 real command. Without it, at the 0.6 threshold Basal was confidently right on 91 commands instead of 60, silenced none, picked a wrong command 9 times instead of 5 (some of them arguably right — "Chodź na mnie." → `COME_HERE`) and acted on talk 8 times instead of 2 (half of those look like misheard commands); conversation goes to `UNKNOWN` (115 of 160), where the rules decide and find nothing. A confident `UNKNOWN` with no action keeps the sentence out of the in-game chat, as a confident `TALK` did.
