@@ -12,6 +12,7 @@ Read the relevant document before working on that part, and update it when a des
 - [doc/voice.md](doc/voice.md) — speech input/output, jokes.
 - [doc/server.md](doc/server.md) — server requirements, pinned Minecraft version, test server.
 - [doc/research.md](doc/research.md) — external findings with sources.
+- [doc/agent.md](doc/agent.md) — the planned agent: recursive plans in files, a command queue with statuses, putting plans aside and resuming them, commands reached only through the LLM.
 - [doc/basal-experiments.md](doc/basal-experiments.md) — how Basal was measured, every experiment with its tables, and what was kept; check it before trying a new way of asking Basal.
 
 For Mineflayer API questions use the `mineflayer` skill (`.claude/skills/mineflayer`).

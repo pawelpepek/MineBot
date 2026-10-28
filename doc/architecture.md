@@ -75,7 +75,7 @@ Decided in Oct 2026; nothing is implemented yet (stage 4).
 
 **Hardware.** No second GPU is needed: the 3060 holds everything. A Pascal card (GTX 10xx) can't take Basal — the PyTorch build in `basal/.venv` (cu128) has no sm_61 kernels and Pascal has no bf16 — and NVIDIA's 580 driver branch is the last for Pascal, which would hold back the 3060 sharing a PC with it. A Pascal card could run the LLM (Ollama supports it) and keep it off the game's GPU; reconsider only if measurements show the LLM hurting the game. Whisper runs on GTX 10xx with `int8` (`voice/speech.py` falls back to it).
 
-**Agent loop** for commands that need several steps ("zrób mi kilof"):
+**Agent loop** for commands that need several steps ("zrób mi kilof"). The design has since grown into a recursive planner with plans in files that can be put aside and resumed — [agent.md](agent.md); the loop below is its core:
 
 ```
 command → [LLM: plan] → 3–5 short steps described in words
@@ -89,7 +89,7 @@ command → [LLM: plan] → 3–5 short steps described in words
 - Expanding a step only when it is next is the point of the loop: it sees the inventory, position and whether the last step worked.
 - Every step returns leaves only, constrained by Ollama's `format` (JSON schema) and validated again in the bot.
 - What code can compute, code computes: e.g. `CRAFT(item)` resolves the recipe chain itself (`bot.recipesFor`); the LLM picks goals, not sub-steps. Short plans and a few examples in the prompt make up for a small model.
-- The agent is just another source of tasks: priorities pre-empt it as usual, `stop` clears its plan as well as the queue, and a new command from the player abandons the plan.
+- The agent is just another source of tasks: priorities pre-empt it as usual, `stop` clears its plan as well as the queue, and a new command from the player abandons the plan (superseded in [agent.md](agent.md#putting-plans-aside-and-picking-them-up-again): it suspends the plan, and "kontynuuj plan" resumes it).
 - Each call takes ~1–3 s; the next step is computed while the bot works on the current one. The bot says "Muszę się zastanowić…" when it starts.
 - What the agent can do is bounded by the leaves: crafting, smelting and placing leaves matter as much as the loop.
 
