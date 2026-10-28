@@ -1,20 +1,55 @@
 # Command tree
 
-How a spoken or typed command becomes actions. Basal classifies the command through a shallow tree of categories; anything it can't place confidently goes to the LLM. Overall architecture: [architecture.md](architecture.md).
+How a spoken or typed command becomes actions. Basal picks the command from one list of all commands (look-alike ones grouped); what it can't place confidently goes to the rules, and later to the LLM. Overall architecture: [architecture.md](architecture.md).
 
 ## Flow
 
 ```
 "zabij tego zombie"
    │
-   ▼ [0] critical keywords ("stop", "stój", "uciekaj")  → act immediately, no model
-   ▼ [1] Basal: COMBAT | FOOD | MINING | MOVEMENT | TALK | … | UNKNOWN
-   ▼ [2] Basal (COMBAT): ATTACK_NEAREST | ATTACK_STRONGEST | SHOOT_BOW | FLEE | … | UNKNOWN
-   ▼ leaf action + parameters → task queue → behavior
+   ▼ [0] critical keywords ("stój", "stop", "przestań")  → act immediately, no model
+   ▼ [1] Basal: one question over all commands, look-alikes grouped | UNKNOWN
+   ▼ [2] Basal, only when [1] picked a group: the commands of that group
+   ▼ command + parameters from the text → task queue → behavior
 
-UNKNOWN or low confidence → bot says "Muszę się zastanowić…" → LLM (with the category, if known)
-   → a spoken reply  or  a list of leaf actions for the task queue
+UNKNOWN or low confidence → the rules decide
+   (planned: → bot says "Muszę się zastanowić…" → LLM → a spoken reply or a list of commands)
 ```
+
+## Current tree
+
+What Basal is asked today (`src/decision/basalOptions.js`): one main question with 19 options — 16 commands, two groups of look-alike commands and `UNKNOWN`. A group's own question is asked only when the main question picked it. There are no categories: grouping commands any other way measured worse (see [Rules](#rules)).
+
+```
+[1] „Co gracz każe zrobić botowi?”
+│
+├─ TO_PLAYER ──────► [2] „Co gracz każe zrobić botowi?”
+│                      ├─ FOLLOW
+│                      └─ COME_HERE
+├─ STAY
+├─ STOP
+├─ DEFEND_PLAYER
+├─ ATTACK_NEAREST
+├─ FLEE
+├─ PICK_UP
+├─ COLLECT
+├─ GIVE
+├─ CRAFT
+├─ RECOVER_ITEMS
+├─ REPORT_INVENTORY
+├─ STATUS
+├─ EQUIP_BEST
+├─ SET_MINE
+├─ HOME ───────────► [2] „Co gracz każe zrobić botowi?”
+│                      ├─ GO_HOME
+│                      ├─ LEAD_HOME
+│                      └─ SET_HOME
+├─ SET_SPAWN
+├─ SLEEP
+└─ UNKNOWN
+```
+
+A new command gets its own option in the main question. It joins a group only if Basal keeps confusing it with that group's commands — measure that on the logged utterances first, as the measurements in [Rules](#rules) were.
 
 ## Rules
 
@@ -34,7 +69,7 @@ The leaves of the tree are the only actions that exist. Both Basal and the LLM p
 
 Adding a skill = adding a leaf (behavior code + tree entry); both Basal and the LLM can use it immediately.
 
-Initial tree (to be refined as skills are built):
+The original plan of categories and leaves (what is built and asked today is in [Current tree](#current-tree); leaves not in it are still to come):
 
 | Category | Leaves |
 |---|---|
