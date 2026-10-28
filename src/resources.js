@@ -12,7 +12,7 @@ const RESOURCES = {
   stone: {
     label: 'kamienia',
     underground: true,
-    words: /\b(kamie\w*|kamien\w*|bruk\w*)\b/,
+    words: /\b(?<!czerwon\w* )(kamie\w*|kamien\w*|bruk\w*)\b/, // "czerwony kamień" is redstone
     blocks: name => name === 'stone' || name === 'deepslate',
     defaultCount: 16
   },
@@ -54,7 +54,7 @@ const RESOURCES = {
   redstone: {
     label: 'redstone',
     underground: true,
-    words: /\b(redston\w*|czerwon\w* pyl\w*)\b/,
+    words: /\b(red ?ston\w*|czerwon\w* (pyl\w*|kamien\w*))\b/, // "red stone": spelled apart in chat and by Whisper
     blocks: name => name === 'redstone_ore' || name === 'deepslate_redstone_ore',
     defaultCount: 8
   },

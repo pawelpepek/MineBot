@@ -18,6 +18,15 @@ test('collect commands with resource and count', () => {
   assert.deepStrictEqual(parseCommand('zbierz stack ziemi'), collect('dirt', 64))
 })
 
+test('redstone by its English name, split or not, and as red stone in Polish', () => {
+  assert.deepStrictEqual(parseCommand('wykop 16 redstone'), collect('redstone', 16))
+  assert.deepStrictEqual(parseCommand('Wykop Red Stone.'), collect('redstone', null))
+  assert.deepStrictEqual(parseCommand('wykop czerwony pył'), collect('redstone', null))
+  assert.deepStrictEqual(parseCommand('wykop czerwony kamień'), collect('redstone', null))
+  assert.deepStrictEqual(parseCommand('zbierz rudę czerwonego kamienia'), collect('redstone', null))
+  assert.deepStrictEqual(parseCommand('wykop kamień'), collect('stone', null))
+})
+
 test('numbers as Whisper garbled them in game', () => {
   const count = text => parseCommand(text).params.count
   assert.strictEqual(count('Wykop przeznaście żelazo.'), 16)
