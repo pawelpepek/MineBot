@@ -1,9 +1,10 @@
-const { resolveResource, resolveItems, resolveOreGroup } = require('../resources')
+const { RESOURCES, resolveResource, resolveItems, resolveOreGroup } = require('../resources')
 const { makeSpace, tierOf, MIN_FREE_SLOTS } = require('../inventorySpace')
 const { goals } = require('mineflayer-pathfinder')
 const { botDimension } = require('../ownerLocator')
 const { isDeepWaterAt } = require('../water')
-const { lightUp } = require('../torches')
+const { lightUp, hasTorches, craftTorches, craftPlanks, torchMaterialsMissing } = require('../torches')
+const { Smelt } = require('./smelt')
 
 const SEARCH_RADIUS = 32
 const MINE_RADIUS = 64 // ore in a mine lies deeper than 32 blocks from its entrance (iron peaks at y 16, diamonds below 0)
@@ -12,6 +13,8 @@ const AT_MINE = 8 // closer to the mine entrance than this, the bot is already t
 const VEIN_REACH = 2 // an ore this close to one it mined belongs to the same vein
 const VEIN_SEARCH = 12
 const VEIN_EXTRA = 12 // at most this many more blocks than asked for (the largest veins are ~10)
+const PREP_TREES = 24 // trees further than this aren't worth the walk for torches
+const PREP_COAL = 32
 
 // Mines a resource with mineflayer-collectblock until the bot holds the requested amount more
 // than when the task began, then finishes. One block at a time, so it can be interrupted
@@ -68,6 +71,8 @@ class Collect {
     }
     if (progressAtStart === 0) say('collecting', resource.label)
     bot.pathfinder.setMovements(movements.mining)
+    if (resource.underground) await this.prepareTorches()
+    if (this.stopped) return
     const mine = resource.underground ? this.mine() : null
     if (mine && bot.entity.position.distanceTo(mine) > AT_MINE) {
       say('goingToMine')
@@ -149,6 +154,43 @@ class Collect {
       }
     }
     return null
+  }
+
+  // Before mining underground without torches or anything to make them from: logs from a tree
+  // within 24 blocks (for sticks), and coal — mined nearby, or charcoal smelted from a log — so the
+  // corridors can be lit (src/torches.js). With no tree near it goes without, and says so. Once per task.
+  async prepareTorches () {
+    const { bot, say } = this.ctx
+    if (this.task.prepared || hasTorches(bot)) return
+    this.task.prepared = true
+    if (await craftTorches(bot)) return
+    const { wood, coal } = torchMaterialsMissing(bot)
+    if (wood && !this.nearby(RESOURCES.wood, PREP_TREES)) return say('noTorches')
+    say('preparingTorches')
+    if (wood) await this.fetch({ resource: 'wood', count: 3 })
+    if (coal && !this.stopped) {
+      if (this.nearby(RESOURCES.coal, PREP_COAL)) {
+        await this.fetch({ resource: 'coal', count: 2 })
+      } else {
+        await craftPlanks(bot) // fuel for the furnace: the logs themselves are what turns into charcoal
+        await new Smelt(this.ctx, { charcoal: true, count: 1 }).run()
+      }
+    }
+    if (this.stopped) return
+    if (!await craftTorches(bot).catch(() => false)) say('noTorches')
+  }
+
+  // A nested collect for what torches are made of; it doesn't prepare again, and leaves mining movements set.
+  async fetch (params) {
+    await new Collect(this.ctx, { params, prepared: true }).run()
+    this.ctx.bot.pathfinder.setMovements(this.ctx.movements.mining)
+  }
+
+  nearby (resource, maxDistance) {
+    const { bot } = this.ctx
+    const ids = bot.registry.blocksArray.filter(b => resource.blocks(b.name)).map(b => b.id)
+    return bot.findBlocks({ matching: ids, maxDistance, count: 16 })
+      .some(position => !bot.blockAt(position)?.name.endsWith('_log') || isNaturalTree(bot, position))
   }
 
   // A block of the resource touching (or one block from) a block already mined: the same vein.

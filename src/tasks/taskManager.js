@@ -16,6 +16,10 @@ const { ReportInventory } = require('../behaviors/reportInventory')
 const { RecoverItems } = require('../behaviors/recoverItems')
 const { Craft } = require('../behaviors/craft')
 const { Smelt } = require('../behaviors/smelt')
+const { Store } = require('../behaviors/store')
+const { GoTo } = require('../behaviors/goTo')
+const { Shoot } = require('../behaviors/shoot')
+const { SetChest } = require('../behaviors/setChest')
 const { SetMine } = require('../behaviors/setMine')
 const { SetHome } = require('../behaviors/setHome')
 const { GoHome } = require('../behaviors/goHome')
@@ -31,6 +35,7 @@ const THREAT_RADIUS_OWNER = 10
 const THREAT_CLOSE = 4
 const TARGET_SEARCH_RADIUS = 16
 const HUNT_RADIUS = 32 // a named animal is looked for further than any hostile
+const SHOOT_RADIUS = 40 // a bow reaches further than a sword
 const INTERJECTIONS = new Set([ACTIONS.GIVE, ACTIONS.EQUIP_BEST]) // done in between, then back to the task
 
 // Owns the task queue and the base mode, and runs exactly one behavior at a time:
@@ -258,6 +263,17 @@ class TaskManager {
         say(target ? 'huntingFood' : 'noFoodAnimals')
         return new Attack(ctx, target, { pickUpDrops: true })
       }
+      case ACTIONS.GO_TO:
+        return new GoTo(ctx)
+      case ACTIONS.SHOOT_BOW: {
+        const { mob } = task.params
+        const target = mob ? world.nearestEntity(bot, e => isHuntable(e, mob), SHOOT_RADIUS) : world.nearestEntity(bot, world.isHostile, SHOOT_RADIUS)
+        return new Shoot(ctx, target)
+      }
+      case ACTIONS.STORE:
+        return new Store(ctx, task.params)
+      case ACTIONS.SET_CHEST:
+        return new SetChest(ctx, task.params)
       case ACTIONS.SMELT:
         return new Smelt(ctx, task.params)
       case ACTIONS.GIVE:

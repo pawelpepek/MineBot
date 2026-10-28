@@ -44,7 +44,7 @@ class Smelt {
     const have = inventoryCounts(bot.inventory.items())
     const name = inputs.filter(input => have.get(input)).sort((a, b) => have.get(b) - have.get(a))[0]
     if (!name) return say('nothingToSmelt', this.params.label)
-    const count = Math.min(MAX_BATCH, have.get(name))
+    const count = Math.min(MAX_BATCH, this.params.count ?? MAX_BATCH, have.get(name))
     const fuel = chooseFuel(have, count, inputs)
     if (!fuel) return say('noFuel')
 

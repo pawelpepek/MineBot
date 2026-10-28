@@ -141,7 +141,7 @@ test('digging stone with a full inventory: drops only junk, then stops — never
   bot.inventory.emptySlotCount = () => 0
   bot.findBlocks = () => []
   const { said } = await run(bot, { resource: 'stone', count: 5 })
-  assert.deepStrictEqual(said, ['collecting:kamienia', 'droppingJunk', 'noRoomFor:kamienia'])
+  assert.deepStrictEqual(said, ['collecting:kamienia', 'noTorches', 'droppingJunk', 'noRoomFor:kamienia'])
   const left = bot.inventory.items().map(i => i.name)
   assert.ok(!left.includes('poppy'), 'junk went')
   assert.ok(left.includes('gravel') && left.includes('wooden_pickaxe'), 'blocks and tools stayed')
@@ -199,7 +199,7 @@ function oreBot () {
 test('two diamonds asked for: it finishes the vein it is in, but leaves ore elsewhere', async () => {
   const { bot, world } = oreBot()
   const { said, task } = await run(bot, { resource: 'diamond', count: 2 })
-  assert.deepStrictEqual(said, ['collecting:diamentów', 'collected:3'])
+  assert.deepStrictEqual(said, ['collecting:diamentów', 'noTorches', 'collected:3'], 'no tree near to make torches from')
   assert.strictEqual(task.progress, 3)
   assert.ok(world.has('20,20,0'), 'the far one stays')
 })
@@ -209,4 +209,31 @@ test('"szukaj wszystkich rud" mines any ore', async () => {
   const { said } = await run(bot, { resource: null, ores: 'all', count: 1 })
   assert.strictEqual(said[0], 'collecting:rud')
   assert.match(said.at(-1), /^collected:/)
+})
+
+test('no torches before mining: it fetches wood from a tree nearby, makes torches, then mines', async () => {
+  const { bot, world } = oreBot()
+  world.set('2,64,0', block('oak_log', new Vec3(2, 64, 0)))
+  world.set('2,67,0', block('oak_leaves', new Vec3(2, 67, 0), { persistent: false }))
+  const inventory = bot.inventory.items()
+  inventory.push({ name: 'coal', count: 2 })
+  const fetched = []
+  const original = Collect.prototype.fetch
+  Collect.prototype.fetch = async function (params) { // the nested collect: three logs
+    fetched.push(params.resource)
+    inventory.push({ name: 'oak_log', count: 3 })
+  }
+  bot.recipesFor = () => [{}]
+  bot.craft = async () => { // planks → sticks → torches, as the plan goes; the end result is what matters
+    if (!inventory.some(i => i.name === 'torch')) inventory.push({ name: 'torch', count: 4 })
+  }
+  try {
+    const { said } = await run(bot, { resource: 'diamond', count: 1 })
+    assert.deepStrictEqual(fetched, ['wood'])
+    assert.ok(inventory.some(i => i.name === 'torch'))
+    assert.deepStrictEqual(said.slice(0, 2), ['collecting:diamentów', 'preparingTorches'])
+    assert.match(said.at(-1), /^collected:/)
+  } finally {
+    Collect.prototype.fetch = original
+  }
 })

@@ -14,7 +14,7 @@ VOCABULARY = (
     "Polecenia dla bota: chodź, za mną, chodź tu, do mnie, wróć, stój, stop, przestań, zostań, czekaj, "
     "broń mnie, atakuj, zabij, uciekaj, weź to, podnieś, łap, ustaw spawn tutaj, idź spać, śpij, "
     "zbierz, wykop, zetnij, daj mi, daj mi wszystko, co masz, jakie masz rudy, masz jedzenie, ile masz żelaza, znajdź, szukaj, przetop, co robisz, "
-    "załóż zbroję, ubierz się, wróć po rzeczy. "
+    "załóż zbroję, wróć po rzeczy, idź tam, strzelaj. "
     "Zombie, szkielet, creeper, pająk, drewno, kamień, węgiel, żelazo, miedź, złoto, diamenty, ziemia, piasek."
 )
 

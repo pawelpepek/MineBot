@@ -32,11 +32,40 @@ function torches (bot) {
   return bot.inventory.items().find(item => item.name === 'torch') ?? null
 }
 
+function hasTorches (bot) {
+  return Boolean(torches(bot))
+}
+
+// → true when it now has torches.
 async function craftTorches (bot) {
-  const plan = planCraft(bot.registry, 'torch', TORCHES_AT_ONCE, inventoryCounts(bot.inventory.items()))
+  const plan = torchPlan(bot)
   if (plan.missing.length > 0 || plan.steps.some(step => step.table)) return false
   for (const step of plan.steps) await craftStep(bot, step, null)
-  return Boolean(torches(bot))
+  return hasTorches(bot)
+}
+
+// What torches still need: wood (for the stick) and/or coal (or charcoal).
+function torchMaterialsMissing (bot) {
+  const missing = torchPlan(bot).missing.map(m => m.name)
+  return {
+    wood: missing.some(name => name.endsWith('_log') || name.endsWith('_planks') || name === 'stick'),
+    coal: missing.some(name => name === 'coal' || name === 'charcoal')
+  }
+}
+
+function torchPlan (bot) {
+  return planCraft(bot.registry, 'torch', TORCHES_AT_ONCE, inventoryCounts(bot.inventory.items()))
+}
+
+// Planks from one of its logs — fuel for smelting another log into charcoal. → true when it made some.
+async function craftPlanks (bot) {
+  const log = bot.inventory.items().find(item => item.name.endsWith('_log') && !item.name.startsWith('stripped_'))
+  const planks = log && bot.registry.itemsByName[log.name.replace(/_log$/, '_planks')]
+  if (!planks) return false
+  const plan = planCraft(bot.registry, planks.name, 4, inventoryCounts(bot.inventory.items()))
+  if (plan.missing.length > 0) return false
+  for (const step of plan.steps) await craftStep(bot, step, null)
+  return true
 }
 
 // Air on top of a solid block: where it stands, or right beside it.
@@ -51,4 +80,4 @@ function torchSpot (bot) {
   return null
 }
 
-module.exports = { lightUp, isDark, torchSpot, DARK }
+module.exports = { lightUp, isDark, torchSpot, hasTorches, craftTorches, craftPlanks, torchMaterialsMissing, DARK }

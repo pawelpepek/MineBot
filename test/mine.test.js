@@ -83,7 +83,7 @@ test('with a mine shown, stone is mined there, not by the bot', async () => {
   const said = await collect(bot, places, { resource: 'stone', count: 3 })
   assert.deepStrictEqual(walked, [[100, 40, 0]])
   assert.deepStrictEqual(mined, [100, 101, 102], 'the blocks nearest to the entrance')
-  assert.deepStrictEqual(said, ['collecting', 'goingToMine', 'collected'])
+  assert.deepStrictEqual(said, ['collecting', 'noTorches', 'goingToMine', 'collected'])
 })
 
 test('ore deeper than 32 blocks below the entrance is still found, and ore near the bot once the entrance is far', async () => {

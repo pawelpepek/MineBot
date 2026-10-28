@@ -18,7 +18,7 @@ UNKNOWN or low confidence → the rules decide
 
 ## Current tree
 
-What Basal is asked today (`src/decision/basalOptions.js`): one main question with 20 options — 17 commands, two groups of look-alike commands and `UNKNOWN`. A group's own question is asked only when the main question picked it. There are no categories: grouping commands any other way measured worse (see [Rules](#rules)).
+What Basal is asked today (`src/decision/basalOptions.js`): one main question with 24 options — 21 commands, two groups of look-alike commands and `UNKNOWN`. A group's own question is asked only when the main question picked it. There are no categories: grouping commands any other way measured worse (see [Rules](#rules)).
 
 ```
 [1] „Co gracz każe zrobić botowi?”
@@ -26,16 +26,20 @@ What Basal is asked today (`src/decision/basalOptions.js`): one main question wi
 ├─ TO_PLAYER ──────► [2] „Co gracz każe zrobić botowi?”
 │                      ├─ FOLLOW
 │                      └─ COME_HERE
+├─ GO_TO
 ├─ STAY
 ├─ STOP
 ├─ DEFEND_PLAYER
 ├─ ATTACK_NEAREST
 ├─ FLEE
+├─ SHOOT_BOW
 ├─ PICK_UP
 ├─ COLLECT
 ├─ GIVE
 ├─ CRAFT
 ├─ SMELT
+├─ STORE
+├─ SET_CHEST
 ├─ RECOVER_ITEMS
 ├─ REPORT_INVENTORY
 ├─ STATUS

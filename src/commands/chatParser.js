@@ -13,6 +13,10 @@ const PATTERNS = [
   // before COLLECT ("zbierz swoje rzeczy") and COME_HERE ("wróć po rzeczy")
   // "swoje rzeczy" alone isn't enough: "daj mi wszystkie swoje rzeczy" is GIVE
   [ACTIONS.RECOVER_ITEMS, /\b(po (swoje |moje )?rzeczy|(zbierz|podnies|wez)\w* (swoje|moje) rzeczy|odzyskaj\w*)\b/],
+  // "tu jest twoja skrzynia", "zapomnij skrzynię"; "odłóż rzeczy do skrzyni", "schowaj wszystko"
+  [ACTIONS.SET_CHEST, /\b(zapomnij|usun|skasuj)\w*\b.*\bskrzyn\w*\b/, { clear: true }],
+  [ACTIONS.STORE, /\b(odloz|odkladaj|schowaj|wloz|wrzuc)\w*\b/, storeParams],
+  [ACTIONS.SET_CHEST, /\b(tu|tutaj|to|ta|oto|ustaw\w*|zapamietaj)\b.*\bskrzyn\w*\b|\bskrzyn\w*\b.*\b(tu|tutaj|twoja)\b/],
   [ACTIONS.COLLECT, /\b(zbierz|zbieraj|wykop|kop|nakop|wydobadz|zetnij|scinaj|narab|przynies|znajdz|szukaj|poszukaj|zdobadz|zdobywaj)\b/, collectParams],
   [ACTIONS.GIVE, /\b(daj|oddaj)\b/, giveParams],
   // "przetop żelazo", "upiecz mięso"; "zrób sztabki / węgiel drzewny / szkło" too — a furnace makes those
@@ -33,6 +37,10 @@ const PATTERNS = [
   [ACTIONS.SET_HOME, /\b(zapomnij|usun|skasuj)\w*\b.*\bdom(u|ek|ku|em)?\b/, { clear: true }],
   [ACTIONS.LEAD_HOME, /\b(prowadz|poprowadz|zaprowadz)\w*\b.*\bdo dom(u|ku)\b/],
   [ACTIONS.GO_HOME, /\b(idz|pojdz|chodz|wroc|wracaj|biegnij|ruszaj)\b.*\bdo dom(u|ku)\b/],
+  // "idź tam", "chodź tam": where the owner looks — before COME_HERE / FOLLOW, which "chodź" would be
+  [ACTIONS.GO_TO, /\b(idz|pojdz|chodz|biegnij|ruszaj|stan|podejdz)\b.*\btam\b/],
+  // "strzelaj z łuku", "strzel do szkieleta" — before ATTACK_NEAREST
+  [ACTIONS.SHOOT_BOW, /\b(strzel\w*|z luku)\b/, attackParams],
   [ACTIONS.SET_HOME, /\b(tu|tutaj|ustaw\w*|zapamietaj|oto)\b.*\bdom(u|ek|ku|em)?\b|\bdom(u|ek|ku|em)?\b.*\b(tu|tutaj)\b/],
   [ACTIONS.SET_SPAWN, /\bustaw (sobie )?(spawn|respawn) (tu|tutaj)\b/, { here: true }],
   [ACTIONS.SET_SPAWN, /\b(ustaw (sobie )?(spawn|respawn)|spawn na lozku)\b/],
@@ -46,6 +54,17 @@ const PATTERNS = [
   [ACTIONS.FLEE, /\b(uciekaj)\b/],
   [ACTIONS.ATTACK_NEAREST, /\b(atakuj|zaatakuj|zabij|bij|upoluj|poluj)\b/, attackParams]
 ]
+
+// What to put in the chest: everything gathered (blocks too with "wszystko"), or what it names.
+function storeParams (normalized) {
+  const what = normalized.replace(/\b(do )?(skrzyn\w*|beczk\w*)\b/g, ' ') // where it goes is not what goes
+  const all = /\bwszystk\w*\b/.test(what)
+  const { resource } = parseResource(what)
+  if (resource) return { resource }
+  const found = all ? null : itemNames()?.find(what, { partial: false })
+  if (found) return { items: found.names, label: found.label }
+  return all ? { all: true } : {}
+}
 
 // What to smelt (src/smelting.js): a metal, food, charcoal, or anything by its name in the game.
 function smeltParams (normalized) {
@@ -181,7 +200,10 @@ function paramsFor (action, text) {
     case ACTIONS.SET_HOME: return /\b(zapomnij|usun|skasuj)\w*\b/.test(normalized) ? { clear: true } : {}
     case ACTIONS.REPORT_INVENTORY: return inventoryQuestion(normalized)
     case ACTIONS.ATTACK_NEAREST: return attackParams(normalized)
+    case ACTIONS.SHOOT_BOW: return attackParams(normalized)
     case ACTIONS.SMELT: return smeltParams(normalized)
+    case ACTIONS.STORE: return storeParams(normalized)
+    case ACTIONS.SET_CHEST: return /zapomnij|usun|skasuj/.test(normalized) ? { clear: true } : {}
     default: return {}
   }
 }
