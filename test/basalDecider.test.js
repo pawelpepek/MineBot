@@ -47,9 +47,30 @@ test('stop never waits for the model', async () => {
 })
 
 test('there is no "not a command" option: room talk goes to UNKNOWN', async () => {
-  const { OPTIONS } = require('../src/decision/basalOptions')
+  const { OPTIONS, MAIN_OPTIONS } = require('../src/decision/basalOptions')
   assert.ok(!('TALK' in OPTIONS))
-  assert.ok('UNKNOWN' in OPTIONS)
+  assert.ok('UNKNOWN' in MAIN_OPTIONS)
+})
+
+test('look-alike commands share one option in the main question, every other command has its own', () => {
+  const { OPTIONS, GROUPS, MAIN_OPTIONS } = require('../src/decision/basalOptions')
+  const grouped = Object.values(GROUPS).flatMap(group => group.actions)
+  assert.ok(!('FOLLOW' in MAIN_OPTIONS) && !('COME_HERE' in MAIN_OPTIONS) && 'TO_PLAYER' in MAIN_OPTIONS)
+  for (const action of Object.keys(OPTIONS)) assert.ok(action in MAIN_OPTIONS || grouped.includes(action), action)
+  assert.strictEqual(new Set(grouped).size, grouped.length, 'a command is in one group at most')
+})
+
+test('a group picked in the main question is resolved by its own question', () => {
+  const { resolveAnswer } = require('../src/decision/basalDecider')
+  const answers = {
+    action: { choice: 'TO_PLAYER', confidence: 0.8 },
+    TO_PLAYER: { choice: 'COME_HERE', confidence: 0.9 },
+    HOME: { choice: 'GO_HOME', confidence: 0.7 }
+  }
+  const resolved = resolveAnswer(answers)
+  assert.strictEqual(resolved.choice, 'COME_HERE')
+  assert.ok(Math.abs(resolved.confidence - 0.72) < 1e-9, 'as sure as the group times the pick inside it')
+  assert.deepStrictEqual(resolveAnswer({ ...answers, action: { choice: 'COLLECT', confidence: 0.7 } }), { choice: 'COLLECT', confidence: 0.7 })
 })
 
 test('a confident UNKNOWN is recognizable afterwards, so the chat can stay quiet about it', async () => {

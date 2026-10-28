@@ -18,11 +18,13 @@ const OPTIONS = {
   [ACTIONS.ATTACK_NEAREST]: 'Zaatakuj najbliższego potwora (np. "atakuj", "zabij go")',
   [ACTIONS.FLEE]: 'Uciekaj przed potworem (np. "uciekaj")',
   [ACTIONS.PICK_UP]: 'Podnieś przedmiot leżący na ziemi (np. "weź to", "podnieś", "łap")',
-  [ACTIONS.COLLECT]: 'Zbieraj albo kop surowiec: drewno, kamień, rudy, ziemię (np. "zbierz drewno", "wykop węgiel", "nakop andezytu")',
-  [ACTIONS.GIVE]: 'Daj graczowi przedmioty, które masz (np. "daj mi drewno", "daj mi pochodnie", "oddaj wszystko")',
+  // Collect, give and inventory questions say what sets them apart: "Kop 16 żelaza" was taken for
+  // "ile masz żelaza?" (9 of 115 collects) until the labels did.
+  [ACTIONS.COLLECT]: 'Idź i wykop albo zbierz surowiec, którego jeszcze nie masz: drewno, kamień, rudy, ziemię (np. "zbierz drewno", "wykop węgiel", "nakop andezytu", "wykop 10 miedzi", "przynieś mi złoto z kopalni")',
+  [ACTIONS.GIVE]: 'Oddaj graczowi przedmioty, które już masz przy sobie (np. "daj mi drewno", "daj mi pochodnie", "oddaj wszystko", "oddaj mi to, co nazbierałeś")',
   [ACTIONS.CRAFT]: 'Zrób (scraftuj) przedmiot z tego, co masz (np. "zrób pochodnie", "zrób kilof", "zrób stół")',
   [ACTIONS.RECOVER_ITEMS]: 'Wróć tam, gdzie zginąłeś, i zbierz swoje rzeczy (np. "wróć po rzeczy", "idź po swoje rzeczy")',
-  [ACTIONS.REPORT_INVENTORY]: 'Powiedz, co masz w ekwipunku (np. "co masz?", "jakie masz rudy?", "masz jedzenie?", "ile masz żelaza?", "masz chleb?", "jakie masz inne przedmioty?")',
+  [ACTIONS.REPORT_INVENTORY]: 'Tylko odpowiedz na pytanie gracza, co masz w ekwipunku; nic nie zbieraj i nie oddawaj (np. "co masz?", "jakie masz rudy?", "masz jedzenie?", "ile masz węgla?", "masz chleb?")',
   [ACTIONS.STATUS]: 'Powiedz, co teraz robisz (np. "co robisz?", "czym się zajmujesz?")',
   [ACTIONS.EQUIP_BEST]: 'Załóż najlepszą zbroję i weź najlepszą broń (np. "załóż zbroję", "ubierz się")',
   [ACTIONS.SET_MINE]: 'Zapamiętaj wejście do kopalni tam, gdzie stoi gracz, albo je zapomnij (np. "tu jest kopalnia", "ustaw kopalnię tutaj", "zapomnij kopalnię")',
@@ -32,6 +34,29 @@ const OPTIONS = {
   [ACTIONS.SET_SPAWN]: 'Ustaw swój punkt odrodzenia (np. "ustaw spawn", "ustaw spawn tutaj")',
   [ACTIONS.SLEEP]: 'Idź spać do łóżka (np. "idź spać", "śpij")',
   [UNKNOWN]: 'Polecenie dla bota, ale nie wiadomo jakie'
+}
+
+// Look-alike commands share one option in the main question; when Basal picks it, a second question
+// picks the command inside. Basal spreads its confidence over look-alikes
+// ("chodź" — FOLLOW 0.40, COME_HERE 0.35), so neither reaches the threshold although "go to the
+// player" is clear. With these groups and the labels above, 115 commands were confidently right
+// instead of 92, with 6 wrong instead of 10 (doc/command-tree.md#rules).
+const GROUPS = {
+  TO_PLAYER: {
+    label: 'Idź do gracza: za nim albo tam, gdzie stoi (np. "chodź", "chodź za mną", "za mną", "chodź tu", "do mnie", "wróć")',
+    actions: [ACTIONS.FOLLOW, ACTIONS.COME_HERE]
+  },
+  HOME: {
+    label: 'Coś z domem: wróć do domu, zaprowadź tam gracza albo zapamiętaj dom (np. "idź do domu", "wróć do domu", "prowadź do domu", "tu jest dom")',
+    actions: [ACTIONS.GO_HOME, ACTIONS.LEAD_HOME, ACTIONS.SET_HOME]
+  }
+}
+
+// The main question: every option except the grouped ones, which are replaced by their group.
+const grouped = new Set(Object.values(GROUPS).flatMap(group => group.actions))
+const MAIN_OPTIONS = {
+  ...Object.fromEntries(Object.entries(OPTIONS).filter(([key]) => !grouped.has(key))),
+  ...Object.fromEntries(Object.entries(GROUPS).map(([key, group]) => [key, group.label]))
 }
 
 const QUESTION = 'Co gracz każe zrobić botowi?'
@@ -44,4 +69,4 @@ function stateFor (text) {
     'Bot ma reagować tylko na polecenia skierowane do niego.'
 }
 
-module.exports = { OPTIONS, QUESTION, UNKNOWN, stateFor }
+module.exports = { OPTIONS, GROUPS, MAIN_OPTIONS, QUESTION, UNKNOWN, stateFor }
