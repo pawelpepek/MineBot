@@ -1,6 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert')
-const { selectBehavior, selectionKey, pickThreat, LOW_HEALTH, HUNGRY, GUARD_RADIUS } = require('../src/tasks/selector')
+const { selectBehavior, selectionKey, pickThreat, LOW_HEALTH, HUNGRY, REGEN_FOOD, MELEE_CLOSE, KEEP_FIGHTING, GUARD_RADIUS } = require('../src/tasks/selector')
 
 const zombie = { id: 1, name: 'zombie' }
 const warden = { id: 2, name: 'warden' }
@@ -61,6 +61,29 @@ test('eats when hungry, unless an enemy is right next to it', () => {
   assert.deepStrictEqual(selectBehavior(state({ food: HUNGRY - 1, task })), { kind: 'EAT' })
   assert.strictEqual(selectBehavior(state({ food: HUNGRY - 1, hasFood: false })).kind, 'FOLLOW')
   assert.strictEqual(selectBehavior(state({ food: HUNGRY - 1, threat: zombie, threatClose: true })).kind, 'DEFEND')
+})
+
+test('eats when hurt and the food bar is too low to heal', () => {
+  assert.deepStrictEqual(selectBehavior(state({ health: 4, food: REGEN_FOOD - 1, task })), { kind: 'EAT' })
+  assert.strictEqual(selectBehavior(state({ health: 4, food: REGEN_FOOD, task })).kind, 'TASK', 'heals on its own')
+  assert.strictEqual(selectBehavior(state({ health: 20, food: REGEN_FOOD - 1, task })).kind, 'TASK', 'not hurt')
+})
+
+test('at low health it fights a hand-to-hand mob that is already on it instead of turning its back', () => {
+  const hurt = { health: LOW_HEALTH, enemyMelee: true }
+  assert.deepStrictEqual(selectBehavior(state({ ...hurt, threat: zombie, enemyDistance: MELEE_CLOSE - 1 })), { kind: 'DEFEND', target: zombie })
+  assert.deepStrictEqual(selectBehavior(state({ ...hurt, threat: zombie, enemyDistance: MELEE_CLOSE + 1 })), { kind: 'FLEE', target: zombie }, 'still far enough to get away')
+})
+
+test('a fight at low health goes on while the mob stays near, so the bot does not flip between fighting and running', () => {
+  const hurt = { health: LOW_HEALTH, enemyMelee: true, defending: zombie }
+  assert.strictEqual(selectBehavior(state({ ...hurt, enemyDistance: KEEP_FIGHTING - 1 })).kind, 'DEFEND', 'knocked back a few blocks')
+  assert.strictEqual(selectBehavior(state({ ...hurt, enemyDistance: KEEP_FIGHTING + 1 })).kind, 'FLEE')
+})
+
+test('at low health it runs from a skeleton or a creeper however close', () => {
+  const skeleton = { id: 3, name: 'skeleton' }
+  assert.deepStrictEqual(selectBehavior(state({ health: LOW_HEALTH, threat: skeleton, enemyMelee: false, enemyDistance: 2 })), { kind: 'FLEE', target: skeleton })
 })
 
 test('a mob near the owner counts only while the bot is close enough to help', () => {

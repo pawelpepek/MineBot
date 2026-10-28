@@ -10,7 +10,7 @@ const { FragmentJoiner } = require('./commands/fragments')
 const { isLocatorReply } = require('./ownerLocator')
 const { ACTIONS } = require('./actions')
 const collectBlock = require('mineflayer-collectblock').plugin
-const { CompanionMovements, MiningMovements } = require('./movements')
+const { CompanionMovements, MiningMovements, FleeMovements } = require('./movements')
 const { attachDoorHandler } = require('./doors')
 const { attachWaterHandler } = require('./water')
 const { attachDoorUnstick } = require('./doorUnstick')
@@ -65,6 +65,7 @@ function createBot (config, voice = null) {
       }
       movements.companion = new CompanionMovements(bot)
       movements.mining = new MiningMovements(bot)
+      movements.flee = new FleeMovements(bot)
       bot.pathfinder.setMovements(movements.companion)
       bot.pvp.movements = movements.companion // pvp otherwise chases with its own movements, which may dig
       bot.collectBlock.movements = null // collectblock would switch pathfinder to its own digging movements for good

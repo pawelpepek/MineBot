@@ -125,6 +125,8 @@ class TaskManager {
       : null
     const ownerDistance = ownerEntity ? world.distanceTo(bot, ownerEntity) : null
     const threat = pickThreat({ nearBot, nearOwner, ownerDistance })
+    const defending = this.running instanceof Attack && !this.running.done && !this.running.task ? this.running.target : null
+    const enemy = defending ?? threat
     return {
       health: bot.health,
       food: bot.food,
@@ -132,7 +134,9 @@ class TaskManager {
       danger: world.nearestEntity(bot, world.isAvoided, SAFE_DISTANCE),
       threat,
       threatClose: threat !== null && world.distanceTo(bot, threat) < THREAT_CLOSE,
-      defending: this.running instanceof Attack && !this.running.done && !this.running.task ? this.running.target : null,
+      enemyDistance: enemy ? world.distanceTo(bot, enemy) : null,
+      enemyMelee: enemy ? world.isMelee(enemy) : false,
+      defending,
       fighting: this.running instanceof Attack && !this.running.done && Boolean(this.running.task),
       reflexesPaused: Date.now() < this.reflexPauseUntil,
       task: this.queue[0] ?? null,

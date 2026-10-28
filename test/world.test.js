@@ -1,7 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert')
 const { Vec3 } = require('vec3')
-const { isThrownBy, isHostile } = require('../src/world')
+const { isThrownBy, isHostile, isMelee } = require('../src/world')
 
 const player = { position: new Vec3(10.3, 64, -5.7) }
 const at = (x, y, z) => ({ position: new Vec3(x, y, z) })
@@ -22,4 +22,9 @@ test('hostile filter skips neutral mobs and golems', () => {
   assert.ok(!isHostile({ name: 'enderman', type: 'hostile' }))
   assert.ok(!isHostile({ name: 'iron_golem', type: 'mob' }))
   assert.ok(!isHostile({ name: 'warden', type: 'hostile' }))
+})
+
+test('mobs that hurt from afar or explode are kept away from; the rest fight hand to hand', () => {
+  for (const name of ['zombie', 'spider', 'cave_spider', 'husk', 'drowned', 'slime']) assert.ok(isMelee({ name }), name)
+  for (const name of ['skeleton', 'stray', 'witch', 'creeper', 'pillager']) assert.ok(!isMelee({ name }), name)
 })

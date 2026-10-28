@@ -6,6 +6,10 @@ const NEUTRAL = new Set(['enderman', 'zombified_piglin', 'piglin'])
 const AVOID = new Set(['warden', 'creaking'])
 // Hostile mobs that minecraft-data files under type 'mob' or 'animal'.
 const EXTRA_HOSTILE = new Set(['slime', 'magma_cube', 'phantom', 'hoglin'])
+// Hostiles that hurt from a distance, or blow up: getting away from them helps. Every other one
+// fights hand to hand and follows the bot — turning its back on it only gets the bot hit from behind.
+const KEEP_AWAY = new Set(['skeleton', 'stray', 'bogged', 'witch', 'pillager', 'evoker', 'blaze', 'ghast',
+  'breeze', 'shulker', 'guardian', 'elder_guardian', 'creeper'])
 
 const BAD_FOOD = new Set(['rotten_flesh', 'spider_eye', 'poisonous_potato', 'pufferfish', 'suspicious_stew', 'chorus_fruit'])
 
@@ -16,6 +20,10 @@ function isHostile (entity) {
 
 function isAvoided (entity) {
   return AVOID.has(entity.name)
+}
+
+function isMelee (entity) {
+  return !KEEP_AWAY.has(entity.name)
 }
 
 function isDroppedItem (entity) {
@@ -70,4 +78,4 @@ function isEdible (name, registry) {
   return Boolean(registry.foodsByName[name]) && !BAD_FOOD.has(name)
 }
 
-module.exports = { isHostile, isAvoided, isDroppedItem, isThrownBy, ownerEntity, nearestEntity, distanceTo, bestFood, isEdible }
+module.exports = { isHostile, isAvoided, isMelee, isDroppedItem, isThrownBy, ownerEntity, nearestEntity, distanceTo, bestFood, isEdible }

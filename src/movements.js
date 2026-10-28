@@ -81,4 +81,21 @@ class MiningMovements extends CompanionMovements {
   }
 }
 
-module.exports = { CompanionMovements, MiningMovements, isHandOpenable }
+// Movements while running away: only ways the bot can take at a run. No digging, pillaring or
+// bridging (each stops it in front of the mob), no parkour jumps, no drop it would take damage from
+// (falls hurt from 4 blocks; not even into water — missing it or a shallow pool kills), and water
+// only when there is no way round: in game the bot fled into a flooded cave and drowned.
+class FleeMovements extends CompanionMovements {
+  constructor (bot) {
+    super(bot)
+    this.canDig = false
+    this.allow1by1towers = false
+    this.scafoldingBlocks = []
+    this.allowParkour = false
+    this.maxDropDown = 3
+    this.infiniteLiquidDropdownDistance = false
+    this.liquidCost = 30
+  }
+}
+
+module.exports = { CompanionMovements, MiningMovements, FleeMovements, isHandOpenable }

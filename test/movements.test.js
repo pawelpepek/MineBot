@@ -4,7 +4,7 @@ const { Vec3 } = require('vec3')
 const { Movements, goals } = require('mineflayer-pathfinder')
 const AStar = require('mineflayer-pathfinder/lib/astar')
 const Move = require('mineflayer-pathfinder/lib/move')
-const { CompanionMovements, MiningMovements, isHandOpenable } = require('../src/movements')
+const { CompanionMovements, MiningMovements, FleeMovements, isHandOpenable } = require('../src/movements')
 
 const VERSION = '1.21.11'
 const registry = require('prismarine-registry')(VERSION)
@@ -220,4 +220,43 @@ test('it bridges with dirt, cobblestone, cobbled deepslate and netherrack', () =
   const ids = new CompanionMovements(hutBot('oak_door')).scafoldingBlocks
   for (const name of ['dirt', 'cobblestone', 'cobbled_deepslate', 'netherrack']) assert.ok(ids.includes(registry.itemsByName[name].id), name)
   assert.ok(new MiningMovements(hutBot('oak_door')).scafoldingBlocks.includes(registry.itemsByName.netherrack.id))
+})
+
+// A stone cliff: standing ground at y 64 for x <= 0, then a pool 6 blocks lower (water at y 58).
+function cliffBot () {
+  const blocks = new Map()
+  const set = (x, y, z, name) => {
+    const block = Block.fromProperties(name, {}, 0)
+    block.position = new Vec3(x, y, z)
+    blocks.set(`${x},${y},${z}`, block)
+  }
+  for (let x = -6; x <= 6; x++) {
+    for (let z = -6; z <= 6; z++) {
+      for (let y = 52; y <= (x <= 0 ? 63 : 57); y++) set(x, y, z, 'stone')
+      if (x > 0) set(x, 58, z, 'water')
+    }
+  }
+  return fakeBot(blocks, name => pos => {
+    const block = Block.fromProperties(name, {}, 0)
+    block.position = pos
+    return block
+  })
+}
+
+test('fleeing takes no drop that hurts, not even into water', () => {
+  const down = movements => complete(new AStar(new Move(0, 64, 0, 0, 0), movements, new goals.GoalBlock(4, 58, 0), 2000))
+  assert.strictEqual(down(noDig(new CompanionMovements(cliffBot()))).status, 'success', 'walking jumps into the pool')
+  assert.notStrictEqual(down(new FleeMovements(cliffBot())).status, 'success')
+})
+
+test('fleeing never digs, pillars or bridges: each would stop the bot in front of the mob', () => {
+  assert.notStrictEqual(climbOut(new FleeMovements(holeBot('stone')), 5).status, 'success')
+  const flee = new FleeMovements(hutBot('oak_door'))
+  assert.strictEqual(flee.allowParkour, false)
+  assert.deepStrictEqual(flee.scafoldingBlocks, [])
+})
+
+test('fleeing swims only when there is no other way', () => {
+  const flee = new FleeMovements(hutBot('oak_door'))
+  assert.ok(flee.liquidCost > new CompanionMovements(hutBot('oak_door')).liquidCost * 5)
 })

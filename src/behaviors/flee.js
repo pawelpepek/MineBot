@@ -18,8 +18,10 @@ class Flee {
       return
     }
     this.startedAt = Date.now()
+    const { bot, movements } = this.ctx
+    if (movements.flee) bot.pathfinder.setMovements(movements.flee)
     const away = new goals.GoalInvert(new goals.GoalFollow(this.threat, SAFE_DISTANCE))
-    this.ctx.bot.pathfinder.setGoal(away, true)
+    bot.pathfinder.setGoal(away, true)
   }
 
   update () {
@@ -32,7 +34,9 @@ class Flee {
   }
 
   stop () {
-    this.ctx.bot.pathfinder.setGoal(null)
+    const { bot, movements } = this.ctx
+    bot.pathfinder.setGoal(null)
+    if (this.startedAt && movements.companion) bot.pathfinder.setMovements(movements.companion)
   }
 }
 
