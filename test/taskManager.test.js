@@ -16,7 +16,8 @@ function fakeBot () {
     wakeCalls: 0,
     players: {},
     entities: {},
-    inventory: { items: () => [] },
+    inventory: { items: () => [], slots: [] },
+    getEquipmentDestSlot: () => 0,
     registry: { foodsByName: {} },
     pathfinder: { setGoal () {}, goto: () => new Promise(() => {}) },
     pvp: {
@@ -31,6 +32,14 @@ function fakeBot () {
     chat () {}
   })
   return bot
+}
+
+// A sword in the inventory and an iron chestplate on: ready to pick fights (src/tasks/selector.js).
+function arm (bot) {
+  const slots = { head: 5, torso: 6, legs: 7, feet: 8 }
+  bot.inventory.items = () => [{ name: 'iron_sword', count: 1 }]
+  bot.inventory.slots[slots.torso] = { name: 'iron_chestplate', count: 1 }
+  bot.getEquipmentDestSlot = slot => slots[slot] ?? 45
 }
 
 test('a command given while sleeping waits until the bot is out of bed', () => {
@@ -50,6 +59,7 @@ test('a command given while sleeping waits until the bot is out of bed', () => {
 
 test('a fight that ends on its own releases the pvp target and its listener', () => {
   const bot = fakeBot()
+  arm(bot)
   const zombie = { id: 7, name: 'zombie', type: 'hostile', isValid: true, position: new Vec3(3, 64, 0) }
   bot.entities[zombie.id] = zombie
   const tasks = new TaskManager({ bot, owner: 'Owner', say () {} })
@@ -133,4 +143,27 @@ test('"daj mi…" in the middle of a task is done first, then the task goes on',
   tasks.handle([{ action: ACTIONS.FOLLOW, params: {} }])
   assert.deepStrictEqual(tasks.queue, [], 'other commands still replace it')
   tasks.stop()
+})
+
+test('a creeper is run from, even by an armed bot, and "atakuj creepera" is refused', () => {
+  const bot = fakeBot()
+  arm(bot)
+  const creeper = { id: 8, name: 'creeper', type: 'hostile', isValid: true, position: new Vec3(5, 64, 0) }
+  bot.entities[creeper.id] = creeper
+  const said = []
+  const tasks = new TaskManager({ bot, owner: 'Owner', movements: {}, say: key => said.push(key) })
+
+  tasks.tick()
+  assert.strictEqual(tasks.selection.kind, 'FLEE')
+  assert.strictEqual(bot.pvp.target, undefined)
+
+  creeper.position = new Vec3(12, 64, 0) // out of the creeper radius, not yet far enough
+  tasks.tick()
+  assert.strictEqual(tasks.selection.kind, 'FLEE', 'keeps running until Flee is done')
+
+  delete bot.entities[creeper.id]
+  creeper.isValid = false
+  tasks.handle([{ action: ACTIONS.ATTACK_NEAREST, params: { mob: 'creeper' } }])
+  assert.ok(said.includes('wontAttackCreeper'))
+  assert.strictEqual(bot.pvp.target, undefined)
 })

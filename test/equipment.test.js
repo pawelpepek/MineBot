@@ -1,6 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert')
-const { upgrades, armorRank, weaponRank, isGear, equipBestWeapon } = require('../src/equipment')
+const { upgrades, armorRank, weaponRank, armorPoints, isGear, equipBestWeapon } = require('../src/equipment')
 
 const item = name => ({ name, count: 1 })
 const nothingWorn = { head: null, torso: null, legs: null, feet: null, 'off-hand': null }
@@ -28,6 +28,14 @@ test('armor and weapon ranking', () => {
   assert.ok(weaponRank(item('stone_sword')) > weaponRank(item('stone_axe')), 'a sword before an axe of the same material')
   assert.ok(weaponRank(item('iron_axe')) > weaponRank(item('stone_sword')))
   assert.strictEqual(weaponRank(item('diamond_pickaxe')), 0)
+})
+
+test('armor points of what it wears', () => {
+  assert.strictEqual(armorPoints(nothingWorn), 0)
+  assert.strictEqual(armorPoints({ ...nothingWorn, torso: item('iron_chestplate') }), 6)
+  assert.strictEqual(armorPoints({ head: item('leather_helmet'), torso: item('leather_chestplate'), legs: item('leather_leggings'), feet: item('leather_boots') }), 7)
+  assert.strictEqual(armorPoints({ ...nothingWorn, head: item('turtle_helmet'), feet: item('diamond_boots') }), 5)
+  assert.strictEqual(armorPoints({ ...nothingWorn, head: item('carved_pumpkin') }), 0)
 })
 
 test('gear is recognized, so picking it up can trigger dressing', () => {

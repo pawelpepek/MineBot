@@ -3,6 +3,7 @@ const path = require('path')
 const world = require('./world')
 const { botDimension } = require('./ownerLocator')
 const { airLevel } = require('./water')
+const { combatGear } = require('./equipment')
 
 const LOG_PATH = path.join(__dirname, '..', 'logs', 'hazards.jsonl')
 const HISTORY_MS = 15000
@@ -15,18 +16,20 @@ const NOT_A_DEATH = /has (made|completed|reached)|joined the game|left the game/
 // to logs/hazards.jsonl (git-ignored) for:
 //  - damage with no hostile mob near: health lost, air, in water/lava/on fire, blocks around, what it was doing
 //  - death: the server's death message ("MineBot drowned", "MineBot tried to swim in lava") and
-//    the last 15 s of health and air
+//    the last 15 s of health and air, and the weapon and armor it had (did it die fighting bare-handed?)
 // activity() names what the bot was doing.
 function attachHazardLog (bot, { activity = () => null, logPath = LOG_PATH } = {}) {
   let history = []
   let lastHealth = null
   let deathMessage = null
+  let gear = null // read while alive: on death the server empties the inventory
 
   bot.on('health', () => {
     if (!bot.entity) return
     const state = snapshot(bot, activity)
     history = history.filter(s => state.t - s.t < HISTORY_MS)
     history.push(state)
+    if (bot.health > 0 && bot.inventory) gear = combatGear(bot)
     if (lastHealth !== null && bot.health < lastHealth && bot.health > 0 && !mobNear(bot)) {
       write(logPath, { event: 'damage', lost: round(lastHealth - bot.health), ...state })
     }
@@ -48,7 +51,7 @@ function attachHazardLog (bot, { activity = () => null, logPath = LOG_PATH } = {
     setTimeout(() => {
       const cause = deathMessage && Date.now() - deathMessage.t < DEATH_MESSAGE_WINDOW_MS ? deathMessage.message : null
       deathMessage = null
-      write(logPath, { event: 'death', cause, ...state, history: recent })
+      write(logPath, { event: 'death', cause, ...state, gear, history: recent })
     }, DEATH_MESSAGE_WAIT_MS)
   })
 }
@@ -80,7 +83,7 @@ function snapshot (bot, activity) {
 }
 
 function mobNear (bot) {
-  return world.nearestEntity(bot, world.isHostile, MOB_NEAR) !== null
+  return world.nearestEntity(bot, e => world.isHostile(e) || world.isExplosive(e), MOB_NEAR) !== null
 }
 
 function write (logPath, { t, ...entry }) {

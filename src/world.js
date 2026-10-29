@@ -4,6 +4,9 @@
 const NEUTRAL = new Set(['enderman', 'zombified_piglin', 'piglin'])
 // Too dangerous or pointless to fight: always flee.
 const AVOID = new Set(['warden', 'creaking'])
+// Blow up next to whoever hits them: never fought hand to hand, only run from (a bow is fine).
+// In game the bot died three times attacking creepers.
+const EXPLOSIVE = new Set(['creeper'])
 // Hostile mobs that minecraft-data files under type 'mob' or 'animal'.
 const EXTRA_HOSTILE = new Set(['slime', 'magma_cube', 'phantom', 'hoglin'])
 // Hostiles that hurt from a distance, or blow up: getting away from them helps. Every other one
@@ -14,12 +17,16 @@ const KEEP_AWAY = new Set(['skeleton', 'stray', 'bogged', 'witch', 'pillager', '
 const BAD_FOOD = new Set(['rotten_flesh', 'spider_eye', 'poisonous_potato', 'pufferfish', 'suspicious_stew', 'chorus_fruit'])
 
 function isHostile (entity) {
-  if (NEUTRAL.has(entity.name) || AVOID.has(entity.name)) return false
+  if (NEUTRAL.has(entity.name) || AVOID.has(entity.name) || EXPLOSIVE.has(entity.name)) return false
   return entity.type === 'hostile' || EXTRA_HOSTILE.has(entity.name)
 }
 
 function isAvoided (entity) {
   return AVOID.has(entity.name)
+}
+
+function isExplosive (entity) {
+  return EXPLOSIVE.has(entity.name)
 }
 
 function isMelee (entity) {
@@ -78,4 +85,4 @@ function isEdible (name, registry) {
   return Boolean(registry.foodsByName[name]) && !BAD_FOOD.has(name)
 }
 
-module.exports = { isHostile, isAvoided, isMelee, isDroppedItem, isThrownBy, ownerEntity, nearestEntity, distanceTo, bestFood, isEdible }
+module.exports = { isHostile, isAvoided, isExplosive, isMelee, isDroppedItem, isThrownBy, ownerEntity, nearestEntity, distanceTo, bestFood, isEdible }

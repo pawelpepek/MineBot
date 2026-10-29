@@ -1,6 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert')
-const { selectBehavior, selectionKey, pickThreat, LOW_HEALTH, HUNGRY, REGEN_FOOD, MELEE_CLOSE, KEEP_FIGHTING, GUARD_RADIUS } = require('../src/tasks/selector')
+const { selectBehavior, selectionKey, pickThreat, LOW_HEALTH, HUNGRY, REGEN_FOOD, MELEE_CLOSE, KEEP_FIGHTING, GUARD_RADIUS, ARMORED } = require('../src/tasks/selector')
 
 const zombie = { id: 1, name: 'zombie' }
 const warden = { id: 2, name: 'warden' }
@@ -11,8 +11,11 @@ function state (overrides = {}) {
     health: 20,
     food: 20,
     hasFood: true,
+    armed: true,
+    armor: 15, // full iron
     danger: null,
     threat: null,
+    threatNearBot: true,
     threatClose: false,
     defending: null,
     fighting: false,
@@ -84,6 +87,28 @@ test('a fight at low health goes on while the mob stays near, so the bot does no
 test('at low health it runs from a skeleton or a creeper however close', () => {
   const skeleton = { id: 3, name: 'skeleton' }
   assert.deepStrictEqual(selectBehavior(state({ health: LOW_HEALTH, threat: skeleton, enemyMelee: false, enemyDistance: 2 })), { kind: 'FLEE', target: skeleton })
+})
+
+test('without armor it fights only a hand-to-hand mob already on it, and runs from archers', () => {
+  const skeleton = { id: 3, name: 'skeleton' }
+  const unarmored = { armor: ARMORED - 1, task }
+  assert.deepStrictEqual(selectBehavior(state({ ...unarmored, threat: zombie, enemyMelee: true, enemyDistance: MELEE_CLOSE - 1 })), { kind: 'DEFEND', target: zombie })
+  assert.strictEqual(selectBehavior(state({ ...unarmored, threat: zombie, enemyMelee: true, enemyDistance: MELEE_CLOSE + 1 })).kind, 'TASK', 'does not go looking for it')
+  assert.deepStrictEqual(selectBehavior(state({ ...unarmored, threat: skeleton, enemyMelee: false, enemyDistance: 6 })), { kind: 'FLEE', target: skeleton })
+  assert.strictEqual(selectBehavior(state({ armor: ARMORED, threat: zombie, enemyMelee: true, enemyDistance: 7 })).kind, 'DEFEND', 'armored: picks the fight')
+})
+
+test('without a weapon it runs from any mob near itself, even one already on it', () => {
+  const unarmed = { armed: false, threat: zombie, enemyMelee: true }
+  assert.deepStrictEqual(selectBehavior(state({ ...unarmed, enemyDistance: 1 })), { kind: 'FLEE', target: zombie })
+  assert.deepStrictEqual(selectBehavior(state({ ...unarmed, enemyDistance: 1, health: LOW_HEALTH })), { kind: 'FLEE', target: zombie }, 'no standing its ground with bare hands')
+})
+
+test('only a bot with a weapon and armor runs to help the owner', () => {
+  const ownersMob = { threat: zombie, threatNearBot: false, enemyMelee: true, enemyDistance: 12, task }
+  assert.deepStrictEqual(selectBehavior(state(ownersMob)), { kind: 'DEFEND', target: zombie })
+  assert.strictEqual(selectBehavior(state({ ...ownersMob, armed: false })).kind, 'TASK')
+  assert.strictEqual(selectBehavior(state({ ...ownersMob, armor: 0 })).kind, 'TASK')
 })
 
 test('a mob near the owner counts only while the bot is close enough to help', () => {

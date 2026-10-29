@@ -18,6 +18,7 @@ module.exports = {
   noFoodAnimals: 'Nie widzę w pobliżu zwierząt na jedzenie.',
   enemySpotted: mob => `Uwaga, ${mob}!`,
   enemyNearYou: mob => `Uwaga, ${mob} koło ciebie! Idę pomóc.`,
+  wontAttackCreeper: 'Creepera nie atakuję, wybuchnie. Mogę do niego strzelić z łuku.',
   fleeing: 'Uciekam!',
   nothingToFlee: 'Nie ma przed czym uciekać.',
   eating: 'Chwila, coś zjem.',

@@ -13,6 +13,18 @@ const WEAPON_RANK = Object.fromEntries([
   ['iron_axe', 2.5], ['diamond_axe', 3.5], ['netherite_axe', 4.5]
 ])
 
+// Armor points per piece (vanilla): head, torso, legs, feet. A full set of leather is 7, iron 15.
+const ARMOR_POINTS = {
+  leather: [1, 3, 2, 1],
+  golden: [2, 5, 3, 1],
+  copper: [2, 4, 3, 1],
+  chainmail: [2, 5, 4, 1],
+  turtle: [2, 0, 0, 0],
+  iron: [2, 6, 5, 2],
+  diamond: [3, 8, 6, 3],
+  netherite: [3, 8, 6, 3]
+}
+
 function armorSlotOf (name) {
   return Object.keys(ARMOR).find(slot => name.endsWith(ARMOR[slot])) ?? null
 }
@@ -41,6 +53,22 @@ function upgrades (items, worn) {
   const shield = items.find(item => item.name === 'shield')
   if (shield && !worn['off-hand']) plan.push({ item: shield, destination: 'off-hand' })
   return plan
+}
+
+// Armor points of what the bot wears; `worn` as in upgrades().
+function armorPoints (worn) {
+  let points = 0
+  for (const [index, slot] of Object.keys(ARMOR).entries()) {
+    const piece = worn[slot]
+    if (armorSlotOf(piece?.name ?? '') === slot) points += ARMOR_POINTS[piece.name.split('_')[0]]?.[index] ?? 0
+  }
+  return points
+}
+
+// What the bot fights with: its best sword or axe (name, or null) and the armor points it wears.
+// Decides whether it starts fights on its own (src/tasks/selector.js).
+function combatGear (bot) {
+  return { weapon: best(bot.inventory.items(), weaponRank)?.name ?? null, armor: armorPoints(wornItems(bot)) }
 }
 
 function wornItems (bot) {
@@ -81,4 +109,4 @@ function isGear (name) {
   return armorSlotOf(name) !== null || name === 'shield' || WEAPON_RANK[name] !== undefined
 }
 
-module.exports = { equipBestArmor, equipBestWeapon, upgrades, armorRank, weaponRank, armorSlotOf, isGear, wornItems, serialized }
+module.exports = { equipBestArmor, equipBestWeapon, upgrades, armorRank, weaponRank, armorPoints, combatGear, armorSlotOf, isGear, wornItems, serialized }

@@ -27,12 +27,14 @@ const { LeadHome } = require('../behaviors/leadHome')
 const { PickUp } = require('../behaviors/pickUp')
 const { describeActivity } = require('./status')
 const { MOBS, isHuntable } = require('../mobs')
+const { combatGear } = require('../equipment')
 
 const TICK_MS = 250
 const REFLEX_PAUSE_MS = 10000 // after "stój" the bot doesn't pick new fights for a while
 const THREAT_RADIUS_BOT = 8
 const THREAT_RADIUS_OWNER = 10
 const THREAT_CLOSE = 4
+const CREEPER_RADIUS = 8 // a creeper this close sends the bot away; it blows up at 3 and hurts up to ~6
 const TARGET_SEARCH_RADIUS = 16
 const HUNT_RADIUS = 32 // a named animal is looked for further than any hostile
 const SHOOT_RADIUS = 40 // a bow reaches further than a sword
@@ -127,12 +129,21 @@ class TaskManager {
     const threat = pickThreat({ nearBot, nearOwner, ownerDistance })
     const defending = this.running instanceof Attack && !this.running.done && !this.running.task ? this.running.target : null
     const enemy = defending ?? threat
+    // Once running from a creeper, it keeps running until Flee is done (far enough or time up),
+    // not just until the creeper is out of CREEPER_RADIUS.
+    const fleeingFrom = this.running instanceof Flee && !this.running.done && !this.running.task ? this.running.threat : null
+    const gear = combatGear(bot)
     return {
       health: bot.health,
       food: bot.food,
       hasFood: world.bestFood(bot) !== null,
-      danger: world.nearestEntity(bot, world.isAvoided, SAFE_DISTANCE),
+      armed: gear.weapon !== null,
+      armor: gear.armor,
+      danger: world.nearestEntity(bot, world.isAvoided, SAFE_DISTANCE) ??
+        world.nearestEntity(bot, world.isExplosive, CREEPER_RADIUS) ??
+        (fleeingFrom && world.isExplosive(fleeingFrom) ? fleeingFrom : null),
       threat,
+      threatNearBot: threat !== null && threat === nearBot,
       threatClose: threat !== null && world.distanceTo(bot, threat) < THREAT_CLOSE,
       enemyDistance: enemy ? world.distanceTo(bot, enemy) : null,
       enemyMelee: enemy ? world.isMelee(enemy) : false,
@@ -243,13 +254,17 @@ class TaskManager {
           say(target ? 'attacking' : 'noEnemies')
           return new Attack(ctx, target)
         }
+        if (mob === 'creeper') { // it would blow up in the bot's face; a bow is fine ("strzel do creepera")
+          say('wontAttackCreeper')
+          return new Attack(ctx, null)
+        }
         // "zabij świnkę", "atakuj szkieleta": that kind only, never a named one (src/mobs.js)
         const target = world.nearestEntity(bot, e => isHuntable(e, mob), HUNT_RADIUS)
         say(target ? 'huntingMob' : 'noSuchMob', MOBS[mob].label)
         return new Attack(ctx, target, { pickUpDrops: Boolean(MOBS[mob].food) })
       }
       case ACTIONS.FLEE: {
-        const threat = nearest(e => world.isHostile(e) || world.isAvoided(e))
+        const threat = nearest(e => world.isHostile(e) || world.isAvoided(e) || world.isExplosive(e))
         say(threat ? 'fleeing' : 'nothingToFlee')
         return new Flee(ctx, threat)
       }
@@ -271,7 +286,7 @@ class TaskManager {
         return new GoTo(ctx)
       case ACTIONS.SHOOT_BOW: {
         const { mob } = task.params
-        const target = mob ? world.nearestEntity(bot, e => isHuntable(e, mob), SHOOT_RADIUS) : world.nearestEntity(bot, world.isHostile, SHOOT_RADIUS)
+        const target = mob ? world.nearestEntity(bot, e => isHuntable(e, mob), SHOOT_RADIUS) : world.nearestEntity(bot, e => world.isHostile(e) || world.isExplosive(e), SHOOT_RADIUS)
         return new Shoot(ctx, target)
       }
       case ACTIONS.STORE:
