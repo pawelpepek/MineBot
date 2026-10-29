@@ -16,7 +16,7 @@ Everyone plays **Minecraft Java Edition**, so a plain vanilla server is enough â
 
 ### Hardware
 
-The server renders nothing, so GPU/VRAM doesn't matter (the server PC has only 2 GB VRAM, which limits only a game client run on the same machine). What counts:
+The server renders nothing, so GPU/VRAM doesn't matter (the server PC's GTX 1060 6 GB renders the player's game client, which runs on the same machine). What counts:
 
 | Resource | Need (a few players + the bot, vanilla) |
 |---|---|

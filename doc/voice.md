@@ -43,7 +43,7 @@ Latency budget from end of speech to reaction: Whisper ~1 s + Basal tens of ms. 
 
 ## Output: text to speech
 
-Audio plays from the speakers of the PC where the player sits (the bot PC). Mineflayer can't play custom sounds inside the game, so voice is plain system audio; the same reply is also sent to game chat.
+Audio plays from the speakers of the PC where the player sits (the server PC, where the voice service runs). Mineflayer can't play custom sounds inside the game, so voice is plain system audio; the same reply is also sent to game chat.
 
 | Option | Use | Cost |
 |---|---|---|
@@ -60,7 +60,7 @@ Audio plays from the speakers of the PC where the player sits (the bot PC). Mine
 Basal can only choose; generating anything new needs the LLM.
 
 1. **Curated list first.** `jokes.json` with a few dozen child-friendly jokes (Minecraft, creepers, zombies), each pre-recorded. On "opowiedz kawał" the bot picks one — instant, no GPU, full control over what a child hears. Basal can pick a joke matching the situation (night → zombies, mining → pickaxe).
-2. **LLM later.** Whisper → LLM (~4B) → Piper. The prompt can include the game state ("tell a short joke about running from a creeper right now").
+2. **LLM later.** Whisper → LLM → Piper. The prompt can include the game state ("tell a short joke about running from a creeper right now").
    - Latency ~2–3 s: start Piper on the first sentence while the LLM is still generating, and play a filler clip ("Hmm, znam jeden…") first.
    - Quality: small models' Polish humour is mediocre; Bielik likely beats Qwen in Polish — test both.
    - Safety: system prompt (jokes for children, no violence or swearing, max 3 sentences), a word filter and a length limit before TTS.

@@ -12,7 +12,7 @@ reach many more commands than Basal can hold. Agreed on in conversation in Octob
   the rest are reached through the LLM. (Which commands to move out was left open: measure first
   where their utterances go when they leave Basal's list, see [basal-experiments.md](basal-experiments.md).)
 - **Long tasks need plans.** "Zrób żelazną zbroję" is mine iron → smelt it → craft; "zabij smoka"
-  is dozens of steps across dimensions. A small local model (~4B) can't write such a plan in one
+  is dozens of steps across dimensions. A small local model (8–11B) can't write such a plan in one
   go, but it can make one small decision at a time.
 
 ## The idea
