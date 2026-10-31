@@ -2,7 +2,8 @@
 
 Runs on the PC with the player's microphone and speakers. Two listening modes (voice.mode):
   "always"        listens all the time and cuts speech into utterances by loudness (default)
-  "push-to-talk"  records only while voice.pushToTalkKey (default V) is held
+  "push-to-talk"  records only while voice.pushToTalkKey is held: a side mouse button by default
+                  ("mouse" either, "mouse4" back, "mouse5" forward) or a keyboard key (push_to_talk.py)
 Recognition (voice.recognizeOn):
   "here"  Whisper runs in this process
   "bot"   the audio goes to the bot's PC, where recognizer_service.py runs Whisper on the GPU
@@ -27,6 +28,7 @@ import soundfile as sf
 from websockets.asyncio.client import connect
 from websockets.exceptions import ConnectionClosed, InvalidStatus
 
+import push_to_talk
 from common import load_piper, load_voice_config, render_clip
 from segmenter import SpeechSegmenter
 from speech import MIN_SPEECH_S, WHISPER_RATE, to_whisper
@@ -58,7 +60,7 @@ class VoiceService:
         print(f"Microphone: {info['name']}")
 
         self.segmenter = SpeechSegmenter(self.rate, min_threshold=config["vadThreshold"])
-        self.recording = False  # push-to-talk key held
+        self.recording = False  # push-to-talk key or button held
         self.chunks = []
         self.mute_until = 0.0
         self.utterances = queue.Queue()
@@ -80,9 +82,9 @@ class VoiceService:
         if utterance is not None:
             self.utterances.put(utterance)
 
-    # --- push-to-talk (keyboard hook thread) ---
+    # --- push-to-talk (keyboard or mouse hook thread) ---
 
-    def on_key_down(self, _event):
+    def on_key_down(self):
         if self.recording:
             return  # key auto-repeat
         sd.stop()  # talking over the bot cuts it off
@@ -90,7 +92,7 @@ class VoiceService:
         self.chunks = []
         self.recording = True
 
-    def on_key_up(self, _event):
+    def on_key_up(self):
         if not self.recording:
             return
         self.recording = False
@@ -180,11 +182,9 @@ def main():
     stream.start()
     threading.Thread(target=service.process_forever, daemon=True).start()
     if service.mode == "push-to-talk":
-        import keyboard
         key = config["pushToTalkKey"]
-        keyboard.on_press_key(key, service.on_key_down)
-        keyboard.on_release_key(key, service.on_key_up)
-        print(f"Ready. Hold '{key.upper()}' and speak.")
+        push_to_talk.start(key, service.on_key_down, service.on_key_up)
+        print(f"Ready. Hold {push_to_talk.describe(key)} and speak.")
     else:
         print("Ready. Listening - just speak a command.")
     try:

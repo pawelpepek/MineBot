@@ -18,7 +18,7 @@ DEFAULTS = {
     "token": None,
     "port": 8765,
     "mode": "always",
-    "pushToTalkKey": "v",
+    "pushToTalkKey": "mouse",
     "vadThreshold": 0.0015,
     "recognizeOn": "here",
     "whisperModel": "small",

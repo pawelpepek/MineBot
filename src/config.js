@@ -16,7 +16,7 @@ const DEFAULTS = {
     token: null, // shared secret, required when remote
     port: 8765,
     mode: 'always',
-    pushToTalkKey: 'v',
+    pushToTalkKey: 'mouse', // 'mouse' (either side button), 'mouse4', 'mouse5' or a keyboard key
     vadThreshold: 0.0015,
     recognizeOn: 'here', // voice side: 'here' or 'bot' (send audio to the bot's PC, see recognizer_service.py)
     whisperModel: 'small',

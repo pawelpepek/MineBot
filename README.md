@@ -138,7 +138,7 @@ Settings in `config.json` → `voice`:
 | Key | Default | |
 |---|---|---|
 | `mode` | `"always"` | `"always"`: listens all the time; `"push-to-talk"`: only while `pushToTalkKey` is held (the bot then also says when it didn't understand) |
-| `pushToTalkKey` | `"v"` | key for push-to-talk mode |
+| `pushToTalkKey` | `"mouse"` | what to hold in push-to-talk mode: `"mouse"` either side mouse button, `"mouse4"` the back one, `"mouse5"` the forward one, or a keyboard key (`"v"`) |
 | `inputDevice` | `null` | microphone number or name from `mic_check.py`; `null` = system default |
 | `headphones` | `false` | `true` keeps listening while the bot talks; with `false` the mic is ignored then, so it doesn't hear itself from the speakers. Only with headphones — from speakers the bot would take its own replies for commands |
 | `vadThreshold` | `0.0015` | minimum loudness that counts as speech; raise it if the bot reacts to noise |

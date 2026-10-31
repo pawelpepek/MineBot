@@ -29,7 +29,7 @@
     "token": null,
     "port": 8765,
     "mode": "always",
-    "pushToTalkKey": "v",
+    "pushToTalkKey": "mouse",
     "vadThreshold": 0.0015,
     "whisperModel": "small",
     "whisperDevice": "auto",
