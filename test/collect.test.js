@@ -178,6 +178,43 @@ test('out of air on the way to a block, that block is given up', async () => {
   assert.strictEqual(bot.listenerCount('waterEmergency'), 0)
 })
 
+// Pathfinder resetting its path as 'stuck' while the bot is on the way to log x 0, standing at `spots`.
+function stuckBot (spots) {
+  const bot = woodBot()
+  const collect = bot.collectBlock.collect
+  bot.collectBlock.collect = target => {
+    if (target.position.x !== 0) return collect(target)
+    let cancelled = false
+    return new Promise((resolve, reject) => {
+      bot.collectBlock.cancelTask = async () => { cancelled = true; reject(new Error('Cancelled')) }
+      for (const spot of spots) {
+        bot.entity.position = spot
+        bot.emit('path_reset', 'stuck')
+      }
+      bot.collectBlock.cancelTask = async () => {}
+      if (!cancelled) collect(target).then(resolve) // it got there after all
+    })
+  }
+  return bot
+}
+
+test('stuck three times in one spot on the way to a block, that block is given up', async () => {
+  // Oct 31: the bot stood for minutes in a nook under the mine entrance, saying "mam już 6 z 64".
+  const nook = new Vec3(5, 64, 2)
+  const bot = stuckBot([nook, nook.offset(0.2, 0, 0), nook.offset(-0.2, 0, 0)])
+  const { said, task } = await run(bot, { resource: 'wood', count: 2 })
+  assert.deepStrictEqual(said, ['collecting:drewna', 'collected:2'])
+  assert.ok(task.failed.has('(0, 64, 0)'))
+  assert.strictEqual(bot.blockAt(new Vec3(0, 64, 0)).name, 'oak_log')
+  assert.strictEqual(bot.listenerCount('path_reset'), 0)
+})
+
+test('stuck now and then while getting somewhere, it keeps going', async () => {
+  const bot = stuckBot([new Vec3(5, 64, 2), new Vec3(8, 64, 2), new Vec3(11, 64, 2)])
+  const { task } = await run(bot, { resource: 'wood', count: 2 })
+  assert.ok(!task.failed.has('(0, 64, 0)'))
+})
+
 // Diamond ore: a vein of three at x 10–11, one more far away at x 20. The bot has a pickaxe.
 function oreBot () {
   const bot = woodBot({ logs: 0 })

@@ -21,6 +21,11 @@ class CompanionMovements extends Movements {
     this.digCost = 2
     this.allow1by1towers = true // jump and place dirt/cobblestone from the inventory under itself
     this.placeCost = 10
+    // No parkour jumps. Pathfinder trims a fresh path to where it thinks the bot already is, and a
+    // long jump fools it: below the mine entrance it planned a step up, then a jump over a pit,
+    // dropped the step, and the bot stood in the nook facing a node two blocks up, re-planning the
+    // same path for minutes (logs/stuck.log, Oct 31). Gaps get walked round, bridged or dug past.
+    this.allowParkour = false
     // what it bridges gaps, water and lava with (and pillars up): pathfinder's dirt and cobblestone,
     // cobbled deepslate — what mining below y 0 gives instead of cobblestone — and netherrack, the
     // block it would have in the Nether, where the lakes are lava
@@ -91,7 +96,6 @@ class FleeMovements extends CompanionMovements {
     this.canDig = false
     this.allow1by1towers = false
     this.scafoldingBlocks = []
-    this.allowParkour = false
     this.maxDropDown = 3
     this.infiniteLiquidDropdownDistance = false
     this.liquidCost = 30

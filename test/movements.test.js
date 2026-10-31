@@ -196,6 +196,55 @@ test('stock movements would have dug the vertical shaft', () => {
   }))
 })
 
+// The nook under the mine entrance of Oct 31 (logs/stuck.log), around the bot at (0, 0, 0): rows run
+// north to south, columns west to east. A step up to the east, a pit to the west, open above.
+const NOOK = [
+  { dy: -1, rows: ['.......', '#######', '#######', '##.####', '#..####', '#######', '#######'] },
+  { dy: 0, rows: ['.......', '######.', '#######', '##..###', '##.####', '#######', '#####..'] },
+  { dy: 1, rows: ['.......', '#####..', '#######', '##...##', '#######', '###...#', '##.....'] }
+]
+
+function nookBot () {
+  const blocks = new Map()
+  for (let x = -8; x <= 8; x++) {
+    for (let z = -8; z <= 8; z++) {
+      for (let y = -6; y <= 1; y++) {
+        const layer = NOOK.find(l => l.dy === y)
+        const inside = layer && Math.abs(x) <= 3 && Math.abs(z) <= 3
+        if (inside && layer.rows[z + 3][x + 3] === '.') continue
+        const block = Block.fromProperties('stone', {}, 0)
+        block.position = new Vec3(x, y, z)
+        blocks.set(`${x},${y},${z}`, block)
+      }
+    }
+  }
+  return fakeBot(blocks, name => pos => {
+    const block = Block.fromProperties(name, {}, 0)
+    block.position = pos
+    return block
+  })
+}
+
+function outOfNook (movements) {
+  return complete(new AStar(new Move(0, 0, 0, 0, 0), movements, new goals.GoalBlock(-4, 2, -3), 5000))
+}
+
+test('stock movements leave the mine nook by a parkour jump over the pit', () => {
+  // A step up east, then 3 blocks west and 1 up. Pathfinder dropped the step from the path, and
+  // the bot stood in the nook for minutes facing a node 2 blocks above it.
+  const result = outOfNook(new Movements(nookBot()))
+  assert.strictEqual(result.status, 'success')
+  assert.ok(result.path.some(node => node.parkour))
+})
+
+test('walking and mining movements never jump parkour: they walk round the pit', () => {
+  for (const movements of [new CompanionMovements(nookBot()), new MiningMovements(nookBot())]) {
+    const result = outOfNook(movements)
+    assert.strictEqual(result.status, 'success')
+    assert.ok(!result.path.some(node => node.parkour))
+  }
+})
+
 test('walks round instead of tunnelling when there is a way round', () => {
   // A hut with an open doorway: digging through its stone floor would also get out, but costs more.
   const result = findPath(new CompanionMovements(hutBot('oak_door')))

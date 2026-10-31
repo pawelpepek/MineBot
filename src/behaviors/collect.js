@@ -16,6 +16,8 @@ const VEIN_SEARCH = 12
 const VEIN_EXTRA = 12 // at most this many more blocks than asked for (the largest veins are ~10)
 const PREP_TREES = 24 // trees further than this aren't worth the walk for torches
 const PREP_COAL = 32
+const STUCK_RESETS = 3 // pathfinder gave up this many times on the same spot: the block is given up
+const STUCK_SPOT = 1 // "the same spot": within this many blocks of the last such reset
 
 // Mines a resource with mineflayer-collectblock until the bot holds the requested amount more
 // than when the task began, then finishes. One block at a time, so it can be interrupted
@@ -34,23 +36,43 @@ class Collect {
     this.target = null
     // Out of air or in lava on the way to a block: that block is given up, and the water handler
     // gets the bot out. Going back for it is how it drowned three times in one flooded corridor.
-    this.onWaterEmergency = () => {
-      if (!this.target) return
-      this.task.failed?.add(this.target.position.toString())
-      console.log(`Collect: giving up ${this.target.name} at ${this.target.position} (water emergency)`)
-      this.ctx.bot.collectBlock.cancelTask().catch(() => {})
+    this.onWaterEmergency = () => this.giveUpTarget('water emergency')
+    // Pathfinder resets a path when it reaches no node for 3.5 s, then plans the same one again.
+    // Under the mine entrance that went on for minutes, the bot standing in one nook with "6 z 64"
+    // (logs/stuck.log, Oct 31). After STUCK_RESETS of them in one spot the block is given up.
+    this.stuck = null // { at, count } for the current target
+    this.onPathReset = reason => {
+      if (reason !== 'stuck' || !this.target) return
+      const at = this.ctx.bot.entity.position.clone()
+      const same = this.stuck && this.stuck.at.distanceTo(at) <= STUCK_SPOT
+      this.stuck = { at, count: same ? this.stuck.count + 1 : 1 }
+      if (this.stuck.count >= STUCK_RESETS) this.giveUpTarget(`stuck at ${at.floored()}`)
     }
+  }
+
+  // Gives up the block it is on the way to: never tried again in this task.
+  giveUpTarget (why) {
+    if (!this.target) return
+    this.task.failed?.add(this.target.position.toString())
+    console.log(`Collect: giving up ${this.target.name} at ${this.target.position} (${why})`)
+    this.ctx.bot.collectBlock.cancelTask().catch(() => {})
   }
 
   start () {
     this.ctx.bot.on('waterEmergency', this.onWaterEmergency)
+    this.ctx.bot.on('path_reset', this.onPathReset)
     this.run()
       .catch(err => console.log(`Collect failed: ${err.message}`))
       .finally(() => {
-        this.ctx.bot.removeListener('waterEmergency', this.onWaterEmergency)
+        this.removeListeners()
         this.restoreMovements()
         this.done = true
       })
+  }
+
+  removeListeners () {
+    this.ctx.bot.removeListener('waterEmergency', this.onWaterEmergency)
+    this.ctx.bot.removeListener('path_reset', this.onPathReset)
   }
 
   async run () {
@@ -113,6 +135,7 @@ class Collect {
 
       movements.mining.allowedTargets = new Set([block.position.toString()])
       this.target = block
+      this.stuck = null
       try {
         await bot.collectBlock.collect(block)
         // collectblock quietly leaves a block alone when it won't break it (water or gravel next to
@@ -235,7 +258,7 @@ class Collect {
 
   stop () {
     this.stopped = true
-    this.ctx.bot.removeListener('waterEmergency', this.onWaterEmergency)
+    this.removeListeners()
     this.ctx.bot.collectBlock.cancelTask().catch(() => {})
     this.restoreMovements()
   }
