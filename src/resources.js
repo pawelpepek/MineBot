@@ -133,10 +133,12 @@ const NUMBER_WORDS = {
 }
 const MAX_COUNT = 64
 
-// How Whisper garbled numbers in the command log: "Wykop przez naście żelazo", "Znajdź szesnoście
-// żelazo", "Zbierz szef dziesiąt cztery drewna". Only spellings seen in game, so nothing else changes.
+// How Whisper garbled numbers in the command log: "Wykop przez naście żelazo", "przez nasie",
+// "przez gnaście", "przesnaść", "przezwaście", "Znajdź szesnoście żelazo", "Zbierz szef dziesiąt
+// cztery drewna". Only spellings seen in game, so nothing else changes ("przez nasz" was one too,
+// but it is also plain speech).
 const MISHEARD_NUMBERS = [
-  [/\bprzez ?n[ao]scie\b/g, 'szesnascie'],
+  [/\bprze[sz] ?(g?n[ao]s?c?ie|nasc|wascie)\b/g, 'szesnascie'],
   [/\b(\w+)noscie\b/g, '$1nascie'],
   [/\bszef ?dziesiat\b/g, 'szescdziesiat']
 ]

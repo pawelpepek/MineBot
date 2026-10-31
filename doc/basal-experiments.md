@@ -375,6 +375,46 @@ gear (FLEE 220, FIGHT 1) and with it fights 80 times, flees 38. The 110 "Uciekam
 without the hint — the rules fled for a reason there. Basal still matches the rules before every
 death: the deaths are a matter of how the bot flees, not when.
 
+## 8. Reading the count of a collect command
+
+Could Basal read "how many" better than `parseCount()` (`src/resources.js`), especially the counts
+Whisper garbles? 99 utterances (31.10): 67 collect commands from `logs/commands.jsonl` labelled by
+hand (58 with a count, 7 of them garbled "-naście" the parser misses: "przezwaście", "przez nasie",
+"przez gnaście", "przesnaście", "przesnaść", "przez nasz śelazo"), plus 32 written ones covering
+10–64 in words and digits. The state text from `stateFor()`.
+
+- **Two-stage:** the range first — none, 1–9, 10–19 ("-naście"), 20–29 … 50–59, 60–64, each label
+  listing its number words — then the number inside it, options "16 (szesnaście)". All range
+  questions in one request (~450 ms); confidence = range × number.
+- **Flat:** one question over none + 1…64 (~230 ms).
+
+| Question "Ile sztuk gracz kazał botowi zebrać?" | Parser | Two-stage | Flat |
+|---|---|---|---|
+| right (99) | **92** | 41 | 43 |
+| most sure 50% right | — | 32% | 54% |
+| at 0.6: sure & right / wrong | — | 21 / 41 | 8 / 6 |
+| right where the parser is wrong | — | 0 | 0 |
+
+"Gracz nie podał liczby" swallowed most counts with high confidence ("Wykop dwa diamenty." 0.97,
+"Wykop 45 kamienia." 0.88), like TALK pulled real commands away. Given the right range the number
+inside it was right in 85%. Without that option (the parser knows whether a count was said; 86
+utterances with one):
+
+| Two-stage, no "none" | "Ile sztuk gracz kazał botowi zebrać?" | "Jaką liczbę powiedział gracz?" |
+|---|---|---|
+| right | 55 (64%) | **65 (76%)** |
+| range right | 67% | 81% |
+| most sure 50% right | 93% | 98% |
+| at 0.6: sure & right / wrong | 18 / 1 | 49 / 1 |
+| right where the parser is wrong (7) | 0 | 0 |
+
+Asking for "the number the player said" instead of "how many to collect" helped, and Basal's
+confidence ranks well — but it is never right where the parser isn't: every garbled "-naście" went
+to 1 (range 1–9) or 15, "6,4" to 6, "szef dziesiąt cztery" to 14. Words it confused alone: six →
+15, eight → 10, trzynaście → 33, czternaście → 40, dwadzieścia pięć → 55; digits 32 → 22.
+**Not kept:** the parser is right in 79 of 86, and the garbled counts were cheaper to add to its
+`MISHEARD_NUMBERS` — 6 of the 7 ("przez nasz" is plain speech too), which makes it 98 of 99.
+
 ## Conclusions
 
 1. **One question over all commands ranks Basal's answers best.** Every split — categories,
@@ -387,5 +427,8 @@ death: the deaths are a matter of how the bot flees, not when.
 5. **The threshold is the open problem.** 0.6 means something different at 19 options than at
    26; `basal-calibrate` fits temperatures per option-count bucket (2–10, 11–26, 27–255) and needs
    a few hundred reviewed examples. The main question has 24 options now.
-6. **Labels from the rules measure harm, not gain.** A human-reviewed set from the logs is the next
+6. **Basal doesn't hear through Whisper's garbling.** In the commands and in the counts alike, a
+   word the parser can't read is one Basal can't either; the parser plus a list of seen
+   mishearings is cheaper.
+7. **Labels from the rules measure harm, not gain.** A human-reviewed set from the logs is the next
    step for every decision of this kind.
