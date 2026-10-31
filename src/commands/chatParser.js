@@ -5,6 +5,10 @@ const { parseMob } = require('../mobs')
 const { normalize } = require('./normalize')
 const { itemNames } = require('../itemNames')
 
+// Harvesting: a verb of gathering or tending, and the crops or the plot it is about.
+const HARVEST_VERBS = '(zbierz|zbieraj|pozbieraj|nazbieraj|zetnij|zznij|skos\\w*|wykop|nakop|obrob\\w*|obrabiaj|posadz|zasadz)'
+const CROP_WORDS = '(plon\\w*|grzad\\w*|zboz\\w*|pszenic\\w*|marchew\\w*|marchw\\w*|ziemniak\\w*|kartofl\\w*|burak\\w*|upraw\\w*)'
+
 // Polish keywords, matched on normalized text (lowercase, no diacritics), with optional parameters
 // (an object, or a function of the normalized text). Order matters: more specific phrases first
 // ("chodz tu" before "chodz").
@@ -17,6 +21,10 @@ const PATTERNS = [
   [ACTIONS.SET_CHEST, /\b(zapomnij|usun|skasuj)\w*\b.*\bskrzyn\w*\b/, { clear: true }],
   [ACTIONS.STORE, /\b(odloz|odkladaj|schowaj|wloz|wrzuc)\w*\b/, storeParams],
   [ACTIONS.SET_CHEST, /\b(tu|tutaj|to|ta|oto|ustaw\w*|zapamietaj)\b.*\bskrzyn\w*\b|\bskrzyn\w*\b.*\b(tu|tutaj|twoja)\b/],
+  // "zbierz plony", "pozbieraj jedzenie z grządek", "zbierz zboże i posiej", "obrób grządki" — before
+  // COLLECT, which "zbierz" would be. A crop word alone isn't enough: "daj mi pszenicę" is GIVE.
+  [ACTIONS.HARVEST, new RegExp(`\\b${HARVEST_VERBS}\\b.*\\b${CROP_WORDS}\\b|\\b${CROP_WORDS}\\b.*\\b${HARVEST_VERBS}\\b`)],
+  [ACTIONS.HARVEST, /\b(zniw\w*|posiej\w*|zasiej\w*|obsiej\w*)\b|\b(obrob\w*|obrabiaj)\b.*\bpol[aeu]\b/],
   [ACTIONS.COLLECT, /\b(zbierz|zbieraj|wykop|kop|nakop|wydobadz|zetnij|scinaj|narab|przynies|znajdz|szukaj|poszukaj|zdobadz|zdobywaj)\b/, collectParams],
   [ACTIONS.GIVE, /\b(daj|oddaj)\b/, giveParams],
   // "przetop żelazo", "upiecz mięso"; "zrób sztabki / węgiel drzewny / szkło" too — a furnace makes those

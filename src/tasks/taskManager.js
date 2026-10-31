@@ -10,6 +10,7 @@ const { Eat } = require('../behaviors/eat')
 const { UseBed } = require('../behaviors/useBed')
 const { SetSpawnPoint } = require('../behaviors/setSpawnPoint')
 const { Collect } = require('../behaviors/collect')
+const { Harvest } = require('../behaviors/harvest')
 const { Give } = require('../behaviors/give')
 const { EquipBest } = require('../behaviors/equipBest')
 const { ReportInventory } = require('../behaviors/reportInventory')
@@ -297,6 +298,8 @@ class TaskManager {
         say(target ? 'huntingFood' : 'noFoodAnimals')
         return new Attack(ctx, target, { pickUpDrops: true })
       }
+      case ACTIONS.HARVEST:
+        return new Harvest(ctx, task)
       case ACTIONS.GO_TO:
         return new GoTo(ctx)
       case ACTIONS.SHOOT_BOW: {

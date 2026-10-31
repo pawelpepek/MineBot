@@ -18,7 +18,7 @@ UNKNOWN or low confidence → the rules decide
 
 ## Current tree
 
-What Basal is asked today (`src/decision/basalOptions.js`): one main question with 24 options — 21 commands, two groups of look-alike commands and `UNKNOWN`. A group's own question is asked only when the main question picked it. There are no categories: grouping commands any other way measured worse (see [Rules](#rules)).
+What Basal is asked today (`src/decision/basalOptions.js`): one main question with 25 options — 22 commands, two groups of look-alike commands and `UNKNOWN`. A group's own question is asked only when the main question picked it. There are no categories: grouping commands any other way measured worse (see [Rules](#rules)).
 
 ```
 [1] „Co gracz każe zrobić botowi?”
@@ -35,6 +35,7 @@ What Basal is asked today (`src/decision/basalOptions.js`): one main question wi
 ├─ SHOOT_BOW
 ├─ PICK_UP
 ├─ COLLECT
+├─ HARVEST
 ├─ GIVE
 ├─ CRAFT
 ├─ SMELT
@@ -86,7 +87,7 @@ The original plan of categories and leaves (what is built and asked today is in 
 | `PLACES` | `SET_MINE`, `SET_HOME` (`clear` forgets it) |
 | `HOME` | `GO_HOME` (walks home and stays), `LEAD_HOME` (leads the player, waiting for them) |
 | `COMBAT` | `ATTACK_NEAREST`, `ATTACK_STRONGEST`, `DEFEND_PLAYER`, `SHOOT_BOW`, `FLEE` |
-| `FOOD` | `EAT`, `GIVE_FOOD`, `FIND_FOOD` |
+| `FOOD` | `EAT`, `GIVE_FOOD`, `FIND_FOOD`, `HARVEST` (ripe crops on farmland, replanted) |
 | `MINING` | `COLLECT(resource, count)`, `MINE_DOWN` |
 | `INVENTORY` | `PICK_UP`, `GIVE(resource)`, `REPORT_INVENTORY`, `EQUIP_BEST`, `DROP_ITEMS` |
 | `CRAFTING` | `CRAFT(item, count)`, `SMELT`, `PLACE` |
@@ -140,6 +141,8 @@ Both questions ride in the same `/v1/systemone` request as the tree classificati
 ## Autonomy is a separate tree
 
 The command tree answers "what did the player ask for?". Reacting to the situation without a command ("a zombie appeared", "health is low") is a different question — *should the current task be interrupted, and with what?* — with a different input (game state, no text). It uses its own Basal questions but the **same leaves**. The two must not be mixed into one tree.
+
+First step: shadow mode (`src/decision/situationShadow.js`). On game events Basal picks `FIGHT` / `FLEE` / `EAT` / `CARRY_ON` — the kinds `selectBehavior()` chooses between — from a Polish description of the state, and the pick is only logged next to the rules' choice in `logs/situations.jsonl`. Basal gets to act only after that log shows where it judges better than the rules ([plan.md](plan.md#stage-3--basal), [basal-experiments.md](basal-experiments.md#7-situations-shadow-mode)).
 
 ## Optimisation (later)
 

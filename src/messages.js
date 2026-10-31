@@ -91,6 +91,12 @@ module.exports = {
   smelted: (what, count) => `Gotowe: ${what} (${count}).`,
   smeltFailed: 'Nie udało się przetopić.',
   cantPlaceFurnace: 'Nie mam gdzie postawić pieca.',
+  harvesting: 'Idę zebrać plony.',
+  nothingRipe: 'Nic jeszcze nie dojrzało.',
+  noCrops: 'Nie widzę tu żadnych grządek.',
+  cantReachCrops: 'Nie mogę dojść do grządek.',
+  // "Zebrałem 23 pszenicy, posiałem 20."
+  harvested: (what, planted, missing) => `Zebrałem ${what}, posiałem ${planted}.` + (missing > 0 ? ` Zabrakło nasion na ${missing}.` : ''),
   whatToCraft: 'Co mam zrobić? Na przykład: zrób pochodnie.',
   cantPlaceTable: 'Nie mam gdzie postawić stołu rzemieślniczego.',
   craftFailed: 'Nie udało mi się tego zrobić.',

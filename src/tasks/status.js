@@ -1,6 +1,7 @@
 const { ACTIONS } = require('../actions')
 const { RESOURCES, ORE_GROUPS } = require('../resources')
 const { isHuntable } = require('../mobs')
+const { polishPlural } = require('../inventory')
 
 // Polish names of the mobs the bot meets most, in the nominative ("Walczę z potworem: szkielet.");
 // any other goes by its game name.
@@ -68,6 +69,12 @@ function describeTask (task, target) {
       const goal = params.count ?? resource.defaultCount
       const have = task.progress ?? 0
       return have > 0 ? `Szukam ${resource.label}, mam już ${have} z ${goal}.` : `Szukam ${resource.label}, potrzebuję ${goal}.`
+    }
+    case ACTIONS.HARVEST: {
+      const harvested = task.harvest?.harvested ?? 0
+      return harvested > 0
+        ? `Zbieram plony, zebrałem już ${harvested} ${polishPlural(harvested, ['roślinę', 'rośliny', 'roślin'])}.`
+        : 'Zbieram plony z grządek.'
     }
     case ACTIONS.COME_HERE: return 'Idę do ciebie.'
     case ACTIONS.ATTACK_NEAREST:

@@ -23,6 +23,7 @@ const OPTIONS = {
   // Collect, give and inventory questions say what sets them apart: "Kop 16 żelaza" was taken for
   // "ile masz żelaza?" (9 of 115 collects) until the labels did.
   [ACTIONS.COLLECT]: 'Idź i wykop albo zbierz surowiec, którego jeszcze nie masz: drewno, kamień, rudy, ziemię (np. "zbierz drewno", "wykop węgiel", "nakop andezytu", "wykop 10 miedzi", "przynieś mi złoto z kopalni")',
+  [ACTIONS.HARVEST]: 'Zbierz dojrzałe plony z grządek i posiej je od nowa: pszenicę, marchewki, ziemniaki, buraki (np. "zbierz plony", "pozbieraj jedzenie z grządek", "zbierz zboże i posiej", "obrób grządki")',
   [ACTIONS.GIVE]: 'Oddaj graczowi przedmioty, które już masz przy sobie (np. "daj mi drewno", "daj mi pochodnie", "oddaj wszystko", "oddaj mi to, co nazbierałeś")',
   [ACTIONS.CRAFT]: 'Zrób (scraftuj) przedmiot z tego, co masz (np. "zrób pochodnie", "zrób kilof", "zrób stół")',
   [ACTIONS.SMELT]: 'Przetop coś w piecu: rudę na sztabki, surowe mięso, drewno na węgiel drzewny (np. "przetop żelazo", "upiecz mięso", "zrób węgiel drzewny")',

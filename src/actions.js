@@ -10,6 +10,7 @@ const ACTIONS = Object.freeze({
   FLEE: 'FLEE',
   PICK_UP: 'PICK_UP',
   COLLECT: 'COLLECT',
+  HARVEST: 'HARVEST',
   GIVE: 'GIVE',
   CRAFT: 'CRAFT',
   EQUIP_BEST: 'EQUIP_BEST',

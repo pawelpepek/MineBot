@@ -102,4 +102,22 @@ class FleeMovements extends CompanionMovements {
   }
 }
 
-module.exports = { CompanionMovements, MiningMovements, FleeMovements, isHandOpenable }
+// Movements on a farm ("zbierz plony"): farmland turns back to dirt when something lands on it from
+// more than half a block, so no parkour jumps and no dropping down onto it (walking and stepping up
+// are fine). No digging, pillaring or bridging either: a dirt bridge over a water channel would
+// leave the crops around it dry. Swapped in by the Harvest behavior and back out afterwards.
+class FarmMovements extends CompanionMovements {
+  constructor (bot) {
+    super(bot)
+    this.canDig = false
+    this.allow1by1towers = false
+    this.scafoldingBlocks = []
+    this.farmland = bot.registry.blocksByName.farmland.id
+  }
+
+  getNeighbors (node) {
+    return super.getNeighbors(node).filter(move => move.y >= node.y || this.getBlock(move, 0, -1, 0).type !== this.farmland)
+  }
+}
+
+module.exports = { CompanionMovements, MiningMovements, FleeMovements, FarmMovements, isHandOpenable }
