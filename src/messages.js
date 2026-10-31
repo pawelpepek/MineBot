@@ -32,7 +32,7 @@ module.exports = {
   noDeathSpot: 'Nie pamiętam, żebym gdzieś zginął.',
   deathElsewhere: 'Zginąłem w innym wymiarze, tam nie dojdę.',
   goingForItems: 'Idę po swoje rzeczy.',
-  cantReachDeathSpot: 'Nie mogę dojść do miejsca, gdzie zginąłem.',
+  cantReachDeathSpot: at => `Nie mogę dojść do miejsca, gdzie zginąłem: ${at.x} ${at.y} ${at.z}.`,
   recovered: count => `Odzyskałem ${count} ${polishPlural(count, ['rzecz', 'rzeczy', 'rzeczy'])}.`,
   recoveredNothing: 'Nic tam nie znalazłem, rzeczy chyba zniknęły.',
   whatToCollect: 'Co mam zebrać? Na przykład: 16 żelaza.',

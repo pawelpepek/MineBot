@@ -230,7 +230,7 @@ A command cut in two by a pause still works: "Zbierz szesnaście" … "żelaza".
 | `tu jest twoja skrzynia`, `to jest twoja skrzynia` | the chest (or barrel) next to you becomes its own (`data/places.json`); `zapomnij skrzynię` forgets it |
 | `odłóż rzeczy do skrzyni`, `schowaj wszystko`, `włóż kamień do skrzyni` | walks to its chest and puts in what it gathered — not its gear, tools, food or torches, and plain blocks (cobblestone, dirt…) only with `wszystko`; a named item goes in alone. A full chest it reports |
 | `załóż zbroję`, `ubierz się` | puts on the best armor and shield it has and takes its best sword (or axe) in hand |
-| `wróć po rzeczy`, `idź po swoje rzeczy` | goes back to where it last died and picks up the items lying there, following ones that drift in water; after a death it tells you where it died (not after dying in lava or the void, where items are gone) |
+| `wróć po rzeczy`, `idź po swoje rzeczy` | goes back to where it died (the last 3 spots, newest first) and picks up the items lying there, following ones that drift in water; after a death it tells you where it died (not after dying in lava or the void, where items are gone) |
 | `tu jest kopalnia`, `ustaw wejście do kopalni tutaj` | remembers where you stand as the mine entrance (kept in `data/places.json`, so also after a restart); ores and stone are then mined from there — the bot walks to it first — instead of a new hole wherever it is. `zapomnij kopalnię` forgets it |
 | `tu jest dom`, `ustaw dom tutaj` | remembers where you stand as home (`data/places.json`, survives restarts); `zapomnij dom` forgets it |
 | `wróć do domu`, `idź do domu` | walks home on its own and waits there (the base mode becomes "stay" — `chodź` makes it follow you again) |

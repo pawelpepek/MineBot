@@ -11,18 +11,27 @@ const ITEM_TIMEOUT_MS = 12000
 const TOTAL_TIMEOUT_MS = 120000
 const POLL_MS = 200
 
-// "Wróć po rzeczy": walks back to where it last died and picks up the items lying around there,
-// nearest first, following each one while it drifts (in water they float up to the surface and
-// flow away). Picked-up armor goes back on by itself (the pickup hook in src/bot.js).
+// "Wróć po rzeczy": walks back to where it died (every spot it remembers, newest first,
+// src/deathSpot.js) and picks up the items lying around there, nearest first, following each one
+// while it drifts (in water they float up to the surface and flow away). Picked-up armor goes back
+// on by itself (the pickup hook in src/bot.js).
 // Never into a flooded cave: items with no air above them are left, and an item it runs out of air
 // going for is given up (in game it drowned again going back for what it lost when it drowned).
+// Fleeing or eating on the way stops it and the task manager starts it again later: that is a
+// pause, not a failure. In game every flee made it say "Nie mogę dojść…", then "Idę po swoje
+// rzeczy" again, a dozen times in two minutes (Oct 31). Spots done and items picked live on the task.
 class RecoverItems {
   constructor (ctx) {
     this.ctx = ctx
     this.done = false
     this.stopped = false
+    this.task = null // set by the task manager before start()
     this.picked = 0
-    this.onCollect = (collector) => { if (collector === ctx.bot.entity) this.picked++ }
+    this.onCollect = (collector) => {
+      if (collector !== ctx.bot.entity) return
+      this.picked++
+      if (this.task) this.task.picked = this.picked
+    }
     this.giveUpItem = false
     this.onWaterEmergency = () => { this.giveUpItem = true }
   }
@@ -39,27 +48,28 @@ class RecoverItems {
   }
 
   async run () {
-    const { bot, say } = this.ctx
-    const death = this.ctx.lastDeath
-    if (!death) return say('noDeathSpot')
-    if (death.lost) return say('itemsLost')
-    if (death.dimension !== botDimension(bot)) return say('deathElsewhere')
+    const { bot, say, deaths } = this.ctx
+    const spots = deaths?.all() ?? []
+    if (spots.length === 0) return say(this.ctx.lastDeath?.lost ? 'itemsLost' : 'noDeathSpot')
+    const here = spots.filter(spot => spot.dimension === botDimension(bot))
+    if (here.length === 0) return say('deathElsewhere')
 
-    say('goingForItems')
-    if (!await this.walkTo(death.position)) return say('cantReachDeathSpot')
-
+    const task = this.task ?? {}
+    this.picked = task.picked ?? 0
+    if (!task.announced) say('goingForItems')
+    task.announced = true
     bot.on('playerCollect', this.onCollect)
-    const until = Date.now() + TOTAL_TIMEOUT_MS
-    const tried = new Set()
-    while (!this.stopped && Date.now() < until) {
-      const item = this.nearestItem(death.position, tried)
-      if (!item) break
-      tried.add(item.id)
-      await this.fetch(item)
+    for (const spot of here) {
+      if (!await this.walkTo(spot.position)) {
+        if (this.stopped) return
+        say('cantReachDeathSpot', spot.position) // kept: it may be reachable another time
+        continue
+      }
+      await this.sweep(spot.position)
+      if (this.stopped) return
+      deaths.remove(spot) // what's left there now isn't worth another trip
     }
-    if (this.stopped) return
     bot.pathfinder.setGoal(null)
-    this.ctx.lastDeath = null // what's left there now isn't worth another trip
     say(this.picked > 0 ? 'recovered' : 'recoveredNothing', this.picked)
   }
 
@@ -71,10 +81,21 @@ class RecoverItems {
         await bot.pathfinder.goto(new goals.GoalNear(x, y, z, ARRIVE_DISTANCE))
         return true
       } catch (err) {
-        console.log(`Walking back to the death spot: ${err.message}`)
+        if (!this.stopped) console.log(`Walking back to the death spot: ${err.message}`)
       }
     }
     return false
+  }
+
+  async sweep (center) {
+    const until = Date.now() + TOTAL_TIMEOUT_MS
+    const tried = new Set()
+    while (!this.stopped && Date.now() < until) {
+      const item = this.nearestItem(center, tried)
+      if (!item) break
+      tried.add(item.id)
+      await this.fetch(item)
+    }
   }
 
   // Items around the death spot (and not wildly far from the bot), nearest to the bot first.
