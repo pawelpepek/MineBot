@@ -12,6 +12,7 @@ const { isLocatorReply } = require('./ownerLocator')
 const { ACTIONS } = require('./actions')
 const collectBlock = require('mineflayer-collectblock').plugin
 const { CompanionMovements, MiningMovements, FleeMovements } = require('./movements')
+const { fixPickaxeMaterials } = require('./blockData')
 const { attachDoorHandler } = require('./doors')
 const { attachWaterHandler } = require('./water')
 const { attachDoorUnstick } = require('./doorUnstick')
@@ -69,6 +70,7 @@ function createBot (config, voice = null) {
           console.log(`Item names: ${itemNames().entries.length} in Polish`)
         })
       }
+      fixPickaxeMaterials(bot.registry) // ores were dug at bare-hand speed (src/blockData.js)
       movements.companion = new CompanionMovements(bot)
       movements.mining = new MiningMovements(bot)
       movements.flee = new FleeMovements(bot)
