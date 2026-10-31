@@ -95,4 +95,4 @@ function describeTask (task, target) {
   }
 }
 
-module.exports = { describeActivity }
+module.exports = { describeActivity, mobName }

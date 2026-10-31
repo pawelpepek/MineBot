@@ -41,7 +41,8 @@
     "engine": "basal",
     "basalUrl": "http://127.0.0.1:8000",
     "basalModel": "Remek/basal-omni-pico",
-    "threshold": 0.6
+    "threshold": 0.6,
+    "shadowSituations": true
   },
   "llm": {
     "model": "qwen3:4b",

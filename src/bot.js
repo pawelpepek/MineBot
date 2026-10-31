@@ -4,6 +4,7 @@ const pvp = require('mineflayer-pvp').plugin
 const { createSay, tellHeard } = require('./chat')
 const { RuleDecider } = require('./decision/ruleDecider')
 const { BasalDecider } = require('./decision/basalDecider')
+const { SituationShadow } = require('./decision/situationShadow')
 const { TaskManager } = require('./tasks/taskManager')
 const { logCommand } = require('./commandLog')
 const { FragmentJoiner } = require('./commands/fragments')
@@ -50,6 +51,11 @@ function createBot (config, voice = null) {
   const movements = {} // companion (walking, no digging) and mining (Collect only), set on first spawn
   const ctx = { bot, owner: config.owner, say, movements, places } // shared with every behavior
   const tasks = new TaskManager(ctx)
+  // Basal judges situations too, for now only into logs/situations.jsonl next to the rules' decision
+  if (config.decision.engine === 'basal' && config.decision.shadowSituations) {
+    const shadow = new SituationShadow({ bot, owner: config.owner, url: config.decision.basalUrl, activity: () => tasks.describeWork() })
+    tasks.observer = (state, selection) => shadow.observe(state, selection)
+  }
   let firstSpawn = true
   let died = false
 

@@ -30,6 +30,7 @@ const DEFAULTS = {
     basalUrl: 'http://127.0.0.1:8000',
     basalModel: 'Remek/basal-omni-pico',
     threshold: 0.6, // below this Basal confidence the rules decide
+    shadowSituations: true, // ask Basal about game situations too and log its answer next to the rules' (logs/situations.jsonl)
     startBasal: true // without "roles": npm run play starts basal-serve when basal/.venv exists
   }
 }

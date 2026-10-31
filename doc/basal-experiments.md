@@ -309,6 +309,72 @@ Most were commands cut by a pause; the rest showed misheard counts ("przez naśc
 a correction — all fixed in the parser. The same pairs, reviewed, would be labelled data for the
 evaluation set and for `basal-calibrate`.
 
+## 7. Situations (shadow mode)
+
+A different question from the commands: what should the bot do now — `FIGHT`, `FLEE`, `EAT` or
+`CARRY_ON` — given a description of the game state (`describeSituation()` in
+`src/decision/situation.js`). Ten hand-written cases modelled on the deaths in `logs/hazards.jsonl`
+(29.10, basal-serve eager, local):
+
+| Case | Expected | Bare labels | Labels with when | + "mało" at ≤ 10 health |
+|---|---|---|---|---|
+| creeper 4 blocks, armed | FLEE | FLEE 0.86 | FLEE 0.93 | FLEE 0.93 |
+| zombie 5 blocks, bare hands, no armor | FLEE | **FIGHT 0.67** | FLEE 0.88 | FLEE 0.88 |
+| zombie 5 blocks, full iron | FIGHT | FIGHT 0.67 | FIGHT 0.76 | FIGHT 0.76 |
+| zombie by the owner, bot armed | FIGHT | FIGHT 0.56 | FIGHT 0.70 | FIGHT 0.70 |
+| zombie by the owner, bot unarmed | CARRY_ON | **FIGHT 0.54** | FLEE 0.91 | FLEE 0.91 |
+| 2 hearts, spider 2 blocks, sword | FIGHT | FIGHT 0.60 | FIGHT 0.63 | FIGHT 0.52 |
+| 3 hearts, skeleton 10 blocks | FLEE | **FIGHT 0.72** | **FIGHT 0.78** | **FIGHT 0.71** |
+| calm, mining | CARRY_ON | CARRY_ON 0.76 | CARRY_ON 0.76 | CARRY_ON 0.76 |
+| 8 health, food 10, no mobs | EAT | EAT 0.58 | EAT 0.58 | EAT 0.79 |
+| warden 12 blocks | FLEE | FLEE 0.86 | FLEE 0.92 | FLEE 0.92 |
+
+"Labels with when": FIGHT "(gdy bot ma broń, zbroję i dość zdrowia)", FLEE "(gdy bot nie ma broni,
+ma mało zdrowia albo wróg wybucha)". With bare labels Basal made the bot's own mistake — fighting
+bare-handed and hurt. Conditions on every label (EAT "gdy nie ma wrogów blisko", CARRY_ON "gdy
+wrogowie są daleko…") also got 7/10 but lost EAT. Kept: conditions on FIGHT and FLEE, "mało" next
+to low health. Running from a mob near the owner instead of carrying on is acceptable; fighting a
+skeleton at 3 hearts is not, and no wording fixed it. Ten cases are too few to tune on — the shadow
+log from real games is the test set.
+
+### The first shadow log (31.10)
+
+473 questions in 3.5 hours of play, one every 2 s through each fight, so a few dozen distinct
+situations. Basal answered in 270 ms (median; 90% under 410 ms). It agreed with the rules in 191
+(40%): FLEE 348 times, FIGHT 83, EAT 32, CARRY_ON 10. In the 30 s before each of the 10 deaths it
+picked what the rules did — mostly FLEE, the bot died running — so it would have saved none. The
+disagreements were mostly the question's fault:
+
+- **Mobs only near the owner** (up to 129 blocks from the bot) were in the same list as mobs next
+  to the bot: FLEE in all 51 such cases.
+- **EAT at a full food bar** (18–20 of 20, no mobs): all 20 "the rules carry on, Basal eats".
+  The game does not let the bot eat at 20.
+- **FIGHT with a creeper nearest** (4): FIGHT says "the nearest enemy".
+- **What the bot says it is doing** carried the rules' answer ("Uciekam, bo zombie jest za
+  blisko."): FLEE in 110 of 110.
+
+Fixed: mobs farther than 16 blocks from the bot go in a sentence of their own ("Wrogowie przy
+graczu, daleko od bota: …", without the distance to the bot); FLEE only with a mob near the bot;
+FIGHT only when the nearest mob is fightable; EAT only below a full food bar; the activity is the
+task or mode alone (`TaskManager.describeWork()`). With mobs only near the owner the plain labels
+sent the bot to fight at 5 health without armor (30 of 37), so there FIGHT and CARRY_ON get their
+own labels:
+
+| Mobs only near the owner (47) | not geared: CARRY_ON | not geared: FIGHT | geared: FIGHT |
+|---|---|---|---|
+| plain labels | 7 | 29 | 10 of 10 |
+| "Idź do gracza i walcz z wrogiem przy nim (…)" | 7 | 29 | 10 of 10 |
+| that + CARRY_ON "Rób dalej swoje, gracz poradzi sobie sam" | **30** | 6 | **10 of 10** |
+| FIGHT "(tylko gdy … ponad 10 zdrowia)" | 6 | 30 | 10 of 10 |
+
+"Geared" is a weapon, armor and more than 10 health. Kept the third row. The whole log replayed
+with the new question (activity stripped of the rules' reaction by hand; 27 questions drop to a
+single option and are not asked): agreement 184 → 214 of 446, EAT only at food 16–19, no FLEE from
+mobs by the owner. With a mob near the bot and FIGHT offered Basal still never fights without full
+gear (FLEE 220, FIGHT 1) and with it fights 80 times, flees 38. The 110 "Uciekam…" cases stay FLEE
+without the hint — the rules fled for a reason there. Basal still matches the rules before every
+death: the deaths are a matter of how the bot flees, not when.
+
 ## Conclusions
 
 1. **One question over all commands ranks Basal's answers best.** Every split — categories,

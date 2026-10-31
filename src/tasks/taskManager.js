@@ -54,6 +54,7 @@ class TaskManager {
     this.nextTaskId = 1
     this.timer = null
     this.waking = false
+    this.observer = null // (state, selection) on every tick: the shadow Basal (src/decision/situationShadow.js)
   }
 
   start () {
@@ -164,7 +165,13 @@ class TaskManager {
       if (this.running.done) this.finishRunning()
     }
 
-    const selection = selectBehavior(this.snapshot())
+    const state = this.snapshot()
+    const selection = selectBehavior(state)
+    try {
+      this.observer?.(state, selection)
+    } catch (err) {
+      console.log(`Observer failed: ${err.message}`)
+    }
     const key = selectionKey(selection)
     if (key === this.runningKey) return
 
@@ -215,6 +222,14 @@ class TaskManager {
       base: this.base,
       sleeping: this.ctx.bot.isSleeping
     })
+  }
+
+  // The task or mode alone, without the rules' fleeing, eating or fighting off a mob: the shadow
+  // Basal must not read the rules' answer in its question.
+  describeWork () {
+    const task = this.queue[0] ?? null
+    const target = this.selection?.kind === 'TASK' ? this.selection.target ?? this.running?.target : null
+    return describeActivity({ kind: task ? 'TASK' : null, task, target, base: this.base, sleeping: this.ctx.bot.isSleeping })
   }
 
   createBehavior (selection) {

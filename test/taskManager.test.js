@@ -167,3 +167,16 @@ test('a creeper is run from, even by an armed bot, and "atakuj creepera" is refu
   assert.ok(said.includes('wontAttackCreeper'))
   assert.strictEqual(bot.pvp.target, undefined)
 })
+
+test("the shadow Basal hears the task, not the rules' flight from a creeper", () => {
+  const bot = fakeBot()
+  const tasks = new TaskManager({ bot, owner: 'Owner', movements: {}, say () {} })
+  tasks.handle([{ action: ACTIONS.COME_HERE, params: {} }])
+  bot.entities[8] = { id: 8, name: 'creeper', type: 'hostile', isValid: true, position: new Vec3(5, 64, 0) }
+  tasks.tick()
+  assert.strictEqual(tasks.selection.kind, 'FLEE')
+  assert.match(tasks.describe(), /^Uciekam/)
+  assert.strictEqual(tasks.describeWork(), 'Idę do ciebie.')
+  tasks.stop()
+  assert.strictEqual(new TaskManager({ bot: fakeBot(), owner: 'Owner', say () {} }).describeWork(), 'Idę za tobą.')
+})
