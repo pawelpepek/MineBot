@@ -167,6 +167,33 @@ function attachWaterHandler (bot, { logPath = LOG_PATH, scaffold = [] } = {}) {
 // as text, one Y layer at a time from the bot's feet up (. empty, ~ water, L lava, # solid, o other
 // shape, @ the bot), so a trap can be read without a screenshot.
 function record (logPath, bot, reason) {
+  const { blocks, layers } = surroundings(bot)
+  const target = nearestBank(bot)
+  const { x, y, z } = bot.entity.position
+  const entry = {
+    ts: new Date().toISOString(),
+    kind: 'water',
+    reason,
+    bot: [x, y, z].map(n => Math.round(n * 100) / 100),
+    inWater: Boolean(bot.entity.isInWater),
+    air: airLevel(bot),
+    controls: { ...bot.controlState },
+    pathing: Boolean(bot.pathfinder?.isMoving()),
+    goal: bot.pathfinder?.goal?.constructor?.name ?? null,
+    bank: target ? [target.x, target.y, target.z] : null,
+    openAbove: openAbove(bot),
+    blocks,
+    layers
+  }
+  console.log(`Water: ${reason} at ${entry.bot}`)
+  try {
+    fs.mkdirSync(path.dirname(logPath), { recursive: true })
+    fs.appendFileSync(logPath, JSON.stringify(entry) + '\n')
+  } catch {}
+}
+
+// The blocks around the bot for a stuck.log entry: the names seen, and the layers as text.
+function surroundings (bot) {
   const feet = bot.entity.position.floored()
   const names = new Set()
   const layers = []
@@ -183,28 +210,7 @@ function record (logPath, bot, reason) {
     }
     layers.push({ dy, rows })
   }
-  const target = nearestBank(bot)
-  const { x, y, z } = bot.entity.position
-  const entry = {
-    ts: new Date().toISOString(),
-    kind: 'water',
-    reason,
-    bot: [x, y, z].map(n => Math.round(n * 100) / 100),
-    inWater: Boolean(bot.entity.isInWater),
-    air: airLevel(bot),
-    controls: { ...bot.controlState },
-    pathing: Boolean(bot.pathfinder?.isMoving()),
-    goal: bot.pathfinder?.goal?.constructor?.name ?? null,
-    bank: target ? [target.x, target.y, target.z] : null,
-    openAbove: openAbove(bot),
-    blocks: [...names],
-    layers
-  }
-  console.log(`Water: ${reason} at ${entry.bot}`)
-  try {
-    fs.mkdirSync(path.dirname(logPath), { recursive: true })
-    fs.appendFileSync(logPath, JSON.stringify(entry) + '\n')
-  } catch {}
+  return { blocks: [...names], layers }
 }
 
 function symbol (block) {
@@ -328,4 +334,4 @@ function isFree (block) {
   return block.boundingBox === 'empty' && !WET.has(block.name)
 }
 
-module.exports = { attachWaterHandler, nearestBank, airLevel, isDeepWaterAt, isSubmerged }
+module.exports = { attachWaterHandler, nearestBank, airLevel, isDeepWaterAt, isSubmerged, surroundings }

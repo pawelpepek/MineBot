@@ -13,6 +13,7 @@ const { execFileSync } = require('child_process')
 const crypto = require('crypto')
 const fs = require('fs')
 const os = require('os')
+const path = require('path')
 const { loadConfig, readRawConfig } = require('../src/config')
 const { hasTopology, topologyErrors, applyTopology, servicesFor, machinesInUse, findMachine, machineName } = require('../src/topology')
 const { ROOT, VOICE_PYTHON, BASAL_SERVE, Supervisor, startService } = require('./services')
@@ -41,17 +42,37 @@ process.on('SIGTERM', () => stopAll())
 function fail (message) {
   if (stopping) return
   console.log(`\x1b[31m${message}\x1b[0m`)
+  playLog?.write(`${new Date().toISOString()} ${message}\n`)
   stopAll(1)
+}
+
+// Every service line also goes to logs/play.log with the time, so a session can be read back
+// afterwards (pathfinder errors, what the bot said); the previous run's log is kept as play.1.log.
+const PLAY_LOG = path.join(ROOT, 'logs', 'play.log')
+let playLog = null
+
+function openPlayLog () {
+  try {
+    fs.mkdirSync(path.dirname(PLAY_LOG), { recursive: true })
+    if (fs.existsSync(PLAY_LOG)) fs.renameSync(PLAY_LOG, PLAY_LOG.replace(/\.log$/, '.1.log'))
+    playLog = fs.createWriteStream(PLAY_LOG)
+    playLog.on('error', () => { playLog = null }) // logging must never stop the bot
+  } catch {}
+}
+
+function logLine (text) {
+  console.log(text)
+  playLog?.write(`${new Date().toISOString()} ${text}\n`)
 }
 
 // Output and exits of one PC's services, local or reported by an agent.
 function reporter (prefix) {
   return {
-    onLine: (name, line) => console.log(`[${prefix(name)}] ${line}`),
+    onLine: (name, line) => logLine(`[${prefix(name)}] ${line}`),
     onExit: (name, code, critical) => {
-      console.log(`[${prefix(name)}] exited (${code})`)
+      logLine(`[${prefix(name)}] exited (${code})`)
       if (critical) stopAll()
-      else if (!stopping && code !== 0) console.log(`[${prefix(name)}] MineBot keeps running without ${name}; restart npm run play to get it back`)
+      else if (!stopping && code !== 0) logLine(`[${prefix(name)}] MineBot keeps running without ${name}; restart npm run play to get it back`)
     }
   }
 }
@@ -225,6 +246,7 @@ async function severalPcs (raw) {
 }
 
 async function main () {
+  if (!setupOnly) openPlayLog()
   const raw = readRawConfig()
   if (hasTopology(raw)) await severalPcs(raw)
   else if (setupOnly) console.log('npm run setup needs "machines" and "roles" in config.json - see config.example.json.')
