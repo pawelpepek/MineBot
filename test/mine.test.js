@@ -152,3 +152,29 @@ test('the mine commands', () => {
   assert.strictEqual(parseCommand('wykop żelazo w kopalni').action, ACTIONS.COLLECT)
   assert.strictEqual(parseCommand('nie, tu nie ma kopalni'), null)
 })
+
+test('with a mine shown, iron right by the bot is mined where it is; the rest comes from the mine', async () => {
+  const places = new Places(placesFile())
+  places.set('mine', MINE, 'overworld')
+  const { bot, mined, walked } = stoneBot()
+  bot.inventory.items().push({ name: 'iron_pickaxe', count: 1 }, { name: 'torch', count: 16 })
+  const ore = (x, y) => Object.assign(Block.fromProperties('iron_ore', {}, 0), { position: new Vec3(x, y, 0) })
+  const world = [ore(2, 61), ore(3, 61), ore(101, 30)] // two beside the bot (at 0 64 0), one in the mine
+  bot.blockAt = pos => world.find(b => b.position.equals(pos)) ?? Object.assign(Block.fromProperties('air', {}, 0), { position: pos })
+  bot.findBlocks = ({ matching, maxDistance, point }) => {
+    const from = point ?? bot.entity.position
+    return world.filter(b => matching.includes(b.type) && b.position.distanceTo(from) <= maxDistance)
+      .map(b => b.position).sort((a, b) => a.distanceTo(from) - b.distanceTo(from))
+  }
+  bot.collectBlock.collect = async target => {
+    world.splice(world.findIndex(b => b.position.equals(target.position)), 1)
+    mined.push(target.position.x)
+    bot.entity.position = target.position.clone()
+    bot.inventory.items().push({ name: 'raw_iron', count: 1 })
+  }
+  const said = await collect(bot, places, { resource: 'iron', count: 3 })
+  assert.deepStrictEqual(walked, [], 'no walk to the mine first')
+  assert.deepStrictEqual(mined, [2, 3, 101])
+  assert.ok(!said.includes('goingToMine'))
+  assert.strictEqual(said.at(-1), 'collected')
+})

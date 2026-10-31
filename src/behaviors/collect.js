@@ -10,6 +10,7 @@ const SEARCH_RADIUS = 32
 const MINE_RADIUS = 64 // ore in a mine lies deeper than 32 blocks from its entrance (iron peaks at y 16, diamonds below 0)
 const TREE_LEAVES_REACH = 3 // natural leaves this close to a log mean it's a tree, not a house wall
 const AT_MINE = 8 // closer to the mine entrance than this, the bot is already there
+const ORE_NEARBY = 8 // ore this close to the bot is mined where it is, even with a mine shown
 const VEIN_REACH = 2 // an ore this close to one it mined belongs to the same vein
 const VEIN_SEARCH = 12
 const VEIN_EXTRA = 12 // at most this many more blocks than asked for (the largest veins are ~10)
@@ -21,7 +22,9 @@ const PREP_COAL = 32
 // between blocks; progress lives on the task, so a resumed task continues the count.
 // Ores and stone, when the player has shown a mine ("tu jest kopalnia"), are mined from there:
 // the bot walks to the entrance and takes the blocks nearest to it, instead of digging a new hole
-// where it stands (one such hole kept flooding).
+// where it stands (one such hole kept flooding). Ore within ORE_NEARBY of the bot comes first,
+// though: walking to the mine with iron right beside it is a waste (asked for in game). Not stone,
+// which is beside it almost everywhere.
 class Collect {
   constructor (ctx, task) {
     this.ctx = ctx
@@ -74,7 +77,7 @@ class Collect {
     if (resource.underground) await this.prepareTorches()
     if (this.stopped) return
     const mine = resource.underground ? this.mine() : null
-    if (mine && bot.entity.position.distanceTo(mine) > AT_MINE) {
+    if (mine && bot.entity.position.distanceTo(mine) > AT_MINE && !this.oreNearby(resource, failed)) {
       say('goingToMine')
       try {
         await bot.pathfinder.goto(new goals.GoalNear(mine.x, mine.y, mine.z, 2))
@@ -138,12 +141,22 @@ class Collect {
 
   // The blocks nearest to the mine entrance, or to the bot without one. A mine runs deeper than
   // SEARCH_RADIUS from its entrance, so when nothing is left there the search widens, and then
-  // continues around the bot, which by now stands far from the entrance.
+  // continues around the bot, which by now stands far from the entrance. Ore right by the bot
+  // comes before the mine.
   nextTarget (resource, failed, mine = null) {
-    const { bot } = this.ctx
     const searches = mine
       ? [{ point: mine, maxDistance: MINE_RADIUS }, { point: undefined, maxDistance: MINE_RADIUS }]
       : [{ point: undefined, maxDistance: SEARCH_RADIUS }, { point: undefined, maxDistance: MINE_RADIUS }]
+    if (mine && resource.ore) searches.unshift({ point: undefined, maxDistance: ORE_NEARBY })
+    return this.firstUsable(resource, failed, searches)
+  }
+
+  oreNearby (resource, failed) {
+    return resource.ore && this.firstUsable(resource, failed, [{ point: undefined, maxDistance: ORE_NEARBY }]) !== null
+  }
+
+  firstUsable (resource, failed, searches) {
+    const { bot } = this.ctx
     for (const search of searches) {
       for (const position of bot.findBlocks({ matching: resource.blockIds, count: 64, ...search })) {
         if (failed.has(position.toString())) continue
