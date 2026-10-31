@@ -25,7 +25,7 @@ How MineBot is put together: processes, layers, the task queue and the resource 
 
 ## Machines
 
-The parts run on two PCs, and which part runs where changes with the hardware (e.g. Whisper and Basal moving to the server PC once it has a new GPU, so the bot PC's whole GPU goes to the LLM). So `config.json` names the PCs and assigns roles, and everything else follows:
+The parts run on two PCs, and which part runs where changes with the hardware (e.g. Whisper moving to the server PC's GTX 1060 to leave the bot PC's GPU to Basal and the LLM). So `config.json` names the PCs and assigns roles, and everything else follows:
 
 ```json
 "machines": { "pc1": { "name": "Komputer 1", "host": "192.168.1.20" }, "pc2": { "name": "Komputer 2", "host": "192.168.1.21" } },
@@ -98,9 +98,9 @@ Decided in Oct 2026; nothing is implemented yet (stage 4).
 
 **Local only.** The LLM runs in Ollama on the bot PC. A cloud API (Claude) was considered — much better planning and Polish than a local 8B, and cheap — but rejected for privacy: listening is always on, so ordinary conversation in the room gets transcribed, Basal doesn't match it to a command, and exactly that text would be the LLM's input. Today nothing leaves the LAN, and it stays that way. Running Claude Code through a shell was rejected as well: seconds of start-up per call, and it is an agent with shell access while its prompt would carry game chat that other players write. The LLM sits behind one interface, so the backend stays swappable and local models can be compared on the same test set.
 
-**Model.** Ollama on the RTX 3060, Q4_K_M, `num_ctx` 2048–4096. Free VRAM with the Minecraft client running is ~6–7 GB (12 GB − desktop ~0.75 − Basal 1.6 − Whisper 1 − Minecraft ~2–3 − Ollama overhead); an 8B Q4 model takes ~5 GB plus ~0.5 GB of KV cache, which leaves ~0.5–1.5 GB. On overflow Windows spills into system RAM rather than failing, and both the LLM and the game slow down. So: **~4B by default, 8B if a measurement holds** — play a few minutes with Minecraft, Basal, Whisper and Ollama running and check `nvidia-smi` at the worst moment; at least ~0.5 GB must stay free. Candidates to compare: Qwen3 (4B/8B) for planning, Bielik for Polish speech. If it's tight: a lower render distance, Q4_K_S or a 7B model.
+**Model.** Ollama on the RTX 3060, Q4_K_M, `num_ctx` 2048–4096. The Minecraft client runs on the server PC, not here, so the 3060 is shared only with Basal and Whisper: ~7.5 GB free for the model and its KV cache (12 GB − desktop ~0.75 − Basal up to 1.9 − Whisper 1 − Ollama overhead and margin ~0.8), ~8.5 GB once Whisper moves to the server PC. An 8B Q4 model takes ~5.5–6 GB with KV cache, an 11–12B one ~7.5–8 GB, a 14B one ~9.5–10 GB. On overflow Windows spills into system RAM rather than failing, and everything on the GPU slows down. So: **8B by default; 11–12B once Whisper has moved and a measurement holds** — run Basal, Whisper and Ollama together and check `nvidia-smi` at the worst moment; at least ~0.5 GB must stay free. 14B doesn't fit. Candidates to compare on the same commands: Qwen3 8B for planning, Bielik 11B for Polish (~1.4× slower per token). The LLM also shares GPU time with Basal: measure Basal's latency while the LLM generates.
 
-**Hardware.** No second GPU is needed: the 3060 holds everything. A Pascal card (GTX 10xx) can't take Basal — the PyTorch build in `basal/.venv` (cu128) has no sm_61 kernels and Pascal has no bf16 — and NVIDIA's 580 driver branch is the last for Pascal, which would hold back the 3060 sharing a PC with it. A Pascal card could run the LLM (Ollama supports it) and keep it off the game's GPU; reconsider only if measurements show the LLM hurting the game. Whisper runs on GTX 10xx with `int8` (`voice/speech.py` falls back to it).
+**Hardware.** The server PC has a GTX 1060 6 GB (Pascal, compute capability 6.1) that also renders the player's game. Basal runs on it with PyTorch cu126 and `--dtype float16` (~1.6–1.9 GB), but at ~630–800 ms per command against ~160 ms on the 3060, so it stays on the 3060 ([basal-experiments.md](basal-experiments.md#9-on-a-gtx-1060-6-gb)). Whisper runs on GTX 10xx with `int8` (`voice/speech.py` falls back to it) and is the part worth moving there: it frees ~1 GB on the 3060 for the LLM, at an estimated ~0.1–0.3 s more per command (not measured yet).
 
 **Agent loop** for commands that need several steps ("zrób mi kilof"). The design has since grown into a recursive planner with plans in files that can be put aside and resumed — [agent.md](agent.md); the loop below is its core:
 
@@ -125,26 +125,29 @@ Build order: first the single-call fallback (one request → scenario), which br
 ## Environment
 
 - **Minecraft server** — a separate PC on the LAN, vanilla Java, `online-mode=false` (the bot has no Microsoft account; the server is never exposed to the internet), port 25565/TCP open for the private network. Pinned to 1.21.11 (requires Java 21). Everyone plays Java Edition. Details and setup: [server.md](server.md).
-- **Bot PC** — RTX 3060 12 GB (compute capability 8.6), i5-11400F 6C/12T, 16 GB RAM. It also runs the Minecraft client the player uses, so the microphone and speakers are here.
+- **Server PC** — also the player's PC: the Minecraft client, microphone and speakers are here. GTX 1060 6 GB (compute capability 6.1), 16 GB RAM.
+- **Bot PC** — RTX 3060 12 GB (compute capability 8.6), i5-11400F 6C/12T, 16 GB RAM. Runs the bot and the models; nobody plays on it.
 
 ## Resource budget
 
-Estimates; verify with `nvidia-smi` and Task Manager once things run together.
+Estimates unless marked measured; verify with `nvidia-smi` and Task Manager once things run together.
 
 | Where | Component | Estimate |
 |---|---|---|
-| GPU (12 GB) | Minecraft client | ~2 GB (spikes +0.5–1 GB with high render distance) |
-| | basal-omni-pico (eager) | ~1.6 GB (basal-1.5-mini in `fast-nocompile` took ~8 GB) |
-| | LLM ~4B, Q4 (later) | ~3–4 GB (8B Q4: ~5.5–6 GB with KV cache) |
-| CPU / RAM (16 GB) | Windows + browser | ~4 GB |
-| | Minecraft client | ~4 GB |
-| | Whisper small (int8_float16, GPU) | ~1 GB VRAM, ~0.12 s per short command |
+| Bot PC GPU (12 GB) | Windows desktop | ~0.75 GB |
+| | basal-omni-pico (eager) | ~1.6 GB, up to 1.9 GB while answering (basal-1.5-mini in `fast-nocompile` took ~8 GB) |
+| | Whisper small (int8_float16) | ~1 GB, ~0.12 s per short command (measured) |
+| | LLM 8B Q4 (later) | ~5.5–6 GB with KV cache (11–12B Q4: ~7.5–8 GB) |
+| Bot PC RAM (16 GB) | Windows + browser | ~4 GB |
 | | `basal-serve` process | ~1–2 GB |
 | | Bot (Node.js) | ~0.2 GB |
+| Server PC GPU (6 GB) | Minecraft client | ~1.3–1.4 GB idle (measured), spikes with high render distance |
+| | Whisper small (int8), if moved | ~1 GB (not measured) |
+| Server PC RAM (16 GB) | Minecraft server (`-Xmx3G`) + client | ~7 GB |
 
 Decisions:
 
 - **Basal on GPU.** On CPU a decision takes ~0.5–2 s — too slow for combat. `fast` mode needs sm80+; if it doesn't run on Windows, use WSL2 or `llamacpp` mode.
 - **Whisper on the GPU** (changed from CPU after the first in-game test: ~1.3 s per command on the CPU felt too slow, the GPU takes ~0.12 s). The Minecraft client runs on the player's PC in our setup, so the bot PC's 12 GB VRAM has room. `large-v3-turbo` (~0.28 s) remains an option if accuracy is too poor.
-- **LLM ~4B, 8B Q4 if measured headroom allows; 11B+ does not fit.** Local only — see [LLM](#llm).
+- **LLM 8B Q4; 11–12B Q4 once Whisper moves to the server PC and a measurement holds; 14B+ does not fit.** Local only — see [LLM](#llm).
 - **RAM is the tighter limit.** Don't run the Minecraft server on the bot PC.

@@ -415,6 +415,25 @@ to 1 (range 1–9) or 15, "6,4" to 6, "szef dziesiąt cztery" to 14. Words it co
 **Not kept:** the parser is right in 79 of 86, and the garbled counts were cheaper to add to its
 `MISHEARD_NUMBERS` — 6 of the 7 ("przez nasz" is plain speech too), which makes it 98 of 99.
 
+## 9. On a GTX 1060 6 GB
+
+Could Basal move to the server PC, which got a GTX 1060 6 GB (Pascal, compute capability 6.1)? Same
+`basal` 2.4.0 in `eager` mode, but PyTorch 2.11 **cu126** (its arch list includes `sm_61`),
+Minecraft client and server running (game idle, ~1.3–1.4 GB VRAM before Basal). 18 commands × 3
+rounds through the bot's own `askBasal` (main question, plus a group question where one was picked).
+
+| `--dtype` | VRAM after load | Peak while asking | Per command (median / p90) |
+|---|---|---|---|
+| default (bf16, emulated on Pascal) | +1.6 GB | +1.9 GB | 828 / 1034 ms |
+| float32 | +2.9 GB | +3.2 GB | 630 / 788 ms |
+| **float16** | **+1.6 GB** | **+1.9 GB** | **634 / 784 ms** |
+
+fp16 picked the same option as bf16 for all 18 commands, confidences within 0.01. On the RTX 3060
+the same command takes ~160 ms, so the GTX 1060 is ~4–5× slower even at its best dtype; a group
+question adds ~160 ms on top. It fits the bot's 1.5 s timeout, but with the game rendering it would
+only get slower. **Better kept on the RTX 3060.** If it ever runs on Pascal, pass
+`--dtype float16`.
+
 ## Conclusions
 
 1. **One question over all commands ranks Basal's answers best.** Every split — categories,

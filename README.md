@@ -34,7 +34,7 @@ Principle: **the model decides, the code executes.** Models only pick from a clo
 | Decisions | command classification, reacting to the situation | [basal-omni-pico](https://huggingface.co/Remek/basal-omni-pico) (0.8B, PL/EN) via `basal-serve` |
 | Speech in | voice → text | Whisper (`faster-whisper`, `small`, CPU) |
 | Speech out | bot replies | pre-recorded clips, Piper TTS |
-| LLM (later) | unclear and compound commands, jokes | ~4B model (e.g. Bielik 4.5B / Qwen 4B) via Ollama |
+| LLM (later) | unclear and compound commands, jokes | 8–11B model (e.g. Qwen3 8B / Bielik 11B) via Ollama |
 
 ## Documentation
 
