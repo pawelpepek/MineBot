@@ -52,6 +52,7 @@ class LeadHome {
     const { x, y, z } = this.home.position
     if (bot.entity.position.distanceTo(new Vec3(x + 0.5, y, z + 0.5)) <= ARRIVE_DISTANCE + 1) {
       this.ctx.say('homeReached')
+      this.arrivedHome = true // then it puts its things into the chest by the home
       this.done = true
       return
     }

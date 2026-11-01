@@ -19,6 +19,9 @@ const PREP_TREES = 24 // trees further than this aren't worth the walk for torch
 const PREP_COAL = 32
 const STUCK_RESETS = 3 // pathfinder gave up this many times on the same spot: the block is given up
 const STUCK_SPOT = 1 // "the same spot": within this many blocks of the last such reset
+// One block may take this long, walking and digging to it included. In game the bot went for coal
+// 10 blocks below it and was still at it 6 minutes later, silently (Nov 1).
+const TARGET_TIMEOUT_MS = 120000
 
 // Mines a resource with mineflayer-collectblock until the bot holds the requested amount more
 // than when the task began, then finishes. One block at a time, so it can be interrupted
@@ -42,26 +45,45 @@ class Collect {
     // Under the mine entrance that went on for minutes, the bot standing in one nook with "6 z 64"
     // (logs/stuck.log, Oct 31). After STUCK_RESETS of them in one spot the block is given up.
     this.stuck = null // { at, count } for the current target
+    this.resets = {} // why pathfinder reset its path, per reason, for the current target (for the log)
+    this.walking = false // on the way to the mine: no target yet, but it can get stuck all the same
     this.onPathReset = reason => {
-      if (reason !== 'stuck' || !this.target) return
+      this.resets[reason] = (this.resets[reason] ?? 0) + 1
+      if (reason !== 'stuck' || (!this.target && !this.walking)) return
       const at = this.ctx.bot.entity.position.clone()
       const same = this.stuck && this.stuck.at.distanceTo(at) <= STUCK_SPOT
       this.stuck = { at, count: same ? this.stuck.count + 1 : 1 }
-      if (this.stuck.count >= STUCK_RESETS) this.giveUpTarget(`stuck at ${at.floored()}`)
+      if (this.stuck.count < STUCK_RESETS) return
+      if (this.target) this.giveUpTarget(`stuck at ${at.floored()}`)
+      else this.ctx.bot.pathfinder.setGoal(null) // goto() rejects: "Nie mogę dojść do kopalni."
     }
+    this.nested = null // the collect for torch materials, while it runs (prepareTorches)
   }
 
   // Gives up the block it is on the way to: never tried again in this task.
   giveUpTarget (why) {
     if (!this.target) return
     this.task.failed?.add(this.target.position.toString())
-    console.log(`Collect: giving up ${this.target.name} at ${this.target.position} (${why})`)
+    console.log(`Collect: giving up ${this.target.name} at ${this.target.position} (${why}; path resets: ${JSON.stringify(this.resets)})`)
     this.ctx.bot.collectBlock.cancelTask().catch(() => {})
   }
 
-  start () {
+  // Called every tick by the task manager: a block that takes too long is given up.
+  update () {
+    if (this.target && Date.now() - this.targetSince > TARGET_TIMEOUT_MS) {
+      this.giveUpTarget(`no block after ${TARGET_TIMEOUT_MS / 1000} s`)
+      this.targetSince = Date.now() // once per timeout: the cancel ends the collect of this block
+    }
+    this.nested?.update?.()
+  }
+
+  addListeners () {
     this.ctx.bot.on('waterEmergency', this.onWaterEmergency)
     this.ctx.bot.on('path_reset', this.onPathReset)
+  }
+
+  start () {
+    this.addListeners()
     this.run()
       .catch(err => console.log(`Collect failed: ${err.message}`))
       .finally(() => {
@@ -102,12 +124,16 @@ class Collect {
     const mine = resource.underground ? this.mine() : null
     if (mine && bot.entity.position.distanceTo(mine) > AT_MINE && !this.oreNearby(resource, failed)) {
       say('goingToMine')
+      this.walking = true
+      this.stuck = null
       try {
         await bot.pathfinder.goto(new goals.GoalNear(mine.x, mine.y, mine.z, 2))
       } catch (err) {
         if (this.stopped) return
         console.log(`Collect: walking to the mine: ${err.message}`)
         return say('cantReachMine')
+      } finally {
+        this.walking = false
       }
     }
     this.ctx.collecting = resource.drops // making space never drops what is being collected
@@ -136,7 +162,9 @@ class Collect {
 
       movements.mining.allowedTargets = new Set([block.position.toString()])
       this.target = block
+      this.targetSince = Date.now()
       this.stuck = null
+      this.resets = {}
       try {
         await bot.collectBlock.collect(block)
         // collectblock quietly leaves a block alone when it won't break it (water or gravel next to
@@ -210,7 +238,13 @@ class Collect {
         await this.fetch({ resource: 'coal', count: 2 })
       } else {
         await craftPlanks(bot) // fuel for the furnace: the logs themselves are what turns into charcoal
-        await new Smelt(this.ctx, { charcoal: true, count: 1 }).run()
+        const smelt = this.nested = new Smelt(this.ctx, { charcoal: true, count: 1 })
+        try {
+          await smelt.run()
+        } finally {
+          smelt.close()
+          this.nested = null
+        }
       }
     }
     if (this.stopped) return
@@ -218,9 +252,20 @@ class Collect {
   }
 
   // A nested collect for what torches are made of; it doesn't prepare again, and leaves mining movements set.
+  // It gets the same care as this one: its own stuck and water listeners, the per-block timeout
+  // (update()), and stop(). Without stop(), a fight that pre-empted the collect left the nested one
+  // running: after the fight a new collect started beside it, the two pulled pathfinder both ways,
+  // and the bot stood in a doorway giving up 48 coal ores one after another (Nov 1).
   async fetch (params) {
-    await new Collect(this.ctx, { params, prepared: true }).run()
-    this.ctx.bot.pathfinder.setMovements(this.ctx.movements.mining)
+    const nested = this.nested = new Collect(this.ctx, { params, prepared: true })
+    nested.addListeners()
+    try {
+      await nested.run()
+    } finally {
+      nested.removeListeners()
+      this.nested = null
+      this.ctx.bot.pathfinder.setMovements(this.ctx.movements.mining)
+    }
   }
 
   nearby (resource, maxDistance) {
@@ -259,6 +304,7 @@ class Collect {
 
   stop () {
     this.stopped = true
+    this.nested?.stop()
     this.removeListeners()
     this.ctx.bot.collectBlock.cancelTask().catch(() => {})
     this.restoreMovements()

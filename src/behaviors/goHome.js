@@ -25,6 +25,7 @@ class GoHome {
     this.done = false
     this.stopped = false
     this.staysAfter = false
+    this.arrivedHome = false // then it puts its things into the chest by the home (src/behaviors/store.js)
   }
 
   start () {
@@ -42,6 +43,7 @@ class GoHome {
       try {
         await this.ctx.bot.pathfinder.goto(goalAt(home.position))
         this.staysAfter = true
+        this.arrivedHome = true
         return say('atHome')
       } catch (err) {
         console.log(`Walking home: ${err.message}`)

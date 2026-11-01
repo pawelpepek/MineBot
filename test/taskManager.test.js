@@ -256,3 +256,24 @@ test("the shadow Basal hears the task, not the rules' flight from a creeper", ()
   tasks.stop()
   assert.strictEqual(new TaskManager({ bot: fakeBot(), owner: 'Owner', say () {} }).describeWork(), 'Idę za tobą.')
 })
+
+test('home after "wróć do domu", it empties its pockets into the chest by the home', () => {
+  const bot = fakeBot()
+  const at = (x, dimension = 'overworld') => ({ position: new Vec3(x, 64, 0), dimension })
+  const spots = { home: at(0), chest: at(5) }
+  const tasks = new TaskManager({ bot, owner: 'Owner', say () {}, places: { get: name => spots[name] ?? null } })
+  tasks.createTaskBehavior = task => ({ task, done: false, start () {}, stop () {} })
+
+  tasks.handle([{ action: ACTIONS.GO_HOME, params: {} }])
+  Object.assign(tasks.running, { arrivedHome: true, staysAfter: true, done: true })
+  tasks.tick()
+  assert.deepStrictEqual(tasks.queue.map(t => [t.action, t.params]), [[ACTIONS.STORE, { home: true }]])
+  assert.strictEqual(tasks.base, ACTIONS.STAY)
+
+  spots.chest = at(500) // a chest far from home: no detour
+  tasks.queue = []
+  tasks.handle([{ action: ACTIONS.GO_HOME, params: {} }])
+  Object.assign(tasks.running, { arrivedHome: true, done: true })
+  tasks.tick()
+  assert.deepStrictEqual(tasks.queue, [])
+})

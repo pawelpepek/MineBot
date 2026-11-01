@@ -1,7 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert')
 const { Vec3 } = require('vec3')
-const { Store } = require('../src/behaviors/store')
+const { Store, chestByHome } = require('../src/behaviors/store')
 const { SetChest } = require('../src/behaviors/setChest')
 const { parseCommand } = require('../src/commands/chatParser')
 const { ACTIONS } = require('../src/actions')
@@ -91,4 +91,29 @@ test('no chest shown, or a full one: it says so', async () => {
   const full = chestBot([['raw_iron', 5], ['diamond', 1], ['gold_ingot', 2]], { room: 1 })
   const said = await run(Store, { bot: full.bot, places: places({ chest: { position: CHEST, dimension: 'overworld' } }) }, {})
   assert.deepStrictEqual(said, [['chestFull', 1]])
+})
+
+test('back home it puts in everything but gear, tools, food, torches, bow and arrows', async () => {
+  const { bot, deposited } = chestBot([
+    ['raw_iron', 5], ['oak_log', 12], ['cobblestone', 64], ['dirt', 20], ['string', 3],
+    ['iron_pickaxe', 1], ['iron_shovel', 1], ['iron_sword', 1], ['iron_axe', 1], ['shield', 1], ['iron_helmet', 1],
+    ['bread', 4], ['torch', 10], ['bow', 1], ['arrow', 32]
+  ])
+  const said = await run(Store, { bot, places: places({ chest: { position: CHEST, dimension: 'overworld' } }) }, { home: true })
+  assert.deepStrictEqual(deposited.sort(), ['cobblestone', 'dirt', 'oak_log', 'raw_iron', 'string'])
+  assert.deepStrictEqual(said, [['storingAtHome'], ['stored', 5]])
+})
+
+test('back home with nothing to put in, it says nothing', async () => {
+  const { bot } = chestBot([['iron_sword', 1], ['bread', 2]])
+  assert.deepStrictEqual(await run(Store, { bot, places: places({ chest: { position: CHEST, dimension: 'overworld' } }) }, { home: true }), [])
+})
+
+test('only a chest by the home is emptied into after coming home', () => {
+  const home = { position: new Vec3(0, 64, 0), dimension: 'overworld' }
+  assert.ok(chestByHome(places({ home, chest: { position: CHEST, dimension: 'overworld' } })))
+  assert.ok(!chestByHome(places({ home, chest: { position: new Vec3(200, 64, 0), dimension: 'overworld' } })))
+  assert.ok(!chestByHome(places({ home, chest: { position: CHEST, dimension: 'the_nether' } })))
+  assert.ok(!chestByHome(places({ home })))
+  assert.ok(!chestByHome(places({ chest: { position: CHEST, dimension: 'overworld' } })))
 })

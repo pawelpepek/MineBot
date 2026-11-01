@@ -17,7 +17,7 @@ const { ReportInventory } = require('../behaviors/reportInventory')
 const { RecoverItems } = require('../behaviors/recoverItems')
 const { Craft } = require('../behaviors/craft')
 const { Smelt } = require('../behaviors/smelt')
-const { Store } = require('../behaviors/store')
+const { Store, chestByHome } = require('../behaviors/store')
 const { GoTo } = require('../behaviors/goTo')
 const { Shoot } = require('../behaviors/shoot')
 const { SetChest } = require('../behaviors/setChest')
@@ -27,6 +27,8 @@ const { GoHome } = require('../behaviors/goHome')
 const { LeadHome } = require('../behaviors/leadHome')
 const { PickUp } = require('../behaviors/pickUp')
 const { describeActivity } = require('./status')
+const { PlanRunner } = require('../plans/planRunner')
+const { PlanStore } = require('../plans/planStore')
 const { MOBS, isHuntable } = require('../mobs')
 const { combatGear } = require('../equipment')
 
@@ -41,6 +43,10 @@ const TARGET_SEARCH_RADIUS = 16
 const HUNT_RADIUS = 32 // a named animal is looked for further than any hostile
 const SHOOT_RADIUS = 40 // a bow reaches further than a sword
 const INTERJECTIONS = new Set([ACTIONS.GIVE, ACTIONS.EQUIP_BEST]) // done in between, then back to the task
+// Commands that leave a running plan alone: answers, defending, and the plan commands, which handle
+// the plan themselves. Every other command replaces the work and puts the plan aside.
+const KEEPS_PLAN = new Set([ACTIONS.STATUS, ACTIONS.REPORT_INVENTORY, ACTIONS.DEFEND_PLAYER,
+  ACTIONS.PLAN, ACTIONS.RESUME_PLAN, ACTIONS.LIST_PLANS, ACTIONS.DROP_PLAN, ...INTERJECTIONS])
 const FLEE_AGAIN_MS = 30000 // running from the same mob again this soon: no new shout; from a creeper, it waits
 const BLOCKED_RADIUS = 24 // a creeper in the way stops blocking once this far (Flee stops at 16)
 const BLOCKED_MAX_MS = 90000 // then it tries once more: a creeper may stand there for good
@@ -65,6 +71,8 @@ class TaskManager {
     this.timer = null
     this.waking = false
     this.observer = null // (state, selection) on every tick: the shadow Basal (src/decision/situationShadow.js)
+    // plans of several steps (src/plans/): kept in ctx.plans across reconnects, in memory without it
+    this.plans = new PlanRunner(ctx, ctx.plans ?? new PlanStore(null))
   }
 
   start () {
@@ -91,7 +99,27 @@ class TaskManager {
         this.braveUntil = Date.now() + BRAVE_MS
         if (this.brave() && this.running instanceof Flee && !this.running.task && world.isExplosive(this.running.threat)) this.stopRunning()
       }
+      // A command that replaces the work puts a running plan aside ("kontynuuj plan" resumes it).
+      if (!KEEPS_PLAN.has(action)) this.plans.suspend()
       switch (action) {
+        case ACTIONS.PLAN: {
+          this.queue = []
+          const task = this.plans.start(params.recipe) // only the last step left: a plain task
+          if (task) this.queue = [{ id: this.nextTaskId++, ...task }]
+          break
+        }
+        case ACTIONS.RESUME_PLAN:
+          this.queue = []
+          this.plans.resume(params)
+          break
+        case ACTIONS.LIST_PLANS:
+          this.plans.list()
+          break
+        case ACTIONS.DROP_PLAN: {
+          const id = this.plans.drop(params)
+          this.queue = this.queue.filter(task => task.plan === undefined || task.plan !== id) // its step stops
+          break
+        }
         case ACTIONS.STOP:
           this.stopRunning()
           this.queue = []
@@ -133,8 +161,9 @@ class TaskManager {
     this.tick()
   }
 
-  // Called on death: forget everything, keep the base mode.
+  // Called on death: forget everything, keep the base mode. A plan waits for "kontynuuj plan".
   reset () {
+    this.plans.suspend()
     this.stopRunning()
     this.queue = []
     this.lastFlee = null
@@ -210,6 +239,11 @@ class TaskManager {
       this.running.update?.()
       if (this.running.done) this.finishRunning()
     }
+    // Nothing queued: a plan's step has just finished, or one is waiting to start.
+    if (this.queue.length === 0) {
+      const step = this.plans.next()
+      if (step) this.queue.push({ id: this.nextTaskId++, ...step })
+    }
 
     const state = this.snapshot()
     const selection = selectBehavior(state)
@@ -243,8 +277,14 @@ class TaskManager {
   }
 
   finishRunning () {
-    if (this.running.task && this.queue[0] === this.running.task) this.queue.shift()
+    const { task } = this.running
+    if (task && this.queue[0] === task) this.queue.shift()
+    if (task && task.plan === undefined && this.queue.length === 0) this.plans.remind() // a plan put aside, mentioned once
     if (this.running.staysAfter) this.base = ACTIONS.STAY // "wróć do domu": it waits there
+    // Home: what it gathered goes into the chest there; it keeps gear, tools, food, torches, bow and arrows.
+    if (this.running.arrivedHome && chestByHome(this.ctx.places)) {
+      this.queue.unshift({ id: this.nextTaskId++, action: ACTIONS.STORE, params: { home: true } })
+    }
     // A finished behavior still holds things only stop() releases: event listeners, a pvp target
     // (pvp ignores attack() on the same entity while it is set), a pathfinder goal.
     this.stopRunning()
@@ -260,7 +300,7 @@ class TaskManager {
 
   describe () {
     const selection = this.running ? this.selection : null
-    return describeActivity({
+    const activity = describeActivity({
       kind: selection?.kind,
       task: selection?.task,
       target: selection?.target ?? this.running?.target,
@@ -268,6 +308,8 @@ class TaskManager {
       base: this.base,
       sleeping: this.ctx.bot.isSleeping
     })
+    const plan = this.plans.describeStep(this.queue[0]) // "Plan 1, żelazny kilof, krok 3 z 8."
+    return plan ? `${plan} ${activity}` : activity
   }
 
   // The task or mode alone, without the rules' fleeing, eating or fighting off a mob: the shadow

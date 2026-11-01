@@ -239,11 +239,14 @@ A command cut in two by a pause still works: "Zbierz szesnaście" … "żelaza".
 | `wróć po rzeczy`, `idź po swoje rzeczy` | goes back to where it died (the last 3 spots, newest first) and picks up the items lying there, following ones that drift in water; after a death it tells you where it died (not after dying in lava or the void, where items are gone) |
 | `tu jest kopalnia`, `ustaw wejście do kopalni tutaj` | remembers where you stand as the mine entrance (kept in `data/places.json`, so also after a restart); ores and stone are then mined from there — the bot walks to it first — instead of a new hole wherever it is. `zapomnij kopalnię` forgets it |
 | `tu jest dom`, `ustaw dom tutaj` | remembers where you stand as home (`data/places.json`, survives restarts); `zapomnij dom` forgets it |
-| `wróć do domu`, `idź do domu` | walks home on its own and waits there (the base mode becomes "stay" — `chodź` makes it follow you again) |
-| `prowadź do domu`, `zaprowadź mnie do domu` | leads you home: if you fall more than 10 blocks behind it stops and waits ("Czekam na ciebie."), if you are more than 24 blocks away or out of sight it walks back to you, and goes on once you are within 6 blocks; at home it keeps following you |
+| `wróć do domu`, `idź do domu` | walks home on its own and waits there (the base mode becomes "stay" — `chodź` makes it follow you again). With its chest within 32 blocks of home, it then puts everything into it except armor, shield, weapons, tools, food, torches, bow and arrows — blocks too |
+| `prowadź do domu`, `zaprowadź mnie do domu` | leads you home: if you fall more than 10 blocks behind it stops and waits ("Czekam na ciebie."), if you are more than 24 blocks away or out of sight it walks back to you, and goes on once you are within 6 blocks; at home it empties its pockets into the chest the same way, then keeps following you |
 | `ustaw spawn tutaj`, `ustaw spawn tu` | sets its respawn point where you stand (`/spawnpoint`, no bed needed) |
 | `ustaw spawn` | walks to the nearest free bed (32 blocks) and sets its respawn point there; without a usable bed, where you stand |
 | `idź spać`, `śpij` | sleeps in the nearest free bed (at night) |
+| `zrób żelazny kilof`, `zrób kamienny kilof`, `zrób żelazną zbroję` | a plan of several steps: e.g. wood → wooden pickaxe → stone → stone pickaxe → iron → furnace → smelting → iron pickaxe; steps it already has the things for are skipped |
+| `kontynuuj plan`, `kontynuuj plan 2`, `wróć do planu zbroja` | resumes a plan put aside — any other command, `stój` or dying puts the running plan aside (answers, `daj mi …` and fights don't) |
+| `jakie masz plany?`, `porzuć plan 2` | lists the plans with their progress / drops one (plans are kept in `data/plans/` across restarts) |
 
 **Item names.** Besides the resources below, the bot knows every item by its name in the Polish game ("Dębowe deski", "Złoże złota", "Pochodnia"), in any word order and ending: `daj mi desek dębowych`, `masz pochodnie?`, `nakop andezytu`. A word several names share means all of them (`daj mi deski` — planks of every wood). The names come from the game's language file, downloaded from Mojang on the first start into `data/lang/` (git-ignored); without it the bot knows only the resources below. In the chat, its lists use the Polish names too.
 

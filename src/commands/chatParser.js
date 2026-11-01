@@ -4,6 +4,7 @@ const { METALS } = require('../smelting')
 const { parseMob } = require('../mobs')
 const { normalize } = require('./normalize')
 const { itemNames } = require('../itemNames')
+const { parseRecipe } = require('../plans/recipes')
 
 // Harvesting: a verb of gathering or tending, and the crops or the plot it is about.
 const HARVEST_VERBS = '(zbierz|zbieraj|pozbieraj|nazbieraj|zetnij|zznij|skos\\w*|wykop|nakop|obrob\\w*|obrabiaj|posadz|zasadz)'
@@ -14,6 +15,14 @@ const CROP_WORDS = '(plon\\w*|grzad\\w*|zboz\\w*|pszenic\\w*|marchew\\w*|marchw\
 // ("chodz tu" before "chodz").
 const PATTERNS = [
   [ACTIONS.STOP, /\b(stoj|stop|przestan|zatrzymaj sie)\b/],
+  // Plans (src/plans/): "kontynuuj plan 2", "porzuć plan zbroja", "jakie masz plany?" — before
+  // COME_HERE ("wróć do planu") and STORE ("zostaw")
+  [ACTIONS.RESUME_PLAN, /\b(kontynuuj|wznow|dokoncz|wracaj do|wroc do)\w*\b.*\bplan\w*\b/, planRef],
+  [ACTIONS.DROP_PLAN, /\b(porzuc|usun|skasuj|anuluj|zapomnij|zostaw)\w*\b.*\bplan\w*\b/, planRef],
+  [ACTIONS.LIST_PLANS, /\b(jakie|ile|pokaz|wymien|masz)\b.*\bplan\w*\b|^plany$/],
+  // "zrób żelazny kilof", "potrzebuję żelaznej zbroi": a recipe of several steps (src/plans/recipes.js) —
+  // before COLLECT ("zdobądź") and CRAFT ("zrób"); without a recipe the next pattern decides
+  [ACTIONS.PLAN, /\b(zrob\w*|stworz|wytworz|przygotuj|zdobadz|wykuj|potrzebuj\w*)\b/, planParams],
   // before COLLECT ("zbierz swoje rzeczy") and COME_HERE ("wróć po rzeczy")
   // "swoje rzeczy" alone isn't enough: "daj mi wszystkie swoje rzeczy" is GIVE
   [ACTIONS.RECOVER_ITEMS, /\b(po (swoje |moje )?rzeczy|(zbierz|podnies|wez)\w* (swoje|moje) rzeczy|odzyskaj\w*)\b/],
@@ -167,6 +176,23 @@ function craftParams (normalized) {
   return { items: found.names, label: found.label, count: found.countAsName ? null : parseResource(normalized).count }
 }
 
+// "zrób żelazny kilof" → { recipe: 'iron_pickaxe' }; null when no recipe is named.
+function planParams (normalized) {
+  const recipe = parseRecipe(normalized)
+  return recipe ? { recipe } : null
+}
+
+// Which plan "kontynuuj plan 2" / "porzuć plan zbroja" means: a number, a recipe, words of its name
+// (matched against the plans there are, src/plans/planRunner.js), or none of these (the latest).
+function planRef (normalized) {
+  const after = normalized.match(/\bplan\w*\s+(.*)$/)?.[1] ?? ''
+  const { count } = parseResource(after) // "plan 2", "plan numer dwa"
+  if (count !== null) return { number: count }
+  const recipe = parseRecipe(normalized)
+  if (recipe) return { recipe }
+  return after ? { name: after } : {}
+}
+
 // A command that can't run yet: what to collect or to give is missing ("zbierz szesnaście…",
 // "daj mi…"). The rest often comes in the next utterance (src/commands/fragments.js).
 function isIncomplete ({ action, params = {} }) {
@@ -212,6 +238,9 @@ function paramsFor (action, text) {
     case ACTIONS.SMELT: return smeltParams(normalized)
     case ACTIONS.STORE: return storeParams(normalized)
     case ACTIONS.SET_CHEST: return /zapomnij|usun|skasuj/.test(normalized) ? { clear: true } : {}
+    case ACTIONS.PLAN: return planParams(normalized) ?? {}
+    case ACTIONS.RESUME_PLAN: return planRef(normalized)
+    case ACTIONS.DROP_PLAN: return planRef(normalized)
     default: return {}
   }
 }

@@ -5,6 +5,7 @@ const { createSay, tellHeard } = require('./chat')
 const { RuleDecider } = require('./decision/ruleDecider')
 const { BasalDecider } = require('./decision/basalDecider')
 const { LlmFallback, describeState } = require('./decision/llmFallback')
+const { Dialogue } = require('./decision/dialogue')
 const { SituationShadow } = require('./decision/situationShadow')
 const { TaskManager } = require('./tasks/taskManager')
 const { logCommand } = require('./commandLog')
@@ -24,6 +25,7 @@ const { attachHazardLog } = require('./hazardLog')
 const { loadLang } = require('./minecraftLang')
 const { Places } = require('./places')
 const { ItemNames, useItemNames, itemNames } = require('./itemNames')
+const { PlanStore } = require('./plans/planStore')
 
 const PICKUP_SETTLE_MS = 500
 const GIFT_RADIUS = 8 // a gift is handed over close by; a throw further off is not meant for the bot
@@ -31,6 +33,8 @@ const { ownerEntity, isThrownBy, distanceTo } = require('./world')
 
 const places = new Places() // shared by reconnects: "tu jest kopalnia" survives them and restarts
 const deaths = new DeathSpots() // the same: where its things lie
+const plans = new PlanStore() // the same: plans of several steps, in data/plans/
+const dialogue = new Dialogue() // the same: the last few minutes of talk with the player, for the LLM
 
 // voice: the link to the voice service (src/voiceLink.js), or null when running without voice.
 function createBot (config, voice = null) {
@@ -47,7 +51,11 @@ function createBot (config, voice = null) {
   bot.loadPlugin(collectBlock)
   attachDoorHandler(bot)
 
-  const say = createSay(bot, voice ? (key, text) => voice.say(key, text) : undefined)
+  // Everything the bot says is part of the conversation the LLM sees (src/decision/dialogue.js).
+  const say = createSay(bot, (key, text) => {
+    dialogue.add('bot', text)
+    voice?.say(key, text)
+  })
   const decider = config.decision.engine === 'basal'
     ? new BasalDecider({ owner: config.owner, url: config.decision.basalUrl, threshold: config.decision.threshold })
     : new RuleDecider({ owner: config.owner })
@@ -57,7 +65,7 @@ function createBot (config, voice = null) {
     : null
   llm?.warmUp()
   const movements = {} // companion (walking, no digging) and mining (Collect only), set on first spawn
-  const ctx = { bot, owner: config.owner, say, movements, places, deaths } // shared with every behavior
+  const ctx = { bot, owner: config.owner, say, movements, places, deaths, plans } // shared with every behavior
   const tasks = new TaskManager(ctx)
   // Basal judges situations too, for now only into logs/situations.jsonl next to the rules' decision
   if (config.decision.engine === 'basal' && config.decision.shadowSituations) {
@@ -173,6 +181,8 @@ function createBot (config, voice = null) {
       llmCommand: first.llmCommand,
       llm: result.llm && { forBot: result.llm.forBot, reply: result.llm.reply || undefined, ms: result.llm.ms }
     })
+    // what was meant for the bot joins the conversation, before its answer; room talk doesn't
+    if (result.kind !== 'none' || result.llm?.forBot) dialogue.add('player', result.text)
     if (result.kind === 'complete') tasks.handle(result.actions)
     if (result.kind === 'incomplete') say(result.actions[0].action === ACTIONS.GIVE ? 'whatToGive' : 'whatToCollect')
     if (result.llm?.reply) say('llmReply', result.llm.reply)
@@ -182,7 +192,7 @@ function createBot (config, voice = null) {
   async function askLlm (source, result) {
     const before = commandsRun
     const state = describeState({ activity: tasks.describe(), health: bot.health, food: bot.food, isDay: bot.time?.isDay })
-    const answer = await llm.decide(result.text, state)
+    const answer = await llm.decide(result.text, state, dialogue.recent())
     if (!answer || commandsRun !== before) return result
     if (answer.forBot) fragments[source].forget() // handled: the next fragment starts afresh
     if (answer.actions.length === 0) return { ...result, llm: answer }

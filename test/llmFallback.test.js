@@ -96,8 +96,23 @@ test('a reply is one line of limited length', () => {
   assert.strictEqual(cleanReply(42), '')
 })
 
-test('the schema allows every action and NONE', () => {
-  assert.deepStrictEqual(ANSWER_SCHEMA.properties.action.enum, [...Object.values(ACTIONS), 'NONE'])
+test('the schema allows every action Basal knows, starting a plan, and NONE', () => {
+  const allowed = ANSWER_SCHEMA.properties.action.enum
+  for (const action of Object.values(ACTIONS)) {
+    const forRules = [ACTIONS.RESUME_PLAN, ACTIONS.LIST_PLANS, ACTIONS.DROP_PLAN].includes(action)
+    assert.strictEqual(allowed.includes(action), !forRules, action)
+  }
+  assert.ok(allowed.includes('NONE'))
+})
+
+test('a plan is started when the player named its goal', () => {
+  const [plan] = readAnswer(answer({ action: 'PLAN', command: 'zrób żelazny kilof' }), 'Potrzebowałbym żelaznego kilofa.').actions
+  assert.deepStrictEqual(plan.params, { recipe: 'iron_pickaxe' })
+  // a craft the rules know a plan for becomes the plan
+  const [craft] = readAnswer(answer({ action: 'CRAFT', command: 'zrób żelazny kilof' }), 'Przydałby się żelazny kilof.').actions
+  assert.strictEqual(craft.action, ACTIONS.PLAN)
+  // the rules' plan commands aren't the model's to pick
+  assert.deepStrictEqual(readAnswer(answer({ action: 'DROP_PLAN', command: 'porzuć plan' }), 'Daj sobie spokój.').actions, [])
 })
 
 test('the game state is described in a few words', () => {

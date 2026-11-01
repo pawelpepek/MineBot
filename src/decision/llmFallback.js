@@ -1,6 +1,7 @@
 const { ACTIONS } = require('../actions')
 const { parseCommand, paramsFor, isNegated, isIncomplete, normalize } = require('../commands/chatParser')
 const { OPTIONS } = require('./basalOptions')
+const { RECIPES } = require('../plans/recipes')
 
 const TIMEOUT_MS = 20000 // a cold model loads in ~9 s (Bielik 11B on the RTX 3060); a warm answer takes ~0.5 s
 const NUM_CTX = 4096
@@ -33,15 +34,16 @@ class LlmFallback {
       .catch(err => console.log(`LLM ${this.model} not loaded (${err.message})`))
   }
 
-  // text: what the player said; state: a short description of the game (describeState).
+  // text: what the player said; state: a short description of the game (describeState);
+  // history: the fresh exchanges before it, "Gracz: …" / "Bot: …" (src/decision/dialogue.js).
   // → { forBot, actions: [] or [{ action, params, decidedBy: 'llm' }], reply, ms }, or null when the LLM is unreachable.
-  async decide (text, state = '') {
+  async decide (text, state = '', history = []) {
     const started = Date.now()
     let raw
     try {
       raw = await this.chat(this.url, {
         model: this.model,
-        messages: [{ role: 'system', content: SYSTEM_PROMPT }, { role: 'user', content: userMessage(text, state) }],
+        messages: [{ role: 'system', content: SYSTEM_PROMPT }, { role: 'user', content: userMessage(text, state, history) }],
         format: ANSWER_SCHEMA,
         stream: false,
         keep_alive: -1,
@@ -58,7 +60,13 @@ class LlmFallback {
   }
 }
 
-const ACTION_NAMES = [...Object.values(ACTIONS), NONE]
+// What the model may pick: Basal's actions, and starting a plan. Resuming, listing and dropping
+// plans are left to the rules ("kontynuuj plan" has the word "plan" in it).
+const LLM_OPTIONS = {
+  ...Object.fromEntries(Object.values(ACTIONS).filter(action => OPTIONS[action]).map(action => [action, OPTIONS[action]])),
+  [ACTIONS.PLAN]: `Zrób coś, co wymaga kilku kroków, według gotowego planu: ${Object.values(RECIPES).map(recipe => recipe.name).join(', ')} (np. "zrób żelazny kilof", "zrób żelazną zbroję")`
+}
+const ACTION_NAMES = [...Object.keys(LLM_OPTIONS), NONE]
 
 // Property order is generation order: deciding whether it is for the bot comes first.
 const ANSWER_SCHEMA = {
@@ -76,14 +84,14 @@ const ANSWER_SCHEMA = {
 const SYSTEM_PROMPT = [
   'Jesteś MineBotem, botem-towarzyszem gracza w Minecrafcie (Java Edition). Mówisz po polsku, krótko i rzeczowo.',
   'Mikrofon gracza jest włączony cały czas, więc słyszysz też rozmowy w pokoju, które nie są do ciebie.',
-  'Dostajesz zdanie, którego nie rozpoznały prostsze reguły. Odpowiedz w JSON:',
-  '- for_bot: true, gdy zdanie jest skierowane do ciebie (bota): polecenie, pytanie, prośba o żart albo o radę w grze. Rozmowa z innymi ludźmi, komentarze do gry, przekleństwa, okrzyki, zdania urwane albo bez sensu: false.',
+  'Dostajesz zdanie, którego nie rozpoznały prostsze reguły, a czasem też ostatnią rozmowę z graczem z kilku minut: to tło, odpowiadasz tylko na ostatnie zdanie. Odpowiedz w JSON:',
+  '- for_bot: true, gdy zdanie jest skierowane do ciebie (bota): polecenie, pytanie, prośba o żart albo o radę w grze, także pytanie o to, co przed chwilą powiedziałeś albo robisz („jak go szukasz?”, „a czemu?”). Rozmowa z innymi ludźmi, komentarze do gry, przekleństwa, okrzyki, zdania urwane albo bez sensu: false.',
   `- action: jedna akcja z listy poniżej, jeśli gracz chce, żebyś coś zrobił, i któraś akcja naprawdę do tego pasuje; w przeciwnym razie ${NONE}. Nie wybieraj akcji, gdy for_bot jest false albo gdy gracz mówi, żebyś czegoś nie robił. Pytania o to, co masz w ekwipunku: REPORT_INVENTORY (nie znasz swojego ekwipunku, nie zgaduj go).`,
   '- command: przy wybranej akcji krótkie polecenie po polsku z liczbą i nazwą rzeczy, tak jak powiedziałby je gracz, np. „zbierz 16 drewna”, „daj mi chleb”, „zrób 4 pochodnie”, „zabij krowę”; bez akcji pusty tekst.',
   `- say: tylko gdy action jest ${NONE} i for_bot jest true: jedno lub dwa krótkie zdania do gracza (odpowiedź, żart, rada). Gdy gracz chce czegoś, czego żadna akcja nie robi (np. budowania, karmienia zwierząt), powiedz krótko, że tego jeszcze nie umiesz — nie obiecuj, że to zrobisz. Na pytania o twoje zdrowie, jedzenie albo porę dnia odpowiedz z „Stan gry”, bez akcji. Nie zmyślaj faktów o grze ani o sobie; o swoim stanie wiesz tylko to, co jest w „Stan gry”. W pozostałych przypadkach pusty tekst.`,
   '',
   'Akcje:',
-  ...Object.values(ACTIONS).map(action => `${action}: ${OPTIONS[action]}`)
+  ...Object.entries(LLM_OPTIONS).map(([action, label]) => `${action}: ${label}`)
 ].join('\n')
 
 // The game state the model may talk about: what the bot is doing, its health and food, day or night.
@@ -95,8 +103,9 @@ function describeState ({ activity, health, food, isDay }) {
   return parts.join('; ')
 }
 
-function userMessage (text, state) {
-  return `${state ? `Stan gry: ${state}\n` : ''}Zdanie gracza: „${text}”`
+function userMessage (text, state, history = []) {
+  const talk = history.length > 0 ? `Ostatnia rozmowa (od najstarszego):\n${history.join('\n')}\n` : ''
+  return `${state ? `Stan gry: ${state}\n` : ''}${talk}Zdanie gracza: „${text}”`
 }
 
 // Validates the model's answer; anything off-schema counts as "not for the bot".
@@ -113,12 +122,14 @@ function readAnswer (raw, text) {
 
   let reply = cleanReply(answer.say)
   let actions = []
-  const action = typeof answer.action === 'string' && answer.action !== NONE && ACTIONS[answer.action]
+  let action = typeof answer.action === 'string' && LLM_OPTIONS[answer.action] ? answer.action : null
   if (action && (!isNegated(text) || action === ACTIONS.STOP)) {
     // The rules must read the model's command as the same action: "Idź nakarmić owce" came back as
     // ATTACK_NEAREST with "nakarm owce", which no rule reads as an attack. A wrong leaf is worse than none.
     const command = typeof answer.command === 'string' ? answer.command.trim() : ''
     const parsed = command ? parseCommand(command) : null
+    // "zrób żelazny kilof" as CRAFT: the rules know a plan for it, which also gets the materials
+    if (action === ACTIONS.CRAFT && parsed?.action === ACTIONS.PLAN) action = ACTIONS.PLAN
     // What the command names must be in the player's words too, and the parameters come from them:
     // Whisper's garbled "Susty, zroję." became "zrób 16 drewna" (planks), "Zrób tutaj większą dziurę"
     // "wykop więcej ziemi". The model maps the verb; the object and the count are the player's.
@@ -134,7 +145,7 @@ function readAnswer (raw, text) {
 }
 
 // What a command acts on, as the parsers give it: a resource, items, a mob, a category…
-const OBJECT_KEYS = ['resource', 'items', 'ores', 'food', 'category', 'mob', 'metal', 'charcoal', 'all']
+const OBJECT_KEYS = ['resource', 'items', 'ores', 'food', 'category', 'mob', 'metal', 'charcoal', 'all', 'recipe']
 
 function objectOf (params) {
   return OBJECT_KEYS.map(key => params?.[key] ?? null)

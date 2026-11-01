@@ -4,10 +4,14 @@ const { RuleDecider } = require('./ruleDecider')
 const { OPTIONS, GROUPS, MAIN_OPTIONS, QUESTION, UNKNOWN, stateFor } = require('./basalOptions')
 
 const TIMEOUT_MS = 1500
+// What the rules decide without asking Basal: "stój" must never wait for a model, and the plan
+// commands aren't among Basal's options ("zrób żelazny kilof" would be its CRAFT, without the plan).
+const RULES_FIRST = new Set([ACTIONS.STOP, ACTIONS.PLAN, ACTIONS.RESUME_PLAN, ACTIONS.LIST_PLANS, ACTIONS.DROP_PLAN])
 
 // Decision interface backed by Basal (basal-serve, /v1/systemone): one question over all actions,
 // look-alike ones grouped and resolved by a second question (basalOptions.js).
-//  - "stój" never waits for a model: the rules catch it first (level 0, doc/command-tree.md).
+//  - "stój" never waits for a model: the rules catch it first (level 0, doc/command-tree.md); so
+//    are the plan commands (RULES_FIRST).
 //  - Below the confidence threshold, on UNKNOWN, or when Basal is unreachable, the rules decide.
 // Every action carries decidedBy / confidence for the command log.
 class BasalDecider {
@@ -33,7 +37,7 @@ class BasalDecider {
     this.lastDecision = null
     if (input.username !== this.owner) return []
     const ruled = this.rules.decide(input, state).map(a => ({ ...a, decidedBy: 'rules' }))
-    if (ruled[0]?.action === ACTIONS.STOP) return ruled
+    if (RULES_FIRST.has(ruled[0]?.action)) return ruled
 
     let answer
     try {

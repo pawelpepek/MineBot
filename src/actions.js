@@ -27,7 +27,12 @@ const ACTIONS = Object.freeze({
   SET_HOME: 'SET_HOME',
   GO_HOME: 'GO_HOME',
   LEAD_HOME: 'LEAD_HOME',
-  SLEEP: 'SLEEP'
+  SLEEP: 'SLEEP',
+  // plans of several steps (src/plans/, doc/agent.md); only the rules pick these, Basal doesn't ask about them
+  PLAN: 'PLAN',
+  RESUME_PLAN: 'RESUME_PLAN',
+  LIST_PLANS: 'LIST_PLANS',
+  DROP_PLAN: 'DROP_PLAN'
 })
 
 module.exports = { ACTIONS }

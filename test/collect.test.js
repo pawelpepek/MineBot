@@ -285,3 +285,54 @@ test('no torches before mining: it fetches wood from a tree nearby, makes torche
     Collect.prototype.fetch = original
   }
 })
+
+test('a block that takes too long is given up', async () => {
+  // Nov 1: going for coal 10 blocks below, the bot was still at it 6 minutes later, silently.
+  const bot = woodBot()
+  const collect = bot.collectBlock.collect
+  let behavior = null
+  bot.collectBlock.collect = target => {
+    if (target.position.x !== 0) return collect(target)
+    return new Promise((resolve, reject) => {
+      bot.collectBlock.cancelTask = async () => reject(new Error('Cancelled'))
+      behavior.targetSince -= 121000 // two minutes on this one block
+      behavior.update()
+    })
+  }
+  const said = []
+  const task = { params: { resource: 'wood', count: 2 } }
+  behavior = new Collect({ bot, say: key => said.push(key), movements: { companion: 'c', mining: { allowedTargets: new Set() } } }, task)
+  behavior.start()
+  while (!behavior.done) await new Promise(resolve => setImmediate(resolve))
+  assert.ok(task.failed.has('(0, 64, 0)'))
+  assert.deepStrictEqual(said, ['collecting', 'collected'])
+})
+
+test('stuck three times on the way to the mine, it stops walking there', async () => {
+  const { bot } = oreBot()
+  bot.inventory.items().push({ name: 'torch', count: 8 })
+  bot.game = { dimension: 'minecraft:overworld' }
+  let rejectWalk = null
+  bot.pathfinder.goto = () => new Promise((resolve, reject) => {
+    rejectWalk = reject
+    for (let i = 0; i < 3; i++) bot.emit('path_reset', 'stuck')
+  })
+  bot.pathfinder.setGoal = goal => { if (goal === null) rejectWalk?.(new Error('The goal was changed')) }
+  bot.findBlocks = () => [] // nothing near the bot: it heads for the mine
+  const places = { get: name => name === 'mine' ? { position: new Vec3(200, 20, 0), dimension: 'overworld' } : null }
+  const said = []
+  const behavior = new Collect({ bot, places, say: key => said.push(key), movements: { companion: 'c', mining: { allowedTargets: new Set() } } }, { params: { resource: 'diamond', count: 1 } })
+  behavior.start()
+  while (!behavior.done) await new Promise(resolve => setImmediate(resolve))
+  assert.deepStrictEqual(said, ['collecting', 'goingToMine', 'cantReachMine'])
+})
+
+test('stopping the collect stops the nested one fetching torch materials', () => {
+  const bot = woodBot()
+  bot.pathfinder.setGoal = () => {}
+  const behavior = new Collect({ bot, say () {}, movements: { companion: 'c', mining: { allowedTargets: new Set() } } }, { params: {} })
+  let stopped = false
+  behavior.nested = { stop: () => { stopped = true }, update () {} }
+  behavior.stop()
+  assert.ok(stopped)
+})

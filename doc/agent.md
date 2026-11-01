@@ -1,8 +1,10 @@
 # Agent
 
-A design, not built yet (stage 4). It grows the agent loop in [architecture.md](architecture.md#llm)
+A design, partly built (stage 4). It grows the agent loop in [architecture.md](architecture.md#llm)
 into a recursive planner whose plans live in files, can be put aside and picked up again, and
 reach many more commands than Basal can hold. Agreed on in conversation in October 2026.
+Step 1 of the [build order](#build-order) — the plan executor with hand-written plans — is in
+`src/plans/` (November 2026, [What is built](#what-is-built)); the LLM doesn't plan yet.
 
 ## Why
 
@@ -115,6 +117,37 @@ needs exactly this recursive agent with feedback. Research agents with large clo
 Realistic on the way: the dragon **together** — the player leads (portals, stronghold), the bot
 follows through portals, shoots crystals (a crystal as a bow target is a small change), defends
 from endermen and keeps away from the edges.
+
+## What is built
+
+Step 1, November 2026 (`src/plans/`, tests in `test/plans.test.js`; not tried in game yet):
+
+- **Plans are flat lists of steps for now**, each step a command with a done condition — the
+  tree comes with recursion (step 4). **One JSON file per plan** in `data/plans/` (git-ignored),
+  not a file per goal: a flat plan is one unit, and one file is written atomically. Plan numbers
+  come from `data/plans/next.json` and are never given again.
+- **Hand-written recipes** (`src/plans/recipes.js`): `żelazny kilof` (8 steps: wood, wooden
+  pickaxe, cobblestone, stone pickaxe, iron, cobblestone for a furnace, smelting, the pickaxe),
+  `kamienny kilof` (4), `żelazna zbroja` (13: up to the stone pickaxe, coal for fuel, 24 iron,
+  smelting, four pieces, putting them on). Started by the rules — "zrób żelazny kilof",
+  "potrzebuję żelaznej zbroi" — before Basal (like "stój"), or by the LLM fallback (`PLAN`).
+- **Done conditions** (`src/plans/conditions.js`) count what the bot carries or wears: items,
+  a resource as the player means it (raw iron, ore and ingots are all "żelazo"), a name suffix
+  (`_planks`), nested `anyOf` / `allOf`; none = done once the step ran. A step whose condition
+  already holds is skipped when its turn comes; a plan whose last step already holds is done
+  ("Mam już: żelazny kilof."); with only the last step left the command runs as a plain task, no plan.
+  Collect and craft are asked only for what the condition still lacks (Collect gathers `count` more).
+- **Running** (`src/plans/planRunner.js`): when the task queue is empty, the task manager asks the
+  runner for the next step and queues it, tagged with the plan and step; reflexes pre-empt it as any
+  task. A step whose condition doesn't hold after it ran is tried once more, then the plan fails
+  and the bot names the step. "kontynuuj plan" on a failed plan checks every step again from the
+  start (it may have died and lost things); on a suspended one it keeps the steps done.
+- **Interruptions**: answers ("co robisz?", inventory questions), defending, and in-between commands
+  (give, equip) leave the plan running; every other command, "stój" and death put it aside. After the
+  player's own command finishes, a plan put aside is mentioned once. "co robisz?" starts with
+  "Plan 1, żelazny kilof, krok 3 z 8."
+- **Commands** (rules only, ahead of Basal): `kontynuuj plan [n | nazwa]`, `wróć do planu 2`,
+  `jakie masz plany?`, `porzuć plan [n | nazwa]`; without a number or a name, the latest plan.
 
 ## Build order
 
