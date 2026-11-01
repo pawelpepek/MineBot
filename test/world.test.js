@@ -1,7 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert')
 const { Vec3 } = require('vec3')
-const { isThrownBy, isHostile, isExplosive, isMelee } = require('../src/world')
+const { isThrownBy, isHostile, isExplosive, isMelee, inSight } = require('../src/world')
 
 const player = { position: new Vec3(10.3, 64, -5.7) }
 const at = (x, y, z) => ({ position: new Vec3(x, y, z) })
@@ -33,4 +33,22 @@ test('a creeper is never a mob to fight, only one to run from', () => {
 test('mobs that hurt from afar or explode are kept away from; the rest fight hand to hand', () => {
   for (const name of ['zombie', 'spider', 'cave_spider', 'husk', 'drowned', 'slime']) assert.ok(isMelee({ name }), name)
   for (const name of ['skeleton', 'stray', 'witch', 'creeper', 'pillager']) assert.ok(!isMelee({ name }), name)
+})
+
+test('a mob behind a wall is out of sight; one seen over a low wall is not', () => {
+  // A wall at x = 3, up to the given height: a ray is stopped where it crosses it below the top.
+  const wallUpTo = top => ({
+    raycast (from, dir, range) {
+      if (dir.x <= 0) return null
+      const t = (3 - from.x) / dir.x
+      if (t < 0 || t > range) return null
+      return from.y + dir.y * t < top ? { name: 'stone' } : null
+    }
+  })
+  const bot = { entity: { position: new Vec3(0, 64, 0), eyeHeight: 1.62 }, world: wallUpTo(70) }
+  const creeper = { name: 'creeper', height: 1.7, position: new Vec3(7, 64, 0) }
+  assert.ok(!inSight(bot, creeper))
+  bot.world = wallUpTo(65) // its head shows over the wall
+  assert.ok(inSight(bot, creeper))
+  assert.ok(inSight(bot, { name: 'creeper', height: 1.7, position: new Vec3(-7, 64, 0) }), 'nothing on that side')
 })

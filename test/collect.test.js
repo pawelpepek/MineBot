@@ -135,6 +135,17 @@ test('tree detection: natural leaves nearby, placed (persistent) leaves do not c
   assert.ok(!isNaturalTree(house, new Vec3(0, 64, 0)))
 })
 
+test('a house beam is not a tree, even with a tree right next to the house', () => {
+  const bot = woodBot()
+  const blockAt = bot.blockAt
+  // the beam at x = 2 rests on a cobblestone wall; the leaves above are the tree's
+  bot.blockAt = pos => pos.equals(new Vec3(2, 63, 0)) ? block('cobblestone', pos.clone()) : blockAt(pos)
+  assert.ok(!isNaturalTree(bot, new Vec3(2, 64, 0)))
+  assert.ok(isNaturalTree(bot, new Vec3(5, 64, 0)), 'the tree itself, on its own')
+  bot.blockAt = pos => pos.equals(new Vec3(5, 63, 0)) ? block('grass_block', pos.clone()) : blockAt(pos)
+  assert.ok(isNaturalTree(bot, new Vec3(5, 64, 0)), 'standing on grass')
+})
+
 test('digging stone with a full inventory: drops only junk, then stops — never blocks or gear', async () => {
   const bot = woodBot()
   bot.inventory.items().push({ name: 'wooden_pickaxe', count: 1 }, { name: 'gravel', count: 30 }, { name: 'poppy', count: 1 })

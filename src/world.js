@@ -68,6 +68,18 @@ function distanceTo (bot, entity) {
   return entity.position.distanceTo(bot.entity.position)
 }
 
+// Nothing solid between the bot's eyes and the entity's feet or head. A mob in the next cave
+// corridor is close in a straight line, but can't see the bot or get to it soon: in game the bot
+// kept running from a creeper behind the rock and waited for it to leave (Nov 1).
+function inSight (bot, entity) {
+  const eyes = bot.entity.position.offset(0, bot.entity.eyeHeight ?? 1.62, 0)
+  return [0.3, (entity.height ?? 1.8) - 0.3].some(dy => {
+    const toTarget = entity.position.offset(0, dy, 0).minus(eyes)
+    const range = toTarget.norm()
+    return range === 0 || bot.world.raycast(eyes, toTarget.scaled(1 / range), range) === null
+  })
+}
+
 // Best edible item in the inventory, or null.
 function bestFood (bot) {
   const foods = bot.registry.foodsByName
@@ -85,4 +97,4 @@ function isEdible (name, registry) {
   return Boolean(registry.foodsByName[name]) && !BAD_FOOD.has(name)
 }
 
-module.exports = { isHostile, isAvoided, isExplosive, isMelee, isDroppedItem, isThrownBy, ownerEntity, nearestEntity, distanceTo, bestFood, isEdible }
+module.exports = { isHostile, isAvoided, isExplosive, isMelee, isDroppedItem, isThrownBy, ownerEntity, nearestEntity, distanceTo, inSight, bestFood, isEdible }

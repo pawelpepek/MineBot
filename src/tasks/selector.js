@@ -43,6 +43,7 @@ function reactToThreat (state) {
 //   defending,     // entity the bot is already fighting on its own (a DEFEND in progress), or null
 //   fighting,      // a commanded attack is in progress
 //   reflexesPaused,
+//   blockedBy,     // a creeper it keeps running from on the way: it waits for it to go, or null
 //   task,          // head of the task queue, or null
 //   base           // 'FOLLOW' or 'STAY'
 // }
@@ -65,6 +66,9 @@ function selectBehavior (state) {
   if ((state.food < HUNGRY || hurt) && state.hasFood && !state.threatClose) return { kind: 'EAT' }
   const reaction = state.threat && !state.fighting && !state.reflexesPaused ? reactToThreat(state) : null
   if (reaction) return reaction
+  // Going on would walk it straight back to the creeper it just ran from: in game it ran and came
+  // back 75 times in eight minutes, shouting "Uciekam!" every time (Nov 1).
+  if (state.blockedBy && (state.task || state.base === 'FOLLOW')) return { kind: 'WAIT', target: state.blockedBy }
   if (state.task) return { kind: 'TASK', task: state.task }
   return { kind: state.base }
 }

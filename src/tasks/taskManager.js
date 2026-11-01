@@ -1,5 +1,5 @@
 const { ACTIONS } = require('../actions')
-const { selectBehavior, selectionKey, pickThreat } = require('./selector')
+const { selectBehavior, selectionKey, pickThreat, LOW_HEALTH } = require('./selector')
 const world = require('../world')
 const { Follow } = require('../behaviors/follow')
 const { Stay } = require('../behaviors/stay')
@@ -36,10 +36,16 @@ const THREAT_RADIUS_BOT = 8
 const THREAT_RADIUS_OWNER = 10
 const THREAT_CLOSE = 4
 const CREEPER_RADIUS = 8 // a creeper this close sends the bot away; it blows up at 3 and hurts up to ~6
+const UNSEEN_RADIUS = 4 // behind blocks, a mob counts only this close (src/world.js inSight)
 const TARGET_SEARCH_RADIUS = 16
 const HUNT_RADIUS = 32 // a named animal is looked for further than any hostile
 const SHOOT_RADIUS = 40 // a bow reaches further than a sword
 const INTERJECTIONS = new Set([ACTIONS.GIVE, ACTIONS.EQUIP_BEST]) // done in between, then back to the task
+const FLEE_AGAIN_MS = 30000 // running from the same mob again this soon: no new shout; from a creeper, it waits
+const BLOCKED_RADIUS = 24 // a creeper in the way stops blocking once this far (Flee stops at 16)
+const BLOCKED_MAX_MS = 90000 // then it tries once more: a creeper may stand there for good
+const BRAVE_MS = 60000 // after "chodź za mną" / "do mnie" it goes past creepers this long…
+const BRAVE_CREEPER_RADIUS = 4 // …running only from one this close (it lights up at 3)
 
 // Owns the task queue and the base mode, and runs exactly one behavior at a time:
 // whatever selectBehavior() picks. A pre-empted task stays queued and restarts later.
@@ -52,6 +58,9 @@ class TaskManager {
     this.runningKey = null
     this.selection = null // what selectBehavior picked for the running behavior
     this.reflexPauseUntil = 0
+    this.lastFlee = null // { id, at }: the mob it last started running from
+    this.blocked = null // { entity, until }: a creeper in the way of the task or of following
+    this.braveUntil = 0 // the player called it past creepers: their order beats its fear of them
     this.nextTaskId = 1
     this.timer = null
     this.waking = false
@@ -72,6 +81,16 @@ class TaskManager {
   handle (actions) {
     const { say } = this.ctx
     for (const { action, params } of actions) {
+      // A new order is worth another try; running from that creeper again blocks it at once.
+      if (action !== ACTIONS.STATUS && action !== ACTIONS.REPORT_INVENTORY) {
+        this.blocked = null
+        this.braveUntil = 0
+      }
+      // "chodź za mną" with a creeper in the way: the player wants it there anyway (Nov 1).
+      if (action === ACTIONS.FOLLOW || action === ACTIONS.COME_HERE) {
+        this.braveUntil = Date.now() + BRAVE_MS
+        if (this.brave() && this.running instanceof Flee && !this.running.task && world.isExplosive(this.running.threat)) this.stopRunning()
+      }
       switch (action) {
         case ACTIONS.STOP:
           this.stopRunning()
@@ -118,12 +137,35 @@ class TaskManager {
   reset () {
     this.stopRunning()
     this.queue = []
+    this.lastFlee = null
+    this.blocked = null
+  }
+
+  // Going past creepers because the player called it — not when hurt: at 1.6 hearts and starving
+  // it came at "przyjdź do mnie" and a creeper's blast from 4 blocks killed it (Nov 1).
+  brave () {
+    return Date.now() < this.braveUntil && this.ctx.bot.health > LOW_HEALTH
+  }
+
+  // The creeper it waits for, while it is still there and close; null once it is not.
+  blockingCreeper () {
+    const { bot } = this.ctx
+    const entity = this.blocked?.entity
+    if (!entity) return null
+    if (!entity.isValid || Date.now() > this.blocked.until || world.distanceTo(bot, entity) > BLOCKED_RADIUS) {
+      this.blocked = null
+      return null
+    }
+    return entity
   }
 
   snapshot () {
     const { bot, owner } = this.ctx
     const ownerEntity = world.ownerEntity(bot, owner)
-    const nearBot = world.nearestEntity(bot, world.isHostile, THREAT_RADIUS_BOT)
+    // Distance first: the sight check casts rays, and nearestEntity asks about every entity.
+    const reaches = (radius, filter) => e => filter(e) && world.distanceTo(bot, e) <= radius &&
+      (world.distanceTo(bot, e) <= UNSEEN_RADIUS || world.inSight(bot, e))
+    const nearBot = world.nearestEntity(bot, reaches(THREAT_RADIUS_BOT, world.isHostile), THREAT_RADIUS_BOT)
     const nearOwner = ownerEntity
       ? world.nearestEntity(bot, world.isHostile, THREAT_RADIUS_OWNER, ownerEntity.position)
       : null
@@ -134,6 +176,8 @@ class TaskManager {
     // Once running from a creeper, it keeps running until Flee is done (far enough or time up),
     // not just until the creeper is out of CREEPER_RADIUS.
     const fleeingFrom = this.running instanceof Flee && !this.running.done && !this.running.task ? this.running.threat : null
+    const brave = this.brave()
+    const creeperRadius = brave ? BRAVE_CREEPER_RADIUS : CREEPER_RADIUS
     const gear = combatGear(bot)
     return {
       health: bot.health,
@@ -142,7 +186,7 @@ class TaskManager {
       armed: gear.weapon !== null,
       armor: gear.armor,
       danger: world.nearestEntity(bot, world.isAvoided, SAFE_DISTANCE) ??
-        world.nearestEntity(bot, world.isExplosive, CREEPER_RADIUS) ??
+        world.nearestEntity(bot, reaches(creeperRadius, world.isExplosive), creeperRadius) ??
         (fleeingFrom && world.isExplosive(fleeingFrom) ? fleeingFrom : null),
       threat,
       threatNearBot: threat !== null && threat === nearBot,
@@ -152,6 +196,7 @@ class TaskManager {
       defending,
       fighting: this.running instanceof Attack && !this.running.done && Boolean(this.running.task),
       reflexesPaused: Date.now() < this.reflexPauseUntil,
+      blockedBy: brave ? null : this.blockingCreeper(),
       task: this.queue[0] ?? null,
       base: this.base
     }
@@ -237,9 +282,26 @@ class TaskManager {
     const { ctx } = this
     const { bot, say } = ctx
     switch (selection.kind) {
-      case 'FLEE':
-        say('fleeing')
-        return new Flee(ctx, selection.target)
+      case 'FLEE': {
+        const { target } = selection
+        const again = this.lastFlee?.id === target.id && Date.now() - this.lastFlee.at < FLEE_AGAIN_MS
+        this.lastFlee = { id: target.id, at: Date.now() }
+        if (world.isExplosive(target)) {
+          const at = p => `${Math.floor(p.x)} ${Math.floor(p.y)} ${Math.floor(p.z)}`
+          console.log(`Running from a creeper at ${at(target.position)} (bot at ${at(bot.entity.position)}, ` +
+            `${world.inSight(bot, target) ? 'in sight' : 'behind blocks'})`)
+        }
+        if (!again) say('fleeing')
+        else if (world.isExplosive(target)) {
+          const announced = this.blocked?.entity === target && this.blocked.announced
+          this.blocked = { entity: target, until: Date.now() + BLOCKED_MAX_MS, announced }
+        }
+        return new Flee(ctx, target)
+      }
+      case 'WAIT':
+        if (!this.blocked.announced) say('creeperInTheWay')
+        this.blocked.announced = true
+        return new Stay(ctx)
       case 'EAT':
         say('eating')
         return new Eat(ctx)

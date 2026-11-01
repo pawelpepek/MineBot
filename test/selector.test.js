@@ -35,6 +35,14 @@ test('a queued task beats the base mode', () => {
   assert.deepStrictEqual(selectBehavior(state({ task })), { kind: 'TASK', task })
 })
 
+test('a creeper in the way holds the task and following, not the base mode stay', () => {
+  const creeper = { id: 3, name: 'creeper' }
+  assert.deepStrictEqual(selectBehavior(state({ task, blockedBy: creeper })), { kind: 'WAIT', target: creeper })
+  assert.deepStrictEqual(selectBehavior(state({ blockedBy: creeper })), { kind: 'WAIT', target: creeper })
+  assert.deepStrictEqual(selectBehavior(state({ base: 'STAY', blockedBy: creeper })), { kind: 'STAY' })
+  assert.deepStrictEqual(selectBehavior(state({ blockedBy: creeper, danger: creeper })), { kind: 'FLEE', target: creeper })
+})
+
 test('defending the player beats the current task', () => {
   assert.deepStrictEqual(selectBehavior(state({ task, threat: zombie })), { kind: 'DEFEND', target: zombie })
 })

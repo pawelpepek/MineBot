@@ -16,6 +16,7 @@ function fakeBot () {
     wakeCalls: 0,
     players: {},
     entities: {},
+    world: { raycast: () => null }, // open ground: everything in sight
     inventory: { items: () => [], slots: [] },
     getEquipmentDestSlot: () => 0,
     registry: { foodsByName: {} },
@@ -168,11 +169,86 @@ test('a creeper is run from, even by an armed bot, and "atakuj creepera" is refu
   assert.strictEqual(bot.pvp.target, undefined)
 })
 
+test('running from the same creeper twice on the way makes it wait, saying so once', () => {
+  const bot = fakeBot()
+  const said = []
+  const tasks = new TaskManager({ bot, owner: 'Owner', movements: {}, say: key => said.push(key) })
+  const creeper = { id: 8, name: 'creeper', type: 'hostile', isValid: true, position: new Vec3(7, 64, 0) }
+  bot.entities[creeper.id] = creeper
+  const runAway = () => {
+    creeper.position = new Vec3(7, 64, 0)
+    tasks.tick()
+    assert.strictEqual(tasks.selection.kind, 'FLEE')
+    creeper.position = new Vec3(17, 64, 0) // far enough: Flee is done
+    tasks.tick()
+  }
+
+  runAway()
+  assert.strictEqual(tasks.selection.kind, 'FOLLOW', 'the first time it goes back to following')
+  runAway()
+  assert.strictEqual(tasks.selection.kind, 'WAIT', 'the second time it waits')
+  assert.match(tasks.describe(), /^Czekam, aż creeper/)
+  runAway() // the creeper comes closer while it waits
+  assert.strictEqual(tasks.selection.kind, 'WAIT')
+  assert.deepStrictEqual(said.filter(key => key === 'fleeing' || key === 'creeperInTheWay'), ['fleeing', 'creeperInTheWay'])
+
+  creeper.position = new Vec3(30, 64, 0) // wandered off
+  tasks.tick()
+  assert.strictEqual(tasks.selection.kind, 'FOLLOW')
+  tasks.stop()
+})
+
+test('"chodź za mną" takes it past a creeper; it runs only from one right next to it', () => {
+  const bot = fakeBot()
+  const tasks = new TaskManager({ bot, owner: 'Owner', movements: {}, say () {} })
+  const creeper = { id: 8, name: 'creeper', type: 'hostile', isValid: true, position: new Vec3(7, 64, 0) }
+  bot.entities[creeper.id] = creeper
+  tasks.tick()
+  assert.strictEqual(tasks.selection.kind, 'FLEE')
+
+  tasks.handle([{ action: ACTIONS.FOLLOW, params: {} }]) // stops running away at once
+  assert.strictEqual(tasks.selection.kind, 'FOLLOW')
+  creeper.position = new Vec3(3, 64, 0)
+  tasks.tick()
+  assert.strictEqual(tasks.selection.kind, 'FLEE', 'about to blow up')
+
+  bot.health = 8 // hurt: it runs from the creeper even though it was called
+  creeper.position = new Vec3(7, 64, 0)
+  tasks.tick()
+  assert.strictEqual(tasks.selection.kind, 'FLEE')
+  tasks.handle([{ action: ACTIONS.FOLLOW, params: {} }])
+  assert.strictEqual(tasks.selection.kind, 'FLEE', 'a new call does not stop it running either')
+  bot.health = 20
+
+  tasks.handle([{ action: ACTIONS.STAY, params: {} }]) // any other order: afraid again
+  creeper.position = new Vec3(30, 64, 0)
+  tasks.tick()
+  creeper.position = new Vec3(7, 64, 0)
+  tasks.tick()
+  assert.strictEqual(tasks.selection.kind, 'FLEE')
+  tasks.stop()
+})
+
+test('a creeper behind the rock is left alone until it is right there', () => {
+  const bot = fakeBot()
+  bot.world.raycast = () => ({ name: 'stone' })
+  const tasks = new TaskManager({ bot, owner: 'Owner', movements: {}, say () {} })
+  const creeper = { id: 8, name: 'creeper', type: 'hostile', isValid: true, height: 1.7, position: new Vec3(7, 64, 0) }
+  bot.entities[creeper.id] = creeper
+  tasks.tick()
+  assert.strictEqual(tasks.selection.kind, 'FOLLOW')
+
+  creeper.position = new Vec3(3, 64, 0)
+  tasks.tick()
+  assert.strictEqual(tasks.selection.kind, 'FLEE')
+  tasks.stop()
+})
+
 test("the shadow Basal hears the task, not the rules' flight from a creeper", () => {
   const bot = fakeBot()
   const tasks = new TaskManager({ bot, owner: 'Owner', movements: {}, say () {} })
   tasks.handle([{ action: ACTIONS.COME_HERE, params: {} }])
-  bot.entities[8] = { id: 8, name: 'creeper', type: 'hostile', isValid: true, position: new Vec3(5, 64, 0) }
+  bot.entities[8] = { id: 8, name: 'creeper', type: 'hostile', isValid: true, position: new Vec3(3, 64, 0) }
   tasks.tick()
   assert.strictEqual(tasks.selection.kind, 'FLEE')
   assert.match(tasks.describe(), /^Uciekam/)
