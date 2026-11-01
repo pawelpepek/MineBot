@@ -117,3 +117,11 @@ test('only a chest by the home is emptied into after coming home', () => {
   assert.ok(!chestByHome(places({ home })))
   assert.ok(!chestByHome(places({ chest: { position: CHEST, dimension: 'overworld' } })))
 })
+
+test('after coming to home 2, only a chest by home 2 is emptied into', () => {
+  const near = { position: new Vec3(0, 64, 0), dimension: 'overworld' }
+  const far = { position: new Vec3(500, 64, 0), dimension: 'overworld' }
+  const chest = { position: CHEST, dimension: 'overworld' }
+  assert.ok(chestByHome(places({ home: far, home2: near, chest }), 'home2'))
+  assert.ok(!chestByHome(places({ home: near, home2: far, chest }), 'home2'))
+})

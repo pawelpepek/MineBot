@@ -95,9 +95,9 @@ function describeTask (task, target) {
     case ACTIONS.REPORT_INVENTORY: return 'Sprawdzam, co mam.'
     case ACTIONS.SET_SPAWN: return 'Idę ustawić spawn.'
     case ACTIONS.SET_MINE: return 'Zapamiętuję kopalnię.'
-    case ACTIONS.SET_HOME: return 'Zapamiętuję dom.'
-    case ACTIONS.GO_HOME: return 'Idę do domu.'
-    case ACTIONS.LEAD_HOME: return 'Prowadzę cię do domu.'
+    case ACTIONS.SET_HOME: return `Zapamiętuję dom${params.home > 1 ? ` ${params.home}` : ''}.`
+    case ACTIONS.GO_HOME: return `Idę do domu${params.home > 1 ? ` ${params.home}` : ''}.`
+    case ACTIONS.LEAD_HOME: return `Prowadzę cię do domu${params.home > 1 ? ` ${params.home}` : ''}.`
     case ACTIONS.SLEEP: return 'Idę spać.'
     default: return 'Wykonuję polecenie.'
   }

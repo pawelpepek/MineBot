@@ -145,7 +145,7 @@ function readAnswer (raw, text) {
 }
 
 // What a command acts on, as the parsers give it: a resource, items, a mob, a category…
-const OBJECT_KEYS = ['resource', 'items', 'ores', 'food', 'category', 'mob', 'metal', 'charcoal', 'all', 'recipe']
+const OBJECT_KEYS = ['resource', 'items', 'ores', 'food', 'category', 'mob', 'metal', 'charcoal', 'all', 'recipe', 'home']
 
 function objectOf (params) {
   return OBJECT_KEYS.map(key => params?.[key] ?? null)

@@ -282,7 +282,7 @@ class TaskManager {
     if (task && task.plan === undefined && this.queue.length === 0) this.plans.remind() // a plan put aside, mentioned once
     if (this.running.staysAfter) this.base = ACTIONS.STAY // "wróć do domu": it waits there
     // Home: what it gathered goes into the chest there; it keeps gear, tools, food, torches, bow and arrows.
-    if (this.running.arrivedHome && chestByHome(this.ctx.places)) {
+    if (this.running.arrivedHome && chestByHome(this.ctx.places, this.running.homeKey)) {
       this.queue.unshift({ id: this.nextTaskId++, action: ACTIONS.STORE, params: { home: true } })
     }
     // A finished behavior still holds things only stop() releases: event listeners, a pvp target
@@ -432,9 +432,9 @@ class TaskManager {
       case ACTIONS.SET_HOME:
         return new SetHome(ctx, task.params)
       case ACTIONS.GO_HOME:
-        return new GoHome(ctx)
+        return new GoHome(ctx, task.params)
       case ACTIONS.LEAD_HOME:
-        return new LeadHome(ctx)
+        return new LeadHome(ctx, task.params)
       case ACTIONS.SET_SPAWN:
         return task.params.here ? new SetSpawnPoint(ctx) : new UseBed(ctx, 'spawn')
       case ACTIONS.SLEEP:

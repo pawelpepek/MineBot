@@ -2,7 +2,7 @@ const { goals } = require('mineflayer-pathfinder')
 const { Vec3 } = require('vec3')
 const { ownerEntity, distanceTo } = require('../world')
 const { locateOwner, botDimension } = require('../ownerLocator')
-const { reachableHome, goalAt, ARRIVE_DISTANCE } = require('./goHome')
+const { reachableHome, homeKey, goalAt, ARRIVE_DISTANCE } = require('./goHome')
 
 const WAIT_DISTANCE = 10 // the owner is further behind than this: stop and wait
 const CATCH_UP_DISTANCE = 24 // …or further than this, or out of sight: walk back to them
@@ -18,10 +18,12 @@ const SEARCHING = 'searching' // owner out of sight: asking the server where the
 // "Prowadź do domu": walks to the home with the owner behind it. When they fall behind it stops
 // and waits; when they are far off (or out of sight, then it asks the server where they are) it
 // walks back to them, and only then goes on. Once at home it just finishes — the owner is
-// arriving, and the base mode (following) goes on.
+// arriving, and the base mode (following) goes on. params.home: the home's number; none is home 1.
 class LeadHome {
-  constructor (ctx) {
+  constructor (ctx, params = {}) {
     this.ctx = ctx
+    this.number = params.home ?? 1
+    this.homeKey = homeKey(this.number)
     this.done = false
     this.stopped = false
     this.mode = null
@@ -36,13 +38,13 @@ class LeadHome {
 
   start () {
     const { bot, say } = this.ctx
-    this.home = reachableHome(this.ctx)
+    this.home = reachableHome(this.ctx, this.number)
     if (!this.home) {
       this.done = true
       return
     }
     bot.on('path_update', this.onPath)
-    say('leadingHome')
+    say('leadingHome', this.number)
     this.update()
   }
 
@@ -51,7 +53,7 @@ class LeadHome {
     const { bot, owner } = this.ctx
     const { x, y, z } = this.home.position
     if (bot.entity.position.distanceTo(new Vec3(x + 0.5, y, z + 0.5)) <= ARRIVE_DISTANCE + 1) {
-      this.ctx.say('homeReached')
+      this.ctx.say('homeReached', this.number)
       this.arrivedHome = true // then it puts its things into the chest by the home
       this.done = true
       return
@@ -126,7 +128,7 @@ class LeadHome {
   }
 
   fail () {
-    this.ctx.say('cantReachHome')
+    this.ctx.say('cantReachHome', this.number)
     this.done = true
   }
 

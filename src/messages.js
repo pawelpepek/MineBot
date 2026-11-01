@@ -1,5 +1,7 @@
 const { polishPlural } = require('./inventory')
 
+const nr = n => n > 1 ? ` ${n}` : '' // " 2" after "dom", nothing for home 1
+
 // Everything the bot says in game chat. Polish, short.
 module.exports = {
   greeting: 'Cześć! MineBot gotowy do drogi.',
@@ -130,16 +132,17 @@ module.exports = {
   mineForgotten: 'Zapomniałem kopalnię. Będę kopał tam, gdzie znajdę.',
   goingToMine: 'Idę do kopalni.',
   cantReachMine: 'Nie mogę dojść do kopalni.',
-  homeSet: at => `Zapamiętałem dom: ${at.x} ${at.y} ${at.z}. Powiedz „wróć do domu” albo „prowadź do domu”.`,
-  homeForgotten: 'Zapomniałem, gdzie jest dom.',
-  noHome: 'Nie wiem, gdzie jest dom. Stań na miejscu i powiedz „tu jest dom”.',
-  homeElsewhere: 'Dom jest w innym wymiarze, tam nie dojdę.',
-  goingHome: 'Idę do domu.',
-  atHome: 'Jestem w domu. Czekam tutaj.',
-  cantReachHome: 'Nie mogę dojść do domu.',
-  leadingHome: 'Chodź za mną, zaprowadzę cię do domu.',
+  // homes are numbered from 2 on ("dom 2"); home 1 is just "dom" (src/behaviors/goHome.js)
+  homeSet: (at, n = 1) => `Zapamiętałem dom${nr(n)}: ${at.x} ${at.y} ${at.z}. Powiedz „wróć do domu${nr(n)}” albo „prowadź do domu${nr(n)}”.`,
+  homeForgotten: (n = 1) => `Zapomniałem, gdzie jest dom${nr(n)}.`,
+  noHome: (n = 1) => `Nie wiem, gdzie jest dom${nr(n)}. Stań na miejscu i powiedz „tu jest dom${nr(n)}”.`,
+  homeElsewhere: (n = 1) => `Dom${nr(n)} jest w innym wymiarze, tam nie dojdę.`,
+  goingHome: (n = 1) => `Idę do domu${nr(n)}.`,
+  atHome: (n = 1) => `Jestem w domu${nr(n)}. Czekam tutaj.`,
+  cantReachHome: (n = 1) => `Nie mogę dojść do domu${nr(n)}.`,
+  leadingHome: (n = 1) => `Chodź za mną, zaprowadzę cię do domu${nr(n)}.`,
   waitingForYou: 'Czekam na ciebie.',
-  homeReached: 'Jesteśmy w domu!',
+  homeReached: (n = 1) => `Jesteśmy w domu${nr(n)}!`,
   cantSetSpawn: 'Nie udało się ustawić spawnu.',
   goingToSleep: 'Idę spać.',
   notNight: 'Jeszcze nie jest noc.',

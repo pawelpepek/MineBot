@@ -246,3 +246,49 @@ test('leading home without a home says so and finishes', () => {
   assert.deepStrictEqual(said, ['noHome'])
   assert.strictEqual(lead.done, true)
 })
+
+test('homes have numbers: "tu jest dom 2", "wróć do drugiego domu"; home 1 has none', () => {
+  assert.deepStrictEqual(parseCommand('tu jest dom 2'), { action: ACTIONS.SET_HOME, params: { home: 2 } })
+  assert.deepStrictEqual(parseCommand('tu jest drugi dom'), { action: ACTIONS.SET_HOME, params: { home: 2 } })
+  assert.deepStrictEqual(parseCommand('ustaw dom numer trzy tutaj'), { action: ACTIONS.SET_HOME, params: { home: 3 } })
+  assert.deepStrictEqual(parseCommand('zapomnij dom 2'), { action: ACTIONS.SET_HOME, params: { clear: true, home: 2 } })
+  assert.deepStrictEqual(parseCommand('wróć do domu 2'), { action: ACTIONS.GO_HOME, params: { home: 2 } })
+  assert.deepStrictEqual(parseCommand('wróć do drugiego domu'), { action: ACTIONS.GO_HOME, params: { home: 2 } })
+  assert.deepStrictEqual(parseCommand('prowadź mnie do domu numer 3'), { action: ACTIONS.LEAD_HOME, params: { home: 3 } })
+  assert.deepStrictEqual(parseCommand('tu jest dom pierwszy'), { action: ACTIONS.SET_HOME, params: {} })
+  assert.deepStrictEqual(parseCommand('wróć do domu'), { action: ACTIONS.GO_HOME, params: {} })
+  assert.deepStrictEqual(paramsFor(ACTIONS.GO_HOME, 'leć do domu drugiego'), { home: 2 })
+})
+
+test('home 2 is kept apart from home 1, and walked to by its number', async () => {
+  const file = placesFile()
+  const said = []
+  const bot = {
+    game: { dimension: 'minecraft:overworld' },
+    entity: { position: new Vec3(0, 64, 0) },
+    players: { Owner: { entity: { position: new Vec3(50.5, 70, 8.5) } } },
+    entities: {}
+  }
+  const places = new Places(file)
+  await new SetHome({ bot, owner: 'Owner', places, say: (...args) => said.push(args) }, { home: 2 }).run()
+  assert.deepStrictEqual(new Places(file).get('home2'), { position: new Vec3(50, 70, 8), dimension: 'overworld' })
+  assert.strictEqual(new Places(file).get('home'), null)
+  assert.deepStrictEqual(said[0].slice(0, 1).concat(said[0].slice(2)), ['homeSet', 2])
+
+  const walker = fakeBot()
+  const walked = []
+  walker.pathfinder.goto = async goal => walked.push(goal)
+  const heard = []
+  const go = new GoHome({ bot: walker, owner: 'Owner', places: new Places(file), say: (...args) => heard.push(args) }, { home: 2 })
+  go.start()
+  await settle()
+  assert.deepStrictEqual(heard, [['goingHome', 2], ['atHome', 2]])
+  assert.strictEqual(walked[0].x, 50)
+  assert.strictEqual(go.homeKey, 'home2')
+
+  const missing = []
+  const noHome = new GoHome({ bot: walker, owner: 'Owner', places: new Places(file), say: (...args) => missing.push(args) }, { home: 3 })
+  noHome.start()
+  await settle()
+  assert.deepStrictEqual(missing, [['noHome', 3]])
+})

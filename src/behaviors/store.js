@@ -91,10 +91,11 @@ class Store {
   }
 }
 
-// Whether the bot has a chest by its home, in the same dimension, to empty its pockets into.
-function chestByHome (places) {
+// Whether the bot has a chest by the home it came to (its key in places: "home", "home2"…), in the
+// same dimension, to empty its pockets into. It has one chest: by another home there's no detour.
+function chestByHome (places, key = 'home') {
   const chest = places?.get('chest')
-  const home = places?.get('home')
+  const home = places?.get(key)
   return Boolean(chest && home && chest.dimension === home.dimension &&
     chest.position.distanceTo(home.position) <= HOME_CHEST_RADIUS)
 }

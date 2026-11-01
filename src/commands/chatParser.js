@@ -50,15 +50,15 @@ const PATTERNS = [
   [ACTIONS.SET_MINE, /\b(zapomnij|usun|skasuj)\w*\b.*\bkopalni\w*\b/, { clear: true }],
   [ACTIONS.SET_MINE, /\b(tu|tutaj|ustaw\w*|zapamietaj|oto)\b.*\bkopalni\w*\b|\bkopalni\w*\b.*\b(tu|tutaj)\b/],
   // "tu jest dom", "ustaw dom tutaj", "zapomnij dom"; "prowadź do domu" and "wróć do domu" come first —
-  // both name the home too, and "wróć" is also COME_HERE
-  [ACTIONS.SET_HOME, /\b(zapomnij|usun|skasuj)\w*\b.*\bdom(u|ek|ku|em)?\b/, { clear: true }],
-  [ACTIONS.LEAD_HOME, /\b(prowadz|poprowadz|zaprowadz)\w*\b.*\bdo dom(u|ku)\b/],
-  [ACTIONS.GO_HOME, /\b(idz|pojdz|chodz|wroc|wracaj|biegnij|ruszaj)\b.*\bdo dom(u|ku)\b/],
+  // both name the home too, and "wróć" is also COME_HERE. Numbered homes: "dom 2", "do drugiego domu" (homeParams).
+  [ACTIONS.SET_HOME, /\b(zapomnij|usun|skasuj)\w*\b.*\bdom(u|ek|ku|em)?\b/, normalized => homeParams(normalized, { clear: true })],
+  [ACTIONS.LEAD_HOME, /\b(prowadz|poprowadz|zaprowadz)\w*\b.*\bdo (\w+ )?dom(u|ku)\b/, homeParams],
+  [ACTIONS.GO_HOME, /\b(idz|pojdz|chodz|wroc|wracaj|biegnij|ruszaj)\b.*\bdo (\w+ )?dom(u|ku)\b/, homeParams],
   // "idź tam", "chodź tam": where the owner looks — before COME_HERE / FOLLOW, which "chodź" would be
   [ACTIONS.GO_TO, /\b(idz|pojdz|chodz|biegnij|ruszaj|stan|podejdz)\b.*\btam\b/],
   // "strzelaj z łuku", "strzel do szkieleta" — before ATTACK_NEAREST
   [ACTIONS.SHOOT_BOW, /\b(strzel\w*|z luku)\b/, attackParams],
-  [ACTIONS.SET_HOME, /\b(tu|tutaj|ustaw\w*|zapamietaj|oto)\b.*\bdom(u|ek|ku|em)?\b|\bdom(u|ek|ku|em)?\b.*\b(tu|tutaj)\b/],
+  [ACTIONS.SET_HOME, /\b(tu|tutaj|ustaw\w*|zapamietaj|oto)\b.*\bdom(u|ek|ku|em)?\b|\bdom(u|ek|ku|em)?\b.*\b(tu|tutaj)\b/, homeParams],
   [ACTIONS.SET_SPAWN, /\bustaw (sobie )?(spawn|respawn) (tu|tutaj)\b/, { here: true }],
   [ACTIONS.SET_SPAWN, /\b(ustaw (sobie )?(spawn|respawn)|spawn na lozku)\b/],
   // "Pójdę spać." is the player talking about themselves, not a command
@@ -176,6 +176,25 @@ function craftParams (normalized) {
   return { items: found.names, label: found.label, count: found.countAsName ? null : parseResource(normalized).count }
 }
 
+// Which home a command means: "dom 2", "domu numer dwa", "drugi dom", "do drugiego domu". Home 1 is the
+// one without a number (data/places.json "home"), so it gets no parameter: { home: 2 } only from 2 up.
+const ORDINALS = { pierwsz: 1, drug: 2, trzec: 3, czwart: 4, piat: 5, szost: 6, siodm: 7, osm: 8, dziewiat: 9 }
+
+function homeNumber (normalized) {
+  const after = normalized.match(/\bdom(?:u|ek|ku|em)?\s+(?:nr |numer )?(\S+)/)?.[1]
+  const before = normalized.match(/\b(\w+)\s+dom(?:u|ek|ku|em)?\b/)?.[1]
+  for (const word of [after, before].filter(Boolean)) {
+    const ordinal = Object.keys(ORDINALS).find(stem => word.startsWith(stem))
+    if (ordinal) return ORDINALS[ordinal]
+  }
+  return (after && parseResource(after).count) || 1 // digits or number words: "dom 2", "dom dwa"
+}
+
+function homeParams (normalized, params = {}) {
+  const home = homeNumber(normalized)
+  return home > 1 ? { ...params, home } : params
+}
+
 // "zrób żelazny kilof" → { recipe: 'iron_pickaxe' }; null when no recipe is named.
 function planParams (normalized) {
   const recipe = parseRecipe(normalized)
@@ -231,7 +250,9 @@ function paramsFor (action, text) {
     case ACTIONS.CRAFT: return craftParams(normalized) ?? {}
     case ACTIONS.SET_SPAWN: return /\b(tu|tutaj)\b/.test(normalized) ? { here: true } : {}
     case ACTIONS.SET_MINE: return /\b(zapomnij|usun|skasuj)\w*\b/.test(normalized) ? { clear: true } : {}
-    case ACTIONS.SET_HOME: return /\b(zapomnij|usun|skasuj)\w*\b/.test(normalized) ? { clear: true } : {}
+    case ACTIONS.SET_HOME: return homeParams(normalized, /\b(zapomnij|usun|skasuj)\w*\b/.test(normalized) ? { clear: true } : {})
+    case ACTIONS.GO_HOME: return homeParams(normalized)
+    case ACTIONS.LEAD_HOME: return homeParams(normalized)
     case ACTIONS.REPORT_INVENTORY: return inventoryQuestion(normalized)
     case ACTIONS.ATTACK_NEAREST: return attackParams(normalized)
     case ACTIONS.SHOOT_BOW: return attackParams(normalized)
