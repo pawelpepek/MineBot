@@ -32,9 +32,9 @@ Principle: **the model decides, the code executes.** Models only pick from a clo
 |---|---|---|
 | Bot | game connection, task queue, behaviors | Node.js, [Mineflayer](https://github.com/PrismarineJS/mineflayer), `mineflayer-pathfinder`, `mineflayer-pvp`, (planned) `mineflayer-collectblock` |
 | Decisions | command classification, reacting to the situation | [basal-omni-pico](https://huggingface.co/Remek/basal-omni-pico) (0.8B, PL/EN) via `basal-serve` |
-| Speech in | voice → text | Whisper (`faster-whisper`, `small`, CPU) |
+| Speech in | voice → text | Whisper (`faster-whisper`, `large-v3-turbo`, GPU) |
 | Speech out | bot replies | pre-recorded clips, Piper TTS |
-| LLM (later) | unclear and compound commands, jokes | 8–11B model (e.g. Qwen3 8B / Bielik 11B) via Ollama |
+| LLM | commands Basal and the rules missed, answers, jokes (compound commands later) | local model via Ollama, up to 11B Q4 (e.g. Bielik 11B / Qwen3 4B–8B) |
 
 ## Documentation
 
@@ -143,12 +143,12 @@ Settings in `config.json` → `voice`:
 | `headphones` | `false` | `true` keeps listening while the bot talks; with `false` the mic is ignored then, so it doesn't hear itself from the speakers. Only with headphones — from speakers the bot would take its own replies for commands |
 | `vadThreshold` | `0.0015` | minimum loudness that counts as speech; raise it if the bot reacts to noise |
 | `remote`, `botHost`, `token`, `recognizeOn` | `false`, `"127.0.0.1"`, `null`, `"here"` | voice service on another PC — see below |
-| `whisperModel`, `whisperDevice` | `"small"`, `"auto"` | Whisper model; `auto` = GPU when the CUDA libraries are installed (`voice/requirements-gpu.txt`), else CPU |
+| `whisperModel`, `whisperDevice` | `"large-v3-turbo"`, `"auto"` | Whisper model (`small`, `medium`, `large-v3-turbo`, … or a Hugging Face repo id); `npm run play` / `npm run setup` downloads it into `voice/models/whisper/` when it changes. On the CPU use `small`: the large ones are too slow there. `auto` = GPU when the CUDA libraries are installed (`voice/requirements-gpu.txt`), else CPU |
 | `piperVoice`, `port`, `enabled` | | reply voice, link port, voice on/off |
 
 What the voice service heard is shown in your game chat, in gray, only to you (`[głos] chodź za mną`; `(?)` when it wasn't a command).
 
-**GPU:** on an NVIDIA card recognition takes ~0.1 s instead of ~1.3 s on the CPU (RTX 3060 vs i5-11400F, Whisper small). Install the CUDA libraries (~2 GB) into the venv on the PC that recognizes speech:
+**GPU:** on an NVIDIA card recognition takes ~0.1 s instead of ~1.3 s on the CPU (RTX 3060 vs i5-11400F, Whisper small; `large-v3-turbo` ~0.26 s on the GPU). Install the CUDA libraries (~2 GB) into the venv on the PC that recognizes speech:
 ```bash
 voice/.venv/Scripts/python -m pip install -r voice/requirements-gpu.txt
 ```
@@ -195,6 +195,12 @@ basal/.venv/Scripts/python -m pip install "basal @ https://github.com/rkinas/bas
 `npm run play` then starts `basal-serve` too (the model downloads into `basal/models/` on first start). In game, what the voice service heard is followed by who decided: `[basal 0.91]` or `[reguły]`.
 
 Settings in `config.json` → `decision`: `engine` (`"basal"` or `"rules"`), `basalUrl`, `basalModel`, `threshold` (0.6), `startBasal`.
+
+### LLM
+
+What neither Basal nor the rules understood goes to a local LLM in [Ollama](https://ollama.com) (by default Bielik 11B Q4, ~7 GB VRAM). It answers in words ("Nie umiem jeszcze budować.", a joke, health from the game state) or picks one command, which the rules must read the same way before it runs; room talk stays quiet. It never leaves the LAN. Give it a PC with `roles.llm`: `npm run setup` installs Ollama there and `npm run play` starts it and pulls `llm.model`. Without `roles`, set `llm.url` (e.g. `"http://127.0.0.1:11434"`). In game the decision shows as `[llm]`.
+
+Settings in `config.json` → `llm`: `model` (an Ollama name or `hf.co/…` GGUF), `numCtx` (4096), `port`, `url`.
 
 ### Commands (chat or voice)
 

@@ -5,6 +5,7 @@ module.exports = {
   greeting: 'Cześć! MineBot gotowy do drogi.',
   status: text => text, // "co robisz?" — src/tasks/status.js
   didntUnderstand: 'Nie rozumiem.',
+  llmReply: text => text, // the LLM fallback's answer, cleaned (src/decision/llmFallback.js)
   following: 'Idę za tobą.',
   staying: 'Czekam tutaj.',
   stopping: 'Stoję.',

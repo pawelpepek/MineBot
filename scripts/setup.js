@@ -24,15 +24,16 @@ async function setup (services, config, { log, interactive = false }) {
     const steps = [['-r', 'voice/requirements.txt']]
     if (whisperHere && hasNvidiaGpu()) steps.push(['-r', 'voice/requirements-gpu.txt'])
     await venv('voice', path.join(ROOT, 'voice', '.venv'), steps, log)
+    if (whisperHere) await whisperModel({ ...DEFAULTS.voice, ...config.voice }.whisperModel, log)
   }
   if (services.includes('basal')) await venv('Basal', path.join(ROOT, 'basal', '.venv'), BASAL_PACKAGES, log)
   if (services.includes('llm')) await ollama(log)
   if (services.includes('server')) await minecraftServer({ ...DEFAULTS.server, ...config.server }, { log, interactive })
 }
 
-function run (log, command, args) {
+function run (log, command, args, env = {}) {
   return new Promise((resolve, reject) => {
-    const child = spawn(command, args, { cwd: ROOT })
+    const child = spawn(command, args, { cwd: ROOT, env: { ...process.env, ...env } })
     eachLine(child.stdout, log)
     eachLine(child.stderr, log)
     child.on('error', reject)
@@ -104,6 +105,14 @@ async function venv (name, dir, steps, log) {
   log(`Installing the ${name} packages (the first time this downloads a few GB)`)
   for (const args of steps) await run(log, python, ['-m', 'pip', 'install', '--disable-pip-version-check', ...args])
   fs.writeFileSync(marker, wanted)
+}
+
+// The model in voice.whisperModel, so changing it in config.json is all it takes; under a second
+// when it is there already.
+async function whisperModel (model, log) {
+  const python = path.join(ROOT, 'voice', '.venv', 'Scripts', 'python.exe')
+  await run(log, python, ['-u', path.join('voice', 'download_whisper.py'), model],
+    { PYTHONIOENCODING: 'utf-8', HF_HUB_DISABLE_SYMLINKS_WARNING: '1' })
 }
 
 async function ollama (log) {

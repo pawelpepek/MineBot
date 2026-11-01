@@ -19,7 +19,7 @@ How MineBot is put together: processes, layers, the task queue and the resource 
 | MineBot agent | Node.js | starts this PC's part when `npm run play` runs on another PC | the launcher (WebSocket) |
 | `basal-serve` | Python | typed decisions with basal-omni-pico | HTTP `/v1/systemone` |
 | Voice service | Python | push-to-talk capture, Whisper STT, audio playback | bot (HTTP or WebSocket) |
-| Ollama (later) | — | local LLM (~4B, 8B Q4 if it fits — see [LLM](#llm)) | HTTP API |
+| Ollama | — | local LLM (up to 11B Q4 — see [LLM](#llm)) | HTTP API |
 
 `npm run play` (`scripts/play.js`) launches and supervises all of them, on every PC at once — see [Machines](#machines). The bot must keep working (rule-based, chat commands) when any model service is down.
 
@@ -100,13 +100,25 @@ Models are queried only on a new command or a meaningful state change, never eve
 
 ## LLM
 
-Decided in Oct 2026; nothing is implemented yet (stage 4).
+Decided in Oct 2026. The single-call fallback is implemented (`src/decision/llmFallback.js`); the agent loop is not.
+
+**Fallback** (Oct 2026). A sentence that neither Basal nor the rules turned into a command (the fragment joiner's `none`) goes to the LLM with a short game state (what the bot is doing, health, food, day/night). Ollama's `format` constrains the answer to `{ for_bot, action, command, say }`:
+
+- `for_bot` false — room talk: nothing happens and nothing goes to the chat. Listening is always on, so this is most of what reaches the LLM.
+- `action` — one leaf or `NONE`, with `command`: the action written as a short Polish command ("zbierz 16 drewna"). **The rules must read that command as the same action**: Bielik answered "Idź nakarmić owce" with `ATTACK_NEAREST` / "nakarm owce", which no rule reads as an attack, so it is dropped. **What the command names must be in the player's words, and the parameters come from those words** (the rules' parsers run on the player's sentence): the model maps the verb, the object and count are the player's. In game Whisper's garbled "Susty, zroję." had become "zrób 16 drewna" (the bot made planks) and "Zrób tutaj większą dziurę." "wykop więcej ziemi"; both are dropped now. The price: "Jestem głodny" → "daj mi chleb" is dropped too. A negated sentence never becomes an action (except `STOP`), as with Basal and the rules.
+- `say` — used only without an action (an answer, a joke, "I can't build yet"); with an action the behavior speaks for itself, and the model's words next to it were promises or guesses ("Mam 18 jedzenia" from the food bar). A reply with a first-person action verb not preceded by "nie" ("Już tam idę.", "Zacznę kopać kamień.", "Może zrobimy ją razem?") is dropped too: Bielik promised actions it didn't take, against the prompt. Leading `/` is stripped (the bot is op, a reply must never run as a command) and it is cut to one 200-character line.
+- One action at most: the task manager runs one command task at a time, so scenarios of several steps wait for the agent's plan executor ([agent.md](agent.md)).
+- An answer arriving after a newer command ran ("stój" while the LLM was thinking) is dropped. Unreachable LLM → the bot carries on as before. The model is loaded when the bot starts and kept loaded (`keep_alive: -1`).
+
+On 12 trial sentences with Bielik 11B: room talk (4) stayed quiet, "Przynieś mi trochę drewna" → `COLLECT`, "Potrzebuję nowego kilofa" → `CRAFT`, "Uważaj, za tobą jest zombie!" → `ATTACK_NEAREST`, a joke and "ile masz życia?" answered from the state, building and feeding refused in words. ~1.3–2 s per sentence (the first ~3 s), slower than the 0.35 s of a bare short answer: the prompt carries the whole action list. First evening in game (Oct 31, 14 sentences in `logs/commands.jsonl`): jokes, refusing to build and "Przejdź do domu" → `GO_HOME` worked, noise stayed quiet; the promise and the two garbled actions above led to the checks.
 
 **Local only.** The LLM runs in Ollama on the bot PC. A cloud API (Claude) was considered — much better planning and Polish than a local 8B, and cheap — but rejected for privacy: listening is always on, so ordinary conversation in the room gets transcribed, Basal doesn't match it to a command, and exactly that text would be the LLM's input. Today nothing leaves the LAN, and it stays that way. Running Claude Code through a shell was rejected as well: seconds of start-up per call, and it is an agent with shell access while its prompt would carry game chat that other players write. The LLM sits behind one interface, so the backend stays swappable and local models can be compared on the same test set.
 
-**Model.** Ollama on the RTX 3060, Q4_K_M, `num_ctx` 2048–4096. The Minecraft client runs on the server PC, not here, so the 3060 is shared only with Basal and Whisper: ~7.5 GB free for the model and its KV cache (12 GB − desktop ~0.75 − Basal up to 1.9 − Whisper 1 − Ollama overhead and margin ~0.8), ~8.5 GB once Whisper moves to the server PC. An 8B Q4 model takes ~5.5–6 GB with KV cache, an 11–12B one ~7.5–8 GB, a 14B one ~9.5–10 GB. On overflow Windows spills into system RAM rather than failing, and everything on the GPU slows down. So: **8B by default; 11–12B once Whisper has moved and a measurement holds** — run Basal, Whisper and Ollama together and check `nvidia-smi` at the worst moment; at least ~0.5 GB must stay free. 14B doesn't fit. Candidates to compare on the same commands: Qwen3 8B for planning, Bielik 11B for Polish (~1.4× slower per token). The LLM also shares GPU time with Basal: measure Basal's latency while the LLM generates.
+**Model.** Ollama on the RTX 3060, Q4_K_M, `num_ctx` 2048–4096. Measured in Oct 2026 with `nvidia-smi`, no Minecraft client on the bot PC: the desktop (0.8 GB), Basal (1.9 GB after the first commands) and Whisper large-v3-turbo (1.1 GB after a real transcription) leave 8.2 GB. Bielik 11B v3.0 Q4_K_M (`hf.co/speakleash/Bielik-11B-v3.0-Instruct-GGUF:Q4_K_M`) loads entirely on the GPU next to them: 6.7 GiB at `num_ctx` 2048 (1.4 GB stays free), 7.1 GiB at 4096 (1.0 GB free). It generates ~43 tokens/s and reads the prompt at ~400 tokens/s: a short JSON answer takes ~0.35 s, a 5-step plan ~5 s. Loading takes ~9 s, so the model stays loaded. A loaded, idle LLM costs Basal nothing (~235 ms per command either way); while the LLM generates, Basal takes ~620 ms (one GPU), still inside its 1.5 s timeout.
 
-**Hardware.** The server PC has a GTX 1060 6 GB (Pascal, compute capability 6.1) that also renders the player's game. Basal runs on it with PyTorch cu126 and `--dtype float16` (~1.6–1.9 GB), but at ~630–800 ms per command against ~160 ms on the 3060, so it stays on the 3060 ([basal-experiments.md](basal-experiments.md#9-on-a-gtx-1060-6-gb)). Whisper runs on GTX 10xx with `int8` (`voice/speech.py` falls back to it) and is the part worth moving there: it frees ~1 GB on the 3060 for the LLM, at an estimated ~0.1–0.3 s more per command (not measured yet).
+The player plays on the server PC (pc1), so the game client doesn't share this GPU: **up to 11B Q4 fits.** At least ~0.5 GB must stay free; on overflow Windows spills into system RAM rather than failing, and the LLM slows down. Candidates to compare: Qwen3 (4B/8B) for planning, Bielik (11B, 4.5B) for Polish speech. If it's tight: `num_ctx` 2048, KV cache in q8_0 (not measured), IQ4_XS (6.0 GB for 11B) or a smaller model. Should the game client ever move to the bot PC (~2–3 GB), only ~5–6 GB is left: 11B doesn't fit, 8B Q4 (~5.5–6 GB with KV cache) is borderline, ~4B is safe — measure while playing.
+
+**Hardware.** The server PC has a GTX 1060 6 GB (Pascal, compute capability 6.1) that also renders the player's game. Basal runs on it with PyTorch cu126 and `--dtype float16` (~1.6–1.9 GB), but at ~630–800 ms per command against ~160 ms on the 3060, so it stays on the 3060 ([basal-experiments.md](basal-experiments.md#9-on-a-gtx-1060-6-gb)). Whisper runs on GTX 10xx with `int8` (`voice/speech.py` falls back to it) and is the part to move there if the 3060 runs short: it frees ~1 GB for the LLM, at an estimated ~0.1–0.3 s more per command (not measured yet).
 
 **Agent loop** for commands that need several steps ("zrób mi kilof"). The design has since grown into a recursive planner with plans in files that can be put aside and resumed — [agent.md](agent.md); the loop below is its core:
 
@@ -132,28 +144,30 @@ Build order: first the single-call fallback (one request → scenario), which br
 
 - **Minecraft server** — a separate PC on the LAN, vanilla Java, `online-mode=false` (the bot has no Microsoft account; the server is never exposed to the internet), port 25565/TCP open for the private network. Pinned to 1.21.11 (requires Java 21). Everyone plays Java Edition. Details and setup: [server.md](server.md).
 - **Server PC** — also the player's PC: the Minecraft client, microphone and speakers are here. GTX 1060 6 GB (compute capability 6.1), 16 GB RAM.
-- **Bot PC** — RTX 3060 12 GB (compute capability 8.6), i5-11400F 6C/12T, 16 GB RAM. Runs the bot and the models; nobody plays on it.
+- **Bot PC** — RTX 3060 12 GB (compute capability 8.6), i5-11400F 6C/12T, 16 GB RAM. Runs the bot, Basal, Whisper and the LLM. The player plays on the server PC (pc1), where the microphone and speakers are (`roles` in `config.json`, see [Machines](#machines)).
 
 ## Resource budget
 
-Estimates unless marked measured; verify with `nvidia-smi` and Task Manager once things run together.
+Values marked *measured* come from `nvidia-smi` / Task Manager on the bot PC (Oct 2026, Basal, Whisper and Ollama loaded together, no Minecraft client); the rest are estimates.
 
-| Where | Component | Estimate |
+| Where | Component | Usage |
 |---|---|---|
-| Bot PC GPU (12 GB) | Windows desktop | ~0.75 GB |
-| | basal-omni-pico (eager) | ~1.6 GB, up to 1.9 GB while answering (basal-1.5-mini in `fast-nocompile` took ~8 GB) |
-| | Whisper small (int8_float16) | ~1 GB, ~0.12 s per short command (measured) |
-| | LLM 8B Q4 (later) | ~5.5–6 GB with KV cache (11–12B Q4: ~7.5–8 GB) |
+| Bot PC GPU (12 GB) | Windows desktop | 0.8 GB *measured* |
+| | Minecraft client (not here in our setup — the player plays on pc1) | ~2 GB (spikes +0.5–1 GB with high render distance) |
+| | basal-omni-pico (eager) | 1.6 GB loaded, 1.9 GB after the first commands *measured* (basal-1.5-mini in `fast-nocompile` took ~8 GB) |
+| | Whisper large-v3-turbo (int8_float16) | 1.1 GB *measured* (small: ~0.4 GB), ~0.26 s per short command (small: ~0.11 s) |
+| | LLM (later) | Bielik 11B Q4_K_M: 6.7 GiB at `num_ctx` 2048, 7.1 GiB at 4096 *measured*; ~4B Q4 ~3–4 GB, 8B Q4 ~5.5–6 GB |
 | Bot PC RAM (16 GB) | Windows + browser | ~4 GB |
-| | `basal-serve` process | ~1–2 GB |
+| | Minecraft client (not here in our setup) | ~4 GB |
+| | `basal-serve` process | 1.7 GB *measured* |
 | | Bot (Node.js) | ~0.2 GB |
-| Server PC GPU (6 GB) | Minecraft client | ~1.3–1.4 GB idle (measured), spikes with high render distance |
-| | Whisper small (int8), if moved | ~1 GB (not measured) |
+| Server PC GPU (6 GB) | Minecraft client | ~1.3–1.4 GB idle *measured*, spikes with high render distance |
+| | Whisper (int8), if moved | ~1 GB (not measured) |
 | Server PC RAM (16 GB) | Minecraft server (`-Xmx3G`) + client | ~7 GB |
 
 Decisions:
 
 - **Basal on GPU.** On CPU a decision takes ~0.5–2 s — too slow for combat. `fast` mode needs sm80+; if it doesn't run on Windows, use WSL2 or `llamacpp` mode.
-- **Whisper on the GPU** (changed from CPU after the first in-game test: ~1.3 s per command on the CPU felt too slow, the GPU takes ~0.12 s). The Minecraft client runs on the player's PC in our setup, so the bot PC's 12 GB VRAM has room. `large-v3-turbo` (~0.28 s) remains an option if accuracy is too poor.
-- **LLM 8B Q4; 11–12B Q4 once Whisper moves to the server PC and a measurement holds; 14B+ does not fit.** Local only — see [LLM](#llm).
+- **Whisper on the GPU** (changed from CPU after the first in-game test: ~1.3 s per command on the CPU felt too slow, the GPU takes ~0.12 s). The Minecraft client runs on the player's PC in our setup, so the bot PC's 12 GB VRAM has room. Since Oct 2026 the default is `large-v3-turbo` (~0.26 s, ~1 GB VRAM): `small` misheard short commands; `voice.whisperModel` switches back, and `npm run play` downloads whichever model is set.
+- **LLM up to 11B Q4: it fits next to Basal and Whisper** (measured: 1.0–1.4 GB stays free), since the game client runs on pc1. Larger than 11B doesn't fit; with the client on the bot PC it would be ~4B (8B Q4 if measured headroom allows). Local only — see [LLM](#llm).
 - **RAM is the tighter limit.** Don't run the Minecraft server on the bot PC.

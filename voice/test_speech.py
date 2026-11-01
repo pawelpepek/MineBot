@@ -17,6 +17,12 @@ class CleanTextTest(unittest.TestCase):
         for text in [" Dziękuję.", " Dziękuję za uwagę!", " Napisy stworzone przez społeczność Amara.org", " ..."]:
             self.assertEqual(clean_text([segment(text)]), "", text)
 
+    def test_large_v3_turbo_hallucinations_are_dropped(self):
+        for text in (" KONIEC!", " KONIEC! KONIEC!", " Dziękuje za oglądanie.", " Dzięki za oglądanie!",
+                     " Wszelkie prawa zastrzeżone.", " Zdjęcia"):
+            self.assertEqual(clean_text([segment(text)]), "", text)
+        self.assertEqual(clean_text([segment(" Zdjęcia, czekaj, czekaj!")]), "Zdjęcia, czekaj, czekaj!")
+
     def test_greetings_heard_from_noise_are_dropped(self):
         for text in (" Dzień dobry.", " Dzień dobry. Dzień dobry.", " Cześć, cześć!", " Dzień dobry, do zobaczenia."):
             self.assertEqual(clean_text([segment(text)]), "", text)
@@ -45,10 +51,11 @@ class VocabularyTest(unittest.TestCase):
     def test_the_prompt_fits_whispers_limit(self):
         """Whisper keeps the prompt's last 223 tokens; anything longer loses the commands at its start."""
         from common import MODELS_DIR
-        tokenizers = sorted(MODELS_DIR.glob("whisper/models--Systran--faster-whisper-*/snapshots/*/tokenizer.json"))
+        tokenizers = sorted(MODELS_DIR.glob("whisper/models--*--faster-whisper-*/snapshots/*/tokenizer.json"))
         if not tokenizers:
             self.skipTest("no Whisper model downloaded")
         from tokenizers import Tokenizer
         from speech import VOCABULARY
-        tokens = Tokenizer.from_file(str(tokenizers[0])).encode(" " + VOCABULARY.strip()).ids
-        self.assertLessEqual(len(tokens), 223)
+        for tokenizer in tokenizers:  # small and large-v3 tokenize a little differently
+            tokens = Tokenizer.from_file(str(tokenizer)).encode(" " + VOCABULARY.strip()).ids
+            self.assertLessEqual(len(tokens), 223, tokenizer.parent.parent.parent.name)

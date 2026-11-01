@@ -35,6 +35,11 @@ class FragmentJoiner {
     return result
   }
 
+  // The last fragment was handled after all (by the LLM): don't join the next one to it.
+  forget () {
+    this.pending = null
+  }
+
   async attempt (text, parts) {
     const actions = await this.decide(text)
     const kind = actions.length === 0 ? 'none' : actions.some(isIncomplete) ? 'incomplete' : 'complete'

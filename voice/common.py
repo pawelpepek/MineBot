@@ -21,7 +21,7 @@ DEFAULTS = {
     "pushToTalkKey": "mouse",
     "vadThreshold": 0.0015,
     "recognizeOn": "here",
-    "whisperModel": "small",
+    "whisperModel": "large-v3-turbo",
     "whisperDevice": "auto",
     "piperVoice": "pl_PL-gosia-medium",
     "inputDevice": None,

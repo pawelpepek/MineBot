@@ -32,7 +32,7 @@ For Mineflayer API questions use the `mineflayer` skill (`.claude/skills/minefla
 - Voice service: `voice/` (Python 3.12 in `voice/.venv` — not the system 3.15, which lacks wheels for faster-whisper/Piper). Run Python there with `voice/.venv/Scripts/python`. In the real setup the voice service runs on the player's PC (the server PC, with the mic) and connects to the bot over the LAN.
 - Launching: `npm run play` starts every part on every PC. `config.json` `machines` + `roles` say which PC runs the server, bot, microphone, Whisper, Basal and LLM; `src/topology.js` derives the low-level addresses (`voice.remote`/`botHost`/`recognizeOn`, `decision.basalUrl`, `server.host`) and the launcher passes the result to each process in `MINEBOT_CONFIG`. The other PC's part runs through its agent (`scripts/agent.js`). Without `roles` it starts everything on this PC as before. See [doc/architecture.md](doc/architecture.md#machines).
 - Basal (model `Remek/basal-omni-pico`, package `basal` 2.4.0 in `basal/.venv`, Python 3.12, PyTorch CUDA) is a Python service (`basal-serve --mode eager`, HTTP `/v1/systemone`, port 8000); the bot talks to it over HTTP. Whisper and the optional LLM (Ollama) are separate processes too.
-- The bot runs on a PC with an RTX 3060 12 GB / 16 GB RAM; nobody plays on it. The Minecraft server (vanilla Java Edition 1.21.11, `online-mode=false`) runs on another PC on the LAN, which is also the player's PC: Minecraft client, mic and speakers, GTX 1060 6 GB. During development a throwaway test server may run locally in `server/` (git-ignored).
+- The bot runs on a PC with an RTX 3060 12 GB / 16 GB RAM, together with Basal, Whisper and the LLM. The Minecraft server runs on another PC on the LAN (vanilla Java Edition 1.21.11, `online-mode=false`), and the player plays there too (Minecraft client, mic, speakers, GTX 1060 6 GB). During development a throwaway test server may run locally in `server/` (git-ignored).
 
 ## Design rules
 
@@ -42,7 +42,7 @@ For Mineflayer API questions use the `mineflayer` skill (`.claude/skills/minefla
 - Every behavior must be interruptible and, where it makes sense, resumable.
 - Keep the decision layer behind an interface so rules and Basal are interchangeable and can be compared.
 - Prefer existing Mineflayer plugins (pathfinder, pvp, collectblock); write custom code only for edge cases.
-- Resource budget: Basal and Whisper (small, ~1 GB) on the bot PC's GPU — Whisper on the CPU was too slow (~1.3 s per command); LLM 8B Q4, 11–12B Q4 only once Whisper moves to the server PC and a measurement leaves room ([doc/architecture.md](doc/architecture.md#llm)). Don't propose larger models without checking VRAM/RAM.
+- Resource budget: Basal (~1.9 GB) and Whisper (large-v3-turbo, ~1.1 GB) on the bot PC's GPU — Whisper on the CPU was too slow (~1.3 s per command); LLM up to 11B Q4 (Bielik 11B Q4_K_M measured next to them: 1.0–1.4 GB free; the game client is on the other PC) ([doc/architecture.md](doc/architecture.md#llm)). Don't propose larger models without checking VRAM/RAM.
 - The LLM runs locally only, never a cloud API: listening is always on, so private conversation in the room would reach it.
 
 ## Order of work

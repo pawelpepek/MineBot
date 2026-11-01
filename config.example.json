@@ -31,7 +31,7 @@
     "mode": "always",
     "pushToTalkKey": "mouse",
     "vadThreshold": 0.0015,
-    "whisperModel": "small",
+    "whisperModel": "large-v3-turbo",
     "whisperDevice": "auto",
     "piperVoice": "pl_PL-gosia-medium",
     "inputDevice": null,
@@ -45,7 +45,8 @@
     "shadowSituations": true
   },
   "llm": {
-    "model": "qwen3:4b",
+    "model": "hf.co/speakleash/Bielik-11B-v3.0-Instruct-GGUF:Q4_K_M",
+    "numCtx": 4096,
     "port": 11434
   },
   "owner": "Steve",

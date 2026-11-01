@@ -70,6 +70,8 @@ MIN_AVG_LOGPROB = -1.0
 HALLUCINATIONS = (
     "dziekuje", "dziekuje za uwage", "dziekuje za obejrzenie", "dzieki za obejrzenie", "do zobaczenia",
     "napisy stworzone przez spolecznosc amara org", "napisy wykonane przez", "subskrybuj", "zapraszam",
+    # large-v3-turbo's own (Oct 2026 play): "KONIEC!" was 97 of 280 utterances and Basal took 90 as STOP
+    "koniec", "dziekuje za ogladanie", "dzieki za ogladanie", "wszelkie prawa zastrzezone", "zdjecia",
 )
 
 

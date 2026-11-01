@@ -19,7 +19,7 @@ const DEFAULTS = {
     pushToTalkKey: 'mouse', // 'mouse' (either side button), 'mouse4', 'mouse5' or a keyboard key
     vadThreshold: 0.0015,
     recognizeOn: 'here', // voice side: 'here' or 'bot' (send audio to the bot's PC, see recognizer_service.py)
-    whisperModel: 'small',
+    whisperModel: 'large-v3-turbo',
     whisperDevice: 'auto', // 'auto' (GPU if CUDA libraries are installed), 'cuda' or 'cpu'
     piperVoice: 'pl_PL-gosia-medium',
     inputDevice: null,

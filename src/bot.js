@@ -4,6 +4,7 @@ const pvp = require('mineflayer-pvp').plugin
 const { createSay, tellHeard } = require('./chat')
 const { RuleDecider } = require('./decision/ruleDecider')
 const { BasalDecider } = require('./decision/basalDecider')
+const { LlmFallback, describeState } = require('./decision/llmFallback')
 const { SituationShadow } = require('./decision/situationShadow')
 const { TaskManager } = require('./tasks/taskManager')
 const { logCommand } = require('./commandLog')
@@ -50,6 +51,11 @@ function createBot (config, voice = null) {
   const decider = config.decision.engine === 'basal'
     ? new BasalDecider({ owner: config.owner, url: config.decision.basalUrl, threshold: config.decision.threshold })
     : new RuleDecider({ owner: config.owner })
+  // What neither Basal nor the rules understood goes to the local LLM, when "roles" give it a PC (or llm.url is set).
+  const llm = config.llm?.url && config.llm.model
+    ? new LlmFallback({ url: config.llm.url, model: config.llm.model, numCtx: config.llm.numCtx })
+    : null
+  llm?.warmUp()
   const movements = {} // companion (walking, no digging) and mining (Collect only), set on first spawn
   const ctx = { bot, owner: config.owner, say, movements, places, deaths } // shared with every behavior
   const tasks = new TaskManager(ctx)
@@ -144,12 +150,15 @@ function createBot (config, voice = null) {
   // Speech is cut at short pauses ("Zbierz szesnaście" … "żelaza"): each source has a joiner that
   // puts fragments back together, and holds back a command that can't run yet (src/commands/fragments.js).
   const fragments = {}
+  let commandsRun = 0 // an LLM answer that arrives after a newer command ran (a "stój" meanwhile) is dropped
 
-  // → { kind: 'complete' | 'incomplete' | 'none', text (joined, if it was), actions }
+  // → { kind: 'complete' | 'incomplete' | 'none', text (joined, if it was), actions, llm (its answer, if asked) }
   async function handleCommand (source, username, text) {
     if (username !== config.owner) return { kind: 'none', text, actions: [] }
     fragments[source] ??= new FragmentJoiner({ decide: joined => decider.decide({ source, username, text: joined }, {}) })
-    const result = await fragments[source].handle(text)
+    let result = await fragments[source].handle(text)
+    if (result.kind === 'complete') commandsRun++
+    if (result.kind === 'none' && llm) result = await askLlm(source, result)
     const [first = {}] = result.actions
     logCommand({
       source,
@@ -160,11 +169,25 @@ function createBot (config, voice = null) {
       actions: result.actions.map(a => a.action),
       decidedBy: first.decidedBy,
       basalChoice: first.basalChoice,
-      confidence: first.confidence
+      confidence: first.confidence,
+      llmCommand: first.llmCommand,
+      llm: result.llm && { forBot: result.llm.forBot, reply: result.llm.reply || undefined, ms: result.llm.ms }
     })
     if (result.kind === 'complete') tasks.handle(result.actions)
     if (result.kind === 'incomplete') say(result.actions[0].action === ACTIONS.GIVE ? 'whatToGive' : 'whatToCollect')
+    if (result.llm?.reply) say('llmReply', result.llm.reply)
     return result
+  }
+
+  async function askLlm (source, result) {
+    const before = commandsRun
+    const state = describeState({ activity: tasks.describe(), health: bot.health, food: bot.food, isDay: bot.time?.isDay })
+    const answer = await llm.decide(result.text, state)
+    if (!answer || commandsRun !== before) return result
+    if (answer.forBot) fragments[source].forget() // handled: the next fragment starts afresh
+    if (answer.actions.length === 0) return { ...result, llm: answer }
+    commandsRun++
+    return { ...result, kind: 'complete', actions: answer.actions, llm: answer }
   }
 
   bot.on('chat', (username, message) => {
@@ -179,12 +202,15 @@ function createBot (config, voice = null) {
     if (!bot.entity) return
     const pushToTalk = mode === 'push-to-talk'
     try {
-      const { kind, text: understood, actions } = await handleCommand('voice', config.owner, text)
-      // Always-on listening hears the room; what Basal is sure is no command (a confident UNKNOWN) stays out of the chat.
-      if (kind !== 'none' || pushToTalk || !decider.wasSmallTalk()) {
-        tellHeard(bot, config.owner, kind === 'none' ? text : understood, kind !== 'none', describeDecision(actions[0]))
+      const { kind, text: understood, actions, llm: answer } = await handleCommand('voice', config.owner, text)
+      const handled = kind !== 'none' || Boolean(answer?.reply)
+      // Always-on listening hears the room; what the LLM (or, without it, a confident Basal UNKNOWN)
+      // takes for talk that isn't meant for the bot stays out of the chat.
+      const smallTalk = answer ? !answer.forBot : decider.wasSmallTalk()
+      if (handled || pushToTalk || !smallTalk) {
+        tellHeard(bot, config.owner, kind === 'none' ? text : understood, handled, describeDecision(actions[0] ?? (answer && { decidedBy: 'llm' })))
       }
-      if (kind === 'none' && pushToTalk) say('didntUnderstand')
+      if (!handled && pushToTalk) say('didntUnderstand')
     } catch (err) {
       console.log(`Voice command failed: ${err.stack}`)
     }
@@ -204,9 +230,10 @@ function createBot (config, voice = null) {
   return bot
 }
 
-// "basal 0.91" / "reguły" — shown next to what was heard, so it's visible in game who decided.
+// "basal 0.91" / "reguły" / "llm" — shown next to what was heard, so it's visible in game who decided.
 function describeDecision (action) {
   if (!action?.decidedBy) return null
+  if (action.decidedBy === 'llm') return 'llm'
   return action.decidedBy === 'basal' ? `basal ${action.confidence}` : 'reguły'
 }
 

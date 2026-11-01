@@ -77,6 +77,30 @@ utterances (rules found a command in 254).
 Every changed decision was the same answer with lower confidence ("Chodź za mną!" 0.80 → 0.45,
 "Idź spać." 0.60 → 0.37); none got better. **Not kept.**
 
+**Again on 31.10**, with today's options (UNKNOWN instead of TALK, groups) and a hint naming Whisper
+with an example: *"Zdanie zapisał Whisper z mowy, więc słowa mogą być przekręcone na podobnie
+brzmiące (np. "chodzi do mnie" zamiast "chodź do mnie")."* — appended to the state, or to the
+question. 1016 distinct voice utterances, labels from today's rules; "misheard" are 23 commands
+labelled by hand from "failed, then said again" pairs (15 of them the rules miss).
+
+| | Now | Hint in the state | Hint in the question |
+|---|---|---|---|
+| commands right (385) | 232 | 248 | 237 |
+| at 0.6: sure & right / wrong | 125 / 8 | 138 / 7 | 134 / 7 |
+| most sure 50% right | 83% | 83% | 79% |
+| at 0.6: acted on talk (260) | 8 | 8 | 6 |
+| misheard: right / sure & right | 7 / 2 | 7 / 2 | 7 / 2 |
+| misheard the rules miss: sure & right (15) | 1 | 1 | 1 |
+
+Unlike the first try, it no longer costs confidence — in the state it lifts it a little: 20 clean
+commands cross 0.6 ("Chodź tu." 0.59 → 0.67, "Wykop trzy diamenty." 0.54 → 0.62), 7 drop below
+("Chodź za mną!" 0.73 → 0.56). Every one of them is a command the rules read anyway, so the bot
+would act the same. Where the hint was meant to help it did nothing: of the misheard commands Basal
+reads the same 7, and only one the rules miss ("Trzymasz jakieś rudy z ekwipunku." 0.73, with or
+without the hint). Garbled collect commands go to SMELT or UNKNOWN whatever the wording ("Wykow dwa
+żelaza." SMELT 0.46, "Wykątwa żelazo." UNKNOWN 0.32) — "żelazo" pulls towards smelting more than a
+mangled "wykop" pulls towards collecting. **Not kept** — same as conclusion 6.
+
 ## 2. Splitting the question
 
 The baseline is the flat question as it was then: 23 options (21 commands, TALK, UNKNOWN).
