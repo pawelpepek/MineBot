@@ -22,6 +22,11 @@ class Places {
     return place ? { position: new Vec3(place.x, place.y, place.z), dimension: place.dimension } : null
   }
 
+  // Every remembered place: [{ name, position, dimension }] — "jakie znasz miejsca?"
+  all () {
+    return Object.keys(this.places).map(name => ({ name, ...this.get(name) }))
+  }
+
   set (name, position, dimension) {
     const { x, y, z } = position.floored()
     this.places[name] = { x, y, z, dimension }
