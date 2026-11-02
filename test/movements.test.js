@@ -309,3 +309,32 @@ test('fleeing swims only when there is no other way', () => {
   const flee = new FleeMovements(hutBot('oak_door'))
   assert.ok(flee.liquidCost > new CompanionMovements(hutBot('oak_door')).liquidCost * 5)
 })
+
+// A floor with a row of nether portal blocks across x 2 from z -6 to 6: the only way east.
+function portalRowBot () {
+  const blocks = new Map()
+  const set = (x, y, z, name) => {
+    const block = Block.fromProperties(name, {}, 0)
+    block.position = new Vec3(x, y, z)
+    blocks.set(`${x},${y},${z}`, block)
+  }
+  for (let x = -6; x <= 6; x++) {
+    for (let z = -6; z <= 6; z++) set(x, 63, z, 'bedrock')
+  }
+  for (let z = -6; z <= 6; z++) {
+    for (let y = 64; y <= 66; y++) set(2, y, z, 'nether_portal')
+  }
+  return fakeBot(blocks, name => pos => {
+    const block = Block.fromProperties(name, {}, 0)
+    block.position = pos
+    return block
+  })
+}
+
+test('paths go round nether portals unless told to enter them', () => {
+  const movements = new CompanionMovements(portalRowBot())
+  const astar = () => complete(new AStar(new Move(0, 64, 0, 0, 0), movements, new goals.GoalBlock(2, 64, 0), 2000))
+  assert.notStrictEqual(astar().status, 'success')
+  movements.enterPortals = true
+  assert.strictEqual(astar().status, 'success')
+})

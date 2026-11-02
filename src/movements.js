@@ -35,6 +35,11 @@ class CompanionMovements extends Movements {
     // walking through them hurts: in game the bot lost health to berry bushes while following
     this.blocksToAvoid.add(bot.registry.blocksByName.sweet_berry_bush.id)
     this.handOpenable = new Set(bot.registry.blocksArray.filter(b => isHandOpenable(b.name)).map(b => b.id))
+    // Standing in a nether portal for 4 s takes the bot to the other dimension, so paths go round
+    // portals — following the owner it could stop in one beside them. Follow turns this on to walk
+    // into the portal the owner took.
+    this.portal = bot.registry.blocksByName.nether_portal.id
+    this.enterPortals = false
   }
 
   safeToBreak (block) {
@@ -71,6 +76,7 @@ class CompanionMovements extends Movements {
       block.safe = true
       block.height = block.position.y
     }
+    if (block.type === this.portal && !this.enterPortals) block.safe = false
     return block
   }
 }

@@ -51,3 +51,63 @@ test('losing the owner again after seeing them is reported again', async () => {
   await settle()
   assert.deepStrictEqual(said, ['cantSeeYou', 'cantSeeYou'])
 })
+
+// The owner stood by a portal at (10, 64, 0), then the server says they are in the Nether.
+function portalBot () {
+  const bot = fakeBot()
+  const goals = []
+  const searches = []
+  bot.pathfinder.setGoal = goal => goals.push(goal)
+  bot.chat = message => {
+    const owner = 'Owner has the following entity data: '
+    if (message.endsWith('Pos')) bot.emit('messagestr', owner + '[80.5d, 70.0d, 4.5d]')
+    else bot.emit('messagestr', owner + '"minecraft:the_nether"')
+  }
+  bot.findBlock = options => {
+    searches.push(options)
+    return options.point ? { position: new Vec3(11, 64, 0) } : null
+  }
+  bot.registry = { blocksByName: { nether_portal: { id: 99 } } }
+  return { bot, goals, searches }
+}
+
+test('an owner who went through a portal is followed into it', async () => {
+  const { bot, goals, searches } = portalBot()
+  const said = []
+  const companion = { enterPortals: false }
+  const follow = new Follow({ bot, owner: 'Owner', say: key => said.push(key), movements: { companion } })
+
+  bot.players.Owner = { entity: { id: 1, position: new Vec3(10, 64, 0) } }
+  follow.start()
+  bot.players.Owner = {} // still online, out of sight
+  follow.update()
+  await settle()
+
+  assert.deepStrictEqual(searches[0].point, new Vec3(10, 64, 0), 'looks by where the owner vanished')
+  const goal = goals.at(-1)
+  assert.deepStrictEqual([goal.x, goal.y, goal.z], [11, 64, 0], 'stands in the portal block')
+  assert.strictEqual(companion.enterPortals, true)
+  assert.deepStrictEqual(said, ['throughPortal'])
+
+  await locateAgain(follow)
+  assert.strictEqual(goals.at(-1), goal, 'keeps standing there while the portal works')
+
+  bot.game.dimension = 'minecraft:the_nether'
+  bot.players.Owner = { entity: { id: 1, position: new Vec3(81, 70, 4) } }
+  follow.update()
+  assert.strictEqual(goals.at(-1).constructor.name, 'GoalFollow', 'follows the owner on the other side')
+  assert.strictEqual(companion.enterPortals, false)
+})
+
+test('with no portal nearby it says the owner is out of reach', async () => {
+  const { bot, goals } = portalBot()
+  bot.findBlock = () => null
+  const said = []
+  const follow = new Follow({ bot, owner: 'Owner', say: key => said.push(key) })
+  bot.players.Owner = {}
+
+  follow.start()
+  await settle()
+  assert.strictEqual(goals.at(-1), null)
+  assert.deepStrictEqual(said, ['otherDimension'])
+})
