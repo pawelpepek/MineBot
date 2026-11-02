@@ -305,6 +305,34 @@ test('fleeing never digs, pillars or bridges: each would stop the bot in front o
   assert.deepStrictEqual(flee.scafoldingBlocks, [])
 })
 
+// A lake 7 blocks wide and 6 deep (water y 57–62, x -3..3) between dirt banks whose top is one
+// block above the water (standing at y 63).
+function lakeBot () {
+  const blocks = new Map()
+  for (let x = -8; x <= 8; x++) {
+    for (let z = -6; z <= 6; z++) {
+      for (let y = 55; y <= 62; y++) {
+        const block = Block.fromProperties(Math.abs(x) <= 3 && y >= 57 ? 'water' : 'dirt', {}, 0)
+        block.position = new Vec3(x, y, z)
+        blocks.set(`${x},${y},${z}`, block)
+      }
+    }
+  }
+  return fakeBot(blocks, name => pos => {
+    const block = Block.fromProperties(name, {}, 0)
+    block.position = pos
+    return block
+  })
+}
+
+test('swims across a deep lake and climbs out onto a bank one block higher', () => {
+  const across = movements => complete(new AStar(new Move(-6, 63, 0, 0, 0), movements, new goals.GoalBlock(6, 63, 0), 2000))
+  assert.notStrictEqual(across(new Movements(lakeBot())).status, 'success', 'stock movements see no way out')
+  const result = across(new CompanionMovements(lakeBot()))
+  assert.strictEqual(result.status, 'success')
+  assert.ok(result.path.every(node => node.toBreak.length === 0 && node.toPlace.length === 0), 'no digging or bridging')
+})
+
 test('fleeing swims only when there is no other way', () => {
   const flee = new FleeMovements(hutBot('oak_door'))
   assert.ok(flee.liquidCost > new CompanionMovements(hutBot('oak_door')).liquidCost * 5)

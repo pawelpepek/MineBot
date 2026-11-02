@@ -1,4 +1,5 @@
 const { Movements } = require('mineflayer-pathfinder')
+const { Vec3 } = require('vec3')
 const { isNaturalTerrain } = require('./resources')
 
 // Doors and fence gates a player opens by hand (iron doors need redstone).
@@ -77,7 +78,21 @@ class CompanionMovements extends Movements {
       block.height = block.position.y
     }
     if (block.type === this.portal && !this.enterPortals) block.safe = false
+    if (dx === 0 && dy === -1 && dz === 0 && block.liquid && this.isSurfaceWater(pos)) block.height = pos.y
     return block
+  }
+
+  // Floating at the surface, the bot climbs out onto a bank one block higher the way a player does —
+  // swimming against it with jump held lifts it out. Pathfinder measures that jump from the bottom
+  // of the water, though: in deep water the bank looked two blocks up, too high, and it won't dig
+  // next to water either, so it saw no way out of a lake at all. In game the bot swam to the far
+  // shore going home and stopped there (logs/stuck.log, Nov 2). So when the bot floats in surface
+  // water with more water under it, that water counts as a floor level with the surface.
+  isSurfaceWater (pos) {
+    const at = dy => this.bot.blockAt(new Vec3(pos.x, pos.y + dy, pos.z), false)
+    if (at(0)?.name !== 'water') return false
+    const above = at(1)
+    return above !== null && above.boundingBox === 'empty' && !this.liquids.has(above.type)
   }
 }
 

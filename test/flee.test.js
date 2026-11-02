@@ -53,7 +53,9 @@ test('on open ground the planned path ends more than 16 blocks from where the th
   const goal = new GoalAway(creeper, SAFE_DISTANCE)
   creeper.position = new Vec3(4, 64, 0) // it got round to the other side
   assert.strictEqual(goal.hasChanged(), true)
-  const result = new AStar(new Move(0, 64, 0, 0, 0), new FleeMovements(bot), goal, 2000).compute()
+  const astar = new AStar(new Move(0, 64, 0, 0, 0), new FleeMovements(bot), goal, 2000)
+  let result = astar.compute()
+  while (result.status === 'partial') result = astar.compute() // it works in slices of tickTimeout ms
   assert.strictEqual(result.status, 'success')
   const end = result.path[result.path.length - 1]
   assert.ok(new Vec3(end.x, end.y, end.z).distanceTo(creeper.position) > SAFE_DISTANCE)
