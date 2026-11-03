@@ -19,8 +19,18 @@ function eachLine (stream, onLine) {
   stream.on('data', chunk => {
     const lines = (pending + chunk).split(/\r?\n|\r/)
     pending = lines.pop()
-    for (const line of lines) if (line.trim() && !isProgressBar(line)) onLine(line)
+    for (const raw of lines) {
+      const line = finalText(raw)
+      if (line.trim() && !isProgressBar(line)) onLine(line)
+    }
   })
+}
+
+// What a terminal would show at the end: `ollama pull` redraws its spinner in place (ESC[1G back to
+// the line's start), and its log line held a dozen "pulling manifest ⠋" frames with escape codes.
+function finalText (line) {
+  const frames = line.split('\x1b[1G') // eslint-disable-line no-control-regex
+  return frames[frames.length - 1].replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '').trimEnd() // eslint-disable-line no-control-regex
 }
 
 function isProgressBar (line) {
@@ -133,4 +143,4 @@ async function startLlm (llm, lan, supervisor, log) {
   if (llm.model) supervisor.spawn('llm-pull', ollama, ['pull', llm.model], { env: { OLLAMA_HOST: `127.0.0.1:${port}` } })
 }
 
-module.exports = { ROOT, VOICE_PYTHON, BASAL_SERVE, Supervisor, startService, eachLine, isListening, findOllama }
+module.exports = { ROOT, VOICE_PYTHON, BASAL_SERVE, Supervisor, startService, eachLine, finalText, isListening, findOllama }
