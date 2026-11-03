@@ -4,7 +4,6 @@ const { METALS } = require('../smelting')
 const { parseMob } = require('../mobs')
 const { normalize } = require('./normalize')
 const { itemNames } = require('../itemNames')
-const { parseRecipe } = require('../plans/recipes')
 
 // Harvesting: a verb of gathering or tending, and the crops or the plot it is about.
 const HARVEST_VERBS = '(zbierz|zbieraj|pozbieraj|nazbieraj|zetnij|zznij|skos\\w*|wykop|nakop|obrob\\w*|obrabiaj|posadz|zasadz)'
@@ -20,9 +19,9 @@ const PATTERNS = [
   [ACTIONS.RESUME_PLAN, /\b(kontynuuj|wznow|dokoncz|wracaj do|wroc do)\w*\b.*\bplan\w*\b/, planRef],
   [ACTIONS.DROP_PLAN, /\b(porzuc|usun|skasuj|anuluj|zapomnij|zostaw)\w*\b.*\bplan\w*\b/, planRef],
   [ACTIONS.LIST_PLANS, /\b(jakie|ile|pokaz|wymien|masz)\b.*\bplan\w*\b|^plany$/],
-  // "zrób żelazny kilof", "potrzebuję żelaznej zbroi": a recipe of several steps (src/plans/recipes.js) —
-  // before COLLECT ("zdobądź") and CRAFT ("zrób"); without a recipe the next pattern decides
-  [ACTIONS.PLAN, /\b(zrob\w*|stworz|wytworz|przygotuj|zdobadz|wykuj|potrzebuj\w*)\b/, planParams],
+  // "zaplanuj łuk": a plan the LLM writes (src/plans/planner.js). Usually the LLM fallback starts one
+  // itself, or a craft or a collect missing what it needs does (src/tasks/taskManager.js).
+  [ACTIONS.PLAN, /\b(zaplanuj|uloz plan|zrob plan|wymysl plan)\b/, planParams],
   // before COLLECT ("zbierz swoje rzeczy") and COME_HERE ("wróć po rzeczy")
   // "swoje rzeczy" alone isn't enough: "daj mi wszystkie swoje rzeczy" is GIVE
   [ACTIONS.RECOVER_ITEMS, /\b(po (swoje |moje )?rzeczy|(zbierz|podnies|wez)\w* (swoje|moje) rzeczy|odzyskaj\w*)\b/],
@@ -195,20 +194,19 @@ function homeParams (normalized, params = {}) {
   return home > 1 ? { ...params, home } : params
 }
 
-// "zrób żelazny kilof" → { recipe: 'iron_pickaxe' }; null when no recipe is named.
-function planParams (normalized) {
-  const recipe = parseRecipe(normalized)
-  return recipe ? { recipe } : null
+// "Zaplanuj łuk", "ułóż plan: zbroja z żelaza" → { goal: 'łuk' } in the player's own words, for the
+// LLM planner (src/plans/planner.js); null without a goal.
+function planParams (normalized, text = normalized) {
+  const goal = text.replace(/^.*?\b(zaplanuj|ułóż plan|uloz plan|zrób plan|zrob plan|wymyśl plan|wymysl plan)\b[\s:,]*/i, '').replace(/[.!?]+$/, '').trim()
+  return goal ? { goal } : null
 }
 
-// Which plan "kontynuuj plan 2" / "porzuć plan zbroja" means: a number, a recipe, words of its name
-// (matched against the plans there are, src/plans/planRunner.js), or none of these (the latest).
+// Which plan "kontynuuj plan 2" / "porzuć plan łuk" means: a number, words of its name (matched
+// against the plans there are, src/plans/planRunner.js), or neither (the latest).
 function planRef (normalized) {
   const after = normalized.match(/\bplan\w*\s+(.*)$/)?.[1] ?? ''
   const { count } = parseResource(after) // "plan 2", "plan numer dwa"
   if (count !== null) return { number: count }
-  const recipe = parseRecipe(normalized)
-  if (recipe) return { recipe }
   return after ? { name: after } : {}
 }
 
@@ -259,7 +257,7 @@ function paramsFor (action, text) {
     case ACTIONS.SMELT: return smeltParams(normalized)
     case ACTIONS.STORE: return storeParams(normalized)
     case ACTIONS.SET_CHEST: return /zapomnij|usun|skasuj/.test(normalized) ? { clear: true } : {}
-    case ACTIONS.PLAN: return planParams(normalized) ?? {}
+    case ACTIONS.PLAN: return planParams(normalized, text) ?? {}
     case ACTIONS.RESUME_PLAN: return planRef(normalized)
     case ACTIONS.DROP_PLAN: return planRef(normalized)
     default: return {}

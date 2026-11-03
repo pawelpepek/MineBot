@@ -8,14 +8,15 @@ module.exports = {
   status: text => text, // "co robisz?" — src/tasks/status.js
   didntUnderstand: 'Nie rozumiem.',
   llmReply: text => text, // the LLM fallback's answer, cleaned (src/decision/llmFallback.js)
-  // plans of several steps (src/plans/planRunner.js)
-  // the steps are numbered out of all of them ("krok 5 z 13"), so the total comes first
-  planStarted: (id, name, steps, left) => `Plan ${id}: ${name}, ${steps} ${polishPlural(steps, ['krok', 'kroki', 'kroków'])}` +
-    (left < steps ? `, do zrobienia ${left}.` : '.'),
+  // plans of several steps, written by the LLM (src/plans/planRunner.js, planner.js)
+  planning: 'Muszę się zastanowić…',
+  cantPlan: 'Nie umiem tego teraz zaplanować.',
+  planStarted: (id, name, total, steps) => `Plan ${id}: ${name}, ${total} ${polishPlural(total, ['krok', 'kroki', 'kroków'])}: ${steps.join('; ')}.`,
   planStep: (id, step, total, goal) => `Plan ${id}, krok ${step} z ${total}: ${goal}.`,
   planDone: (id, name) => `Plan ${id} gotowy: ${name}.`,
   planFailed: (id, name, goal) => `Plan ${id} (${name}) stanął na kroku: ${goal}. Powiedz „kontynuuj plan”, a spróbuję jeszcze raz.`,
-  planAlreadyDone: name => `Mam już: ${name}.`,
+  planRepairing: (id, goal) => `Nie wyszło: ${goal}. Zastanowię się nad planem ${id} jeszcze raz…`,
+  planRepaired: (id, steps) => `Nowy plan ${id}: ${steps.join('; ')}.`,
   planSuspended: (id, name, done, total) => `Odkładam plan ${id} (${name}, zrobione ${done} z ${total}).`,
   planResumed: (id, name) => `Wracam do planu ${id}: ${name}.`,
   planReminder: (id, name) => `Mam odłożony plan ${id}: ${name}. Powiedz „kontynuuj plan”, żeby wrócić.`,

@@ -26,6 +26,7 @@ const { loadLang } = require('./minecraftLang')
 const { Places } = require('./places')
 const { ItemNames, useItemNames, itemNames } = require('./itemNames')
 const { PlanStore } = require('./plans/planStore')
+const { Planner, stepDoable } = require('./plans/planner')
 
 const PICKUP_SETTLE_MS = 500
 const GIFT_RADIUS = 8 // a gift is handed over close by; a throw further off is not meant for the bot
@@ -65,7 +66,11 @@ function createBot (config, voice = null) {
     : null
   llm?.warmUp()
   const movements = {} // companion (walking, no digging) and mining (Collect only), set on first spawn
-  const ctx = { bot, owner: config.owner, say, movements, places, deaths, plans } // shared with every behavior
+  // The same LLM writes plans of several steps (src/plans/planner.js); without it there are none.
+  const planner = llm
+    ? new Planner({ url: config.llm.url, model: config.llm.model, numCtx: config.llm.numCtx, doable: step => stepDoable(bot.registry, step) })
+    : null
+  const ctx = { bot, owner: config.owner, say, movements, places, deaths, plans, planner } // shared with every behavior
   const tasks = new TaskManager(ctx)
   // Basal judges situations too, for now only into logs/situations.jsonl next to the rules' decision
   if (config.decision.engine === 'basal' && config.decision.shadowSituations) {

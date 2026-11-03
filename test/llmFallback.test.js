@@ -105,12 +105,10 @@ test('the schema allows every action Basal knows, starting a plan, and NONE', ()
   assert.ok(allowed.includes('NONE'))
 })
 
-test('a plan is started when the player named its goal', () => {
-  const [plan] = readAnswer(answer({ action: 'PLAN', command: 'zrób żelazny kilof' }), 'Potrzebowałbym żelaznego kilofa.').actions
-  assert.deepStrictEqual(plan.params, { recipe: 'iron_pickaxe' })
-  // a craft the rules know a plan for becomes the plan
-  const [craft] = readAnswer(answer({ action: 'CRAFT', command: 'zrób żelazny kilof' }), 'Przydałby się żelazny kilof.').actions
-  assert.strictEqual(craft.action, ACTIONS.PLAN)
+test('a goal of several steps goes to the planner in the player\'s own words', () => {
+  const [plan] = readAnswer(answer({ action: 'PLAN', command: 'zrób żelazną zbroję' }), 'Potrzebowałbym zbroi z żelaza.').actions
+  assert.deepStrictEqual(plan, { action: ACTIONS.PLAN, params: { goal: 'Potrzebowałbym zbroi z żelaza.' }, decidedBy: 'llm', llmCommand: 'zrób żelazną zbroję' })
+  assert.deepStrictEqual(readAnswer(answer({ action: 'PLAN', command: 'zabij wszystko' }), 'Nie zabijaj nikogo.').actions, [], 'never from a negated sentence')
   // the rules' plan commands aren't the model's to pick
   assert.deepStrictEqual(readAnswer(answer({ action: 'DROP_PLAN', command: 'porzuć plan' }), 'Daj sobie spokój.').actions, [])
 })

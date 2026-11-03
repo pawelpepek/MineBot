@@ -152,4 +152,4 @@ function inventoryCounts (items) {
   return counts
 }
 
-module.exports = { planCraft, chooseCraft, inventoryCounts, resultCount }
+module.exports = { planCraft, chooseCraft, inventoryCounts, resultCount, recipesOf }

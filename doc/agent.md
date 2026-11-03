@@ -3,8 +3,9 @@
 A design, partly built (stage 4). It grows the agent loop in [architecture.md](architecture.md#llm)
 into a recursive planner whose plans live in files, can be put aside and picked up again, and
 reach many more commands than Basal can hold. Agreed on in conversation in October 2026.
-Step 1 of the [build order](#build-order) — the plan executor with hand-written plans — is in
-`src/plans/` (November 2026, [What is built](#what-is-built)); the LLM doesn't plan yet.
+Steps 1–3 of the [build order](#build-order) are in `src/plans/` (November 2026, [What is
+built](#what-is-built)): the plan executor, the game state summary, and the LLM writing a plan as a
+flat list of commands and rewriting the rest after a failed step. Recursion and recipe memory are not.
 
 ## Why
 
@@ -120,28 +121,44 @@ from endermen and keeps away from the edges.
 
 ## What is built
 
-Step 1, November 2026 (`src/plans/`, tests in `test/plans.test.js`; not tried in game yet):
+November 2026 (`src/plans/`, tests in `test/plans.test.js`; not tried in game yet). Step 1 first
+ran on three hand-written recipes; at the maintainer's request they were removed the same week —
+the LLM writes every plan.
 
 - **Plans are flat lists of steps for now**, each step a command with a done condition — the
   tree comes with recursion (step 4). **One JSON file per plan** in `data/plans/` (git-ignored),
   not a file per goal: a flat plan is one unit, and one file is written atomically. Plan numbers
   come from `data/plans/next.json` and are never given again.
-- **Hand-written recipes** (`src/plans/recipes.js`): `żelazny kilof` (8 steps: wood, wooden
-  pickaxe, cobblestone, stone pickaxe, iron, cobblestone for a furnace, smelting, the pickaxe),
-  `kamienny kilof` (4), `żelazna zbroja` (13: up to the stone pickaxe, coal for fuel, 24 iron,
-  smelting, four pieces, putting them on). Started by the rules — "zrób żelazny kilof",
-  "potrzebuję żelaznej zbroi" — before Basal (like "stój"), or by the LLM fallback (`PLAN`).
-- **Done conditions** (`src/plans/conditions.js`) count what the bot carries or wears: items,
-  a resource as the player means it (raw iron, ore and ingots are all "żelazo"), a name suffix
-  (`_planks`), nested `anyOf` / `allOf`; none = done once the step ran. A step whose condition
-  already holds is skipped when its turn comes; a plan whose last step already holds is done
-  ("Mam już: żelazny kilof."); with only the last step left the command runs as a plain task, no plan.
-  Collect and craft are asked only for what the condition still lacks (Collect gathers `count` more).
+- **Where plans come from**: the LLM fallback picks `PLAN` for a goal of several commands ("zrób
+  sobie żelazną zbroję", "przygotuj się na noc") and passes the player's own sentence; a craft that
+  lacks materials ("zrób żelazny kilof" with no iron) or a collect without the right pickaxe becomes
+  a plan by itself (`needsPlan`, src/tasks/taskManager.js) — but not a step of a plan, whose failure
+  is the plan's to repair; "zaplanuj łuk" asks for one directly. "Muszę się zastanowić…" while it thinks.
+- **The planner** (`src/plans/planner.js`) gets the game state (position, inventory with Polish
+  names, armor, health and food, day, known places, what is around, what the bot is doing) and
+  returns `{ name, steps: [Polish commands], say }` under a JSON schema. Each command must be read by
+  the rules as a step command (collect, craft, smelt, harvest, give, store, equip, go home, come,
+  hunt, shoot, sleep, recover items, set spawn) with everything it needs, and be doable (collecting
+  only natural blocks, crafting only what has a recipe); the parameters are the rules'. If some steps
+  are dropped, the model is asked once more, told which. A goal the rules read as a step ("zrób łóżko")
+  is appended when the plan doesn't end with it. No steps → its `say` is the answer ("nie umiem budować").
+  The prompt carries a few game facts and two worked examples: without them Bielik planned iron with a
+  wooden pickaxe and "zbierz 3 nici". Trials (Bielik 11B): iron pickaxe → stone, stone pickaxe, iron,
+  coal, smelt, pickaxe; bow → three spiders, bow; bed → three sheep, bed; ~1.3–3.5 s a plan. It
+  still miscounts (3 iron for a 24-ingot armor) — the craft then fails and the repair asks again.
+- **Done conditions** (`src/plans/conditions.js`) count what the bot carries or wears. Code works
+  them out when a step starts, counted from then: "zetnij 6 drewna" — six logs more; "zrób łuk" —
+  one bow more; "przetop żelazo" — an ingot more; going home, giving, hunting — done once it ran.
+  The target is kept across a suspend; a craft of one thing the bot already has is skipped (the model
+  planned a wooden pickaxe the bot carried). Collect and craft are asked only for what the target lacks.
 - **Running** (`src/plans/planRunner.js`): when the task queue is empty, the task manager asks the
   runner for the next step and queues it, tagged with the plan and step; reflexes pre-empt it as any
-  task. A step whose condition doesn't hold after it ran is tried once more, then the plan fails
-  and the bot names the step. "kontynuuj plan" on a failed plan checks every step again from the
-  start (it may have died and lost things); on a suspended one it keeps the steps done.
+  task. A step whose target isn't reached after it ran is tried once more; then the LLM gets the
+  steps done, the one that failed and why (what the behavior said: "nie mam dość dobrego kilofa") and
+  rewrites the rest — at most twice a plan — and failing that the plan fails and the bot names the
+  step. "kontynuuj plan" on a failed plan works out every target again (it may have died and lost
+  things); on a suspended one it keeps the steps done. A hunt that is a plan step picks up what the
+  mob dropped (wool, string).
 - **Interruptions**: answers ("co robisz?", inventory questions), defending, and in-between commands
   (give, equip) leave the plan running; every other command, "stój" and death put it aside. After the
   player's own command finishes, a plan put aside is mentioned once. "co robisz?" starts with

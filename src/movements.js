@@ -2,6 +2,9 @@ const { Movements } = require('mineflayer-pathfinder')
 const { Vec3 } = require('vec3')
 const { isNaturalTerrain } = require('./resources')
 
+// Water and what grows or rises in it (no collision box, the bot swims there).
+const WATER = ['water', 'seagrass', 'tall_seagrass', 'kelp', 'kelp_plant', 'bubble_column']
+
 // Doors and fence gates a player opens by hand (iron doors need redstone).
 function isHandOpenable (name) {
   return (name.endsWith('_door') || name.endsWith('_fence_gate')) && name !== 'iron_door'
@@ -41,6 +44,11 @@ class CompanionMovements extends Movements {
     // into the portal the owner took.
     this.portal = bot.registry.blocksByName.nether_portal.id
     this.enterPortals = false
+    // Plants that grow under water stand in water: the bot swims there as in any water. Pathfinder
+    // took them for air, so a drop into a lake fell through the seagrass to the bottom and the path
+    // went on under water, where the floating bot never got (logs/stuck.log, Nov 2).
+    this.water = new Set(WATER.map(name => bot.registry.blocksByName[name].id))
+    for (const id of this.water) this.liquids.add(id)
   }
 
   safeToBreak (block) {
@@ -78,8 +86,22 @@ class CompanionMovements extends Movements {
       block.height = block.position.y
     }
     if (block.type === this.portal && !this.enterPortals) block.safe = false
-    if (dx === 0 && dy === -1 && dz === 0 && block.liquid && this.isSurfaceWater(pos)) block.height = pos.y
+    if (dx === 0 && dy === -1 && dz === 0 && this.water.has(block.type) && this.isSurfaceWater(pos)) block.height = pos.y
     return block
+  }
+
+  // A drop into water lands on the surface. Pathfinder lands it two blocks down, under water, and
+  // goes on along the bottom from there; but in water the bot floats up (pathfinder holds jump),
+  // never gets within a block of those nodes and stalls. In game it jumped off a pier into a lake
+  // and back onto it for minutes (logs/stuck.log, Nov 2).
+  getLandingBlock (node, dir) {
+    let land = super.getLandingBlock(node, dir)
+    while (land?.liquid) {
+      const above = this.getBlock(land.position, 0, 1, 0)
+      if (!above.liquid) break
+      land = above
+    }
+    return land
   }
 
   // Floating at the surface, the bot climbs out onto a bank one block higher the way a player does —
@@ -90,7 +112,7 @@ class CompanionMovements extends Movements {
   // water with more water under it, that water counts as a floor level with the surface.
   isSurfaceWater (pos) {
     const at = dy => this.bot.blockAt(new Vec3(pos.x, pos.y + dy, pos.z), false)
-    if (at(0)?.name !== 'water') return false
+    if (!this.water.has(at(0)?.type)) return false
     const above = at(1)
     return above !== null && above.boundingBox === 'empty' && !this.liquids.has(above.type)
   }

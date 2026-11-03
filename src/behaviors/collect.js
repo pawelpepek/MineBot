@@ -115,6 +115,8 @@ class Collect {
     const itemsAtStart = countItems(bot, resource.drops)
     const tools = harvestTools(bot, resource)
     if (tools && !bot.inventory.items().some(item => tools.has(item.name))) {
+      // the task manager turns this into a plan that makes the pickaxe first (needsPlan), with an LLM
+      this.needsPlan = `wykop ${goal} ${resource.label}; nie mam ${hasPickaxe(bot) ? 'dość dobrego kilofa' : 'kilofa'}`
       return say(hasPickaxe(bot) ? 'needBetterTool' : 'needTool')
     }
     if (progressAtStart === 0) say('collecting', resource.label)

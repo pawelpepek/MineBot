@@ -1,7 +1,6 @@
 const { ACTIONS } = require('../actions')
 const { parseCommand, paramsFor, isNegated, isIncomplete, normalize } = require('../commands/chatParser')
 const { OPTIONS } = require('./basalOptions')
-const { RECIPES } = require('../plans/recipes')
 
 const TIMEOUT_MS = 20000 // a cold model loads in ~9 s (Bielik 11B on the RTX 3060); a warm answer takes ~0.5 s
 const NUM_CTX = 4096
@@ -64,7 +63,7 @@ class LlmFallback {
 // plans are left to the rules ("kontynuuj plan" has the word "plan" in it).
 const LLM_OPTIONS = {
   ...Object.fromEntries(Object.values(ACTIONS).filter(action => OPTIONS[action]).map(action => [action, OPTIONS[action]])),
-  [ACTIONS.PLAN]: `Zrób coś, co wymaga kilku kroków, według gotowego planu: ${Object.values(RECIPES).map(recipe => recipe.name).join(', ')} (np. "zrób żelazny kilof", "zrób żelazną zbroję")`
+  [ACTIONS.PLAN]: 'Cel, który wymaga kilku poleceń po kolei, a nie jednego (np. "zrób sobie żelazną zbroję" bez żelaza, "przygotuj się na noc", "zdobądź łuk", "zrób łóżko"); bot ułoży plan sam, command: cel słowami gracza'
 }
 const ACTION_NAMES = [...Object.keys(LLM_OPTIONS), NONE]
 
@@ -122,14 +121,17 @@ function readAnswer (raw, text) {
 
   let reply = cleanReply(answer.say)
   let actions = []
-  let action = typeof answer.action === 'string' && LLM_OPTIONS[answer.action] ? answer.action : null
+  const action = typeof answer.action === 'string' && LLM_OPTIONS[answer.action] ? answer.action : null
   if (action && (!isNegated(text) || action === ACTIONS.STOP)) {
     // The rules must read the model's command as the same action: "Idź nakarmić owce" came back as
     // ATTACK_NEAREST with "nakarm owce", which no rule reads as an attack. A wrong leaf is worse than none.
     const command = typeof answer.command === 'string' ? answer.command.trim() : ''
+    // A goal of several steps: the planner gets the player's own sentence, so nothing is the model's
+    // but the choice to plan (src/plans/planner.js writes the steps, the rules check each of them).
+    if (action === ACTIONS.PLAN) {
+      return { forBot: true, actions: [{ action, params: { goal: text }, decidedBy: 'llm', llmCommand: command }], reply: '' }
+    }
     const parsed = command ? parseCommand(command) : null
-    // "zrób żelazny kilof" as CRAFT: the rules know a plan for it, which also gets the materials
-    if (action === ACTIONS.CRAFT && parsed?.action === ACTIONS.PLAN) action = ACTIONS.PLAN
     // What the command names must be in the player's words too, and the parameters come from them:
     // Whisper's garbled "Susty, zroję." became "zrób 16 drewna" (planks), "Zrób tutaj większą dziurę"
     // "wykop więcej ziemi". The model maps the verb; the object and the count are the player's.
@@ -145,7 +147,7 @@ function readAnswer (raw, text) {
 }
 
 // What a command acts on, as the parsers give it: a resource, items, a mob, a category…
-const OBJECT_KEYS = ['resource', 'items', 'ores', 'food', 'category', 'mob', 'metal', 'charcoal', 'all', 'recipe', 'home']
+const OBJECT_KEYS = ['resource', 'items', 'ores', 'food', 'category', 'mob', 'metal', 'charcoal', 'all', 'home']
 
 function objectOf (params) {
   return OBJECT_KEYS.map(key => params?.[key] ?? null)

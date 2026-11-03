@@ -306,13 +306,16 @@ test('fleeing never digs, pillars or bridges: each would stop the bot in front o
 })
 
 // A lake 7 blocks wide and 6 deep (water y 57–62, x -3..3) between dirt banks whose top is one
-// block above the water (standing at y 63).
-function lakeBot () {
+// block above the water (standing at y 63). With seagrass, tall seagrass grows at x -3 at y 60–61,
+// just under the surface.
+function lakeBot ({ seagrass = false } = {}) {
   const blocks = new Map()
   for (let x = -8; x <= 8; x++) {
     for (let z = -6; z <= 6; z++) {
       for (let y = 55; y <= 62; y++) {
-        const block = Block.fromProperties(Math.abs(x) <= 3 && y >= 57 ? 'water' : 'dirt', {}, 0)
+        const plant = seagrass && x === -3 && (y === 60 || y === 61)
+        const name = plant ? 'tall_seagrass' : Math.abs(x) <= 3 && y >= 57 ? 'water' : 'dirt'
+        const block = Block.fromProperties(name, plant ? { half: y === 60 ? 'lower' : 'upper' } : {}, 0)
         block.position = new Vec3(x, y, z)
         blocks.set(`${x},${y},${z}`, block)
       }
@@ -331,6 +334,22 @@ test('swims across a deep lake and climbs out onto a bank one block higher', () 
   const result = across(new CompanionMovements(lakeBot()))
   assert.strictEqual(result.status, 'success')
   assert.ok(result.path.every(node => node.toBreak.length === 0 && node.toPlace.length === 0), 'no digging or bridging')
+})
+
+test('a drop into water lands on the surface, not under it: the bot floats up', () => {
+  const into = movements => movements.getNeighbors(new Move(-4, 63, 0, 0, 0)).filter(move => move.x === -3)
+  assert.ok(into(new Movements(lakeBot())).some(move => move.y < 62), 'stock movements land two blocks down')
+  const moves = into(new CompanionMovements(lakeBot()))
+  assert.ok(moves.length > 0)
+  for (const move of moves) assert.strictEqual(move.y, 62, `lands at ${move.x},${move.y},${move.z}`)
+})
+
+test('seagrass is water: a drop into it lands on the surface, not on the bottom', () => {
+  const into = movements => movements.getNeighbors(new Move(-4, 63, 0, 0, 0)).filter(move => move.x === -3 && move.z === 0)
+  assert.ok(into(new Movements(lakeBot({ seagrass: true }))).some(move => move.y < 61), 'stock movements fall through it')
+  const moves = into(new CompanionMovements(lakeBot({ seagrass: true })))
+  assert.ok(moves.length > 0)
+  for (const move of moves) assert.strictEqual(move.y, 62, `lands at ${move.x},${move.y},${move.z}`)
 })
 
 test('fleeing swims only when there is no other way', () => {

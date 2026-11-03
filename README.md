@@ -245,7 +245,7 @@ A command cut in two by a pause still works: "Zbierz szesnaście" … "żelaza".
 | `ustaw spawn tutaj`, `ustaw spawn tu` | sets its respawn point where you stand (`/spawnpoint`, no bed needed) |
 | `ustaw spawn` | walks to the nearest free bed (32 blocks) and sets its respawn point there; without a usable bed, where you stand |
 | `idź spać`, `śpij` | sleeps in the nearest free bed (at night) |
-| `zrób żelazny kilof`, `zrób kamienny kilof`, `zrób żelazną zbroję` | a plan of several steps: e.g. wood → wooden pickaxe → stone → stone pickaxe → iron → furnace → smelting → iron pickaxe; steps it already has the things for are skipped |
+| `zrób sobie żelazną zbroję`, `przygotuj się na noc`, `zaplanuj łuk` — or `zrób żelazny kilof` with no iron | a plan the local LLM writes from what the bot carries ("Muszę się zastanowić…"), e.g. stone → stone pickaxe → iron → coal → smelting → iron pickaxe; each step is a command the rules check, and after a failed step the LLM rewrites the rest. Needs the LLM (`roles.llm`) |
 | `kontynuuj plan`, `kontynuuj plan 2`, `wróć do planu zbroja` | resumes a plan put aside — any other command, `stój` or dying puts the running plan aside (answers, `daj mi …` and fights don't) |
 | `jakie masz plany?`, `porzuć plan 2` | lists the plans with their progress / drops one (plans are kept in `data/plans/` across restarts) |
 

@@ -40,7 +40,11 @@ class Craft {
     if (!choice) return say('cantCraft', label)
     const what = (polishName(choice.name) ?? label).toLowerCase()
     const { plan } = choice
-    if (plan.missing.length > 0) return say('missingForCraft', what, plan.missing.map(describeMissing))
+    if (plan.missing.length > 0) {
+      // the task manager turns this into a plan that gets the materials first (needsPlan), with an LLM
+      this.needsPlan = `zrób ${what}${count ? ` (${count} sztuk)` : ''}; brakuje: ${plan.missing.map(describeMissing).join(', ')}`
+      return say('missingForCraft', what, plan.missing.map(describeMissing))
+    }
 
     say('crafting', what)
     for (const step of plan.steps) {
