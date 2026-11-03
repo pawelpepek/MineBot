@@ -47,7 +47,12 @@ async def serve(config, recognizer):
 
 
 async def recognize(socket, recognizer, message):
-    if message.get("type") != "audio":
+    kind = message.get("type")
+    if kind == "speechStarted":  # the player is speaking: warm the GPU until the audio comes
+        recognizer.start_warming()
+    elif kind == "speechDropped":
+        await asyncio.to_thread(recognizer.stop_warming)
+    if kind != "audio":
         return
     audio = np.frombuffer(base64.b64decode(message["pcm"]), dtype=np.int16).astype(np.float32) / 32768
     started = time.perf_counter()

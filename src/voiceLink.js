@@ -3,9 +3,11 @@ const { WebSocketServer } = require('ws')
 // WebSocket link to the voice service (voice/voice_service.py), see doc/voice.md.
 //   voice → bot: { type: 'utterance', text, mode } recognized speech; mode 'always' or 'push-to-talk'
 //                { type: 'audio', pcm, mode }       speech to recognize here (voice.recognizeOn: 'bot')
+//                { type: 'speechStarted' }          the player started speaking; audio or speechDropped follows
+//                { type: 'speechDropped' }          ...and no audio will come (too short, cut by the bot's voice)
 //   bot → voice: { type: 'say', key, text }         reply to play (a pre-recorded clip per key)
 // Audio is passed on to the recognizer (voice/recognizer_service.py, connected with ?role=recognizer),
-// which answers with an 'utterance'.
+// which answers with an 'utterance'; so are speechStarted/speechDropped, which keep its GPU warm.
 // Listens on localhost, or on the LAN (remote: true) when the voice service runs on the player's PC;
 // then a shared token is required, so nobody else on the network can give the bot commands.
 // Lives for the whole process, across bot reconnects; the current bot registers its handler.
@@ -46,6 +48,8 @@ function createVoiceLink ({ port, remote = false, token = null }) {
       } else if (message.type === 'audio' && typeof message.pcm === 'string') {
         if (recognizer) recognizer.send(JSON.stringify({ type: 'audio', pcm: message.pcm, mode }))
         else console.log('Speech arrived but no recognizer is connected (voice/recognizer_service.py)')
+      } else if (message.type === 'speechStarted' || message.type === 'speechDropped') {
+        if (recognizer) recognizer.send(JSON.stringify({ type: message.type }))
       }
     })
   })

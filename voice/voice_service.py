@@ -9,6 +9,8 @@ Recognition (voice.recognizeOn):
   "bot"   the audio goes to the bot's PC, where recognizer_service.py runs Whisper on the GPU
 Talks to the bot over ws://<voice.botHost>:<voice.port>/?token=<voice.token> (src/voiceLink.js):
     → {"type": "utterance", "text", "mode"} or {"type": "audio", "pcm", "mode"}
+    → {"type": "speechStarted"}, then the audio or {"type": "speechDropped"}: the recognizer keeps
+      the GPU warm meanwhile (speech.py, Recognizer.start_warming)
     ← {"type": "say", "key", "text"}
 
     voice\\.venv\\Scripts\\python voice\\voice_service.py
@@ -72,15 +74,20 @@ class VoiceService:
     def on_audio(self, data, *_):
         chunk = data[:, 0].copy()
         if time.monotonic() < self.mute_until:
+            if self.segmenter.speaking:
+                self.speech_dropped()
             self.segmenter.reset()  # the bot is talking: don't hear it as a command
             return
         if self.mode == "push-to-talk":
             if self.recording:
                 self.chunks.append(chunk)
             return
+        was_speaking = self.segmenter.speaking
         utterance = self.segmenter.feed(chunk)
         if utterance is not None:
             self.utterances.put(utterance)
+        elif self.segmenter.speaking and not was_speaking:
+            self.speech_started()
 
     # --- push-to-talk (keyboard or mouse hook thread) ---
 
@@ -91,6 +98,7 @@ class VoiceService:
         self.mute_until = 0.0
         self.chunks = []
         self.recording = True
+        self.speech_started()
 
     def on_key_up(self):
         if not self.recording:
@@ -98,6 +106,22 @@ class VoiceService:
         self.recording = False
         if self.chunks:
             self.utterances.put(np.concatenate(self.chunks))
+        else:
+            self.speech_dropped()
+
+    # --- warm the GPU while the player speaks: an idle one recognizes twice as slowly (speech.py) ---
+
+    def speech_started(self):
+        if self.recognizer is not None:
+            self.recognizer.start_warming()
+        else:
+            self.send_soon({"type": "speechStarted"}, quiet=True)
+
+    def speech_dropped(self):
+        if self.recognizer is not None:
+            self.recognizer.stop_warming()
+        else:
+            self.send_soon({"type": "speechDropped"}, quiet=True)
 
     # --- each utterance: recognize here, or ship the audio to the bot (worker thread) ---
 
@@ -112,6 +136,7 @@ class VoiceService:
     def process(self, utterance):
         audio = to_whisper(utterance, self.rate)
         if len(audio) < MIN_SPEECH_S * WHISPER_RATE:
+            self.speech_dropped()
             return
         if self.recognizer is None:
             pcm = (np.clip(audio, -1, 1) * 32767).astype("<i2").tobytes()
@@ -124,14 +149,16 @@ class VoiceService:
         if text:
             self.send_soon({"type": "utterance", "text": text, "mode": self.mode})
 
-    def send_soon(self, message):
-        asyncio.run_coroutine_threadsafe(self.send(message), self.loop)
+    def send_soon(self, message, quiet=False):
+        if self.loop is not None:
+            asyncio.run_coroutine_threadsafe(self.send(message, quiet), self.loop)
 
     # --- bot link (asyncio thread) ---
 
-    async def send(self, message):
+    async def send(self, message, quiet=False):
         if self.socket is None:
-            print("Not connected to the bot - is it running?")
+            if not quiet:
+                print("Not connected to the bot - is it running?")
             return
         await self.socket.send(json.dumps(message, ensure_ascii=False))
 

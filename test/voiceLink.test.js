@@ -61,6 +61,27 @@ test('audio from the voice service goes to the recognizer, its text comes back a
   link.close()
 })
 
+test('the start and drop of speech go to the recognizer, so it can warm its GPU', async () => {
+  const link = createVoiceLink({ port: 0 })
+  await once(link.server, 'listening')
+  const url = `ws://127.0.0.1:${link.server.address().port}`
+  const recognizer = new WebSocket(`${url}/?role=recognizer`)
+  const player = new WebSocket(url)
+  await Promise.all([once(recognizer, 'open'), once(player, 'open')])
+  await new Promise(resolve => setImmediate(resolve))
+
+  const received = []
+  recognizer.on('message', data => received.push(JSON.parse(data)))
+  player.send(JSON.stringify({ type: 'speechStarted', extra: 'ignored' }))
+  player.send(JSON.stringify({ type: 'speechDropped' }))
+  await new Promise(resolve => setTimeout(resolve, 50))
+  assert.deepStrictEqual(received, [{ type: 'speechStarted' }, { type: 'speechDropped' }])
+
+  recognizer.close()
+  player.close()
+  link.close()
+})
+
 test('on the LAN the token is required', async () => {
   assert.throws(() => createVoiceLink({ port: 0, remote: true }), /voice.token/)
 

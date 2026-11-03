@@ -1,4 +1,7 @@
 """Speech recognition with faster-whisper, on the GPU when CUDA libraries are installed, else on the CPU."""
+import threading
+import time
+
 import numpy as np
 
 from common import MODELS_DIR, enable_cuda_dlls
@@ -6,6 +9,7 @@ from common import MODELS_DIR, enable_cuda_dlls
 WHISPER_RATE = 16000
 MIN_SPEECH_S = 0.3
 MAX_GAIN = 30  # quiet mics get boosted before Whisper, but not noise into nonsense
+WARM_MAX_S = 8  # longer than nearly any command; a lost "speech dropped" can't keep the GPU busy
 
 # Expected words, passed to Whisper as a prompt: small models misrecognize far less with it.
 # At most 223 tokens (test_speech.py checks): Whisper keeps only the prompt's last 223 and would
@@ -35,6 +39,8 @@ class Recognizer:
         enable_cuda_dlls()
         from faster_whisper import WhisperModel  # after the CUDA libraries are on PATH
 
+        self.warming = None  # (thread, stop event) while start_warming() keeps the GPU busy
+        self.warm_lock = threading.Lock()
         # Older GPUs (e.g. GTX 10xx) can't do int8_float16 but may do int8 or float32.
         cuda = [("cuda", "int8_float16"), ("cuda", "int8"), ("cuda", "float32")]
         cpu = [("cpu", "int8")]
@@ -43,16 +49,48 @@ class Recognizer:
             try:
                 self.model = WhisperModel(model, device=candidate, compute_type=compute_type,
                                           download_root=str(MODELS_DIR / "whisper"))
-                self.model.transcribe(np.zeros(WHISPER_RATE, dtype=np.float32), language="pl")  # load the kernels now
+                # Load the kernels now. transcribe() is lazy: nothing runs until its segments are read.
+                list(self.model.transcribe(np.zeros(WHISPER_RATE, dtype=np.float32), language="pl")[0])
                 self.device = f"{candidate} ({compute_type})"
+                self.silence = self.model.feature_extractor(np.zeros(WHISPER_RATE, dtype=np.float32))
                 return
             except Exception as error:  # no GPU, no CUDA libraries, unsupported type: try the next option
                 if (candidate, compute_type) == options[-1]:
                     raise
                 print(f"Whisper on {candidate}/{compute_type} not available ({error})")
 
+    # An idle GPU lowers its clocks within seconds, and Whisper then takes about twice as long
+    # (large-v3-turbo on the RTX 3060: 0.26 s right after other work, 0.5–0.6 s after 3–20 s idle).
+    # A single kernel beforehand doesn't bring the clocks back, a steady load does: so the GPU
+    # encodes silence in a loop while the player is still speaking, and stops when the audio comes.
+    def start_warming(self):
+        """Keep the GPU busy until transcribe(), stop_warming() or WARM_MAX_S. No-op on the CPU."""
+        with self.warm_lock:
+            if self.warming is not None or not self.device.startswith("cuda"):
+                return
+            stop = threading.Event()
+            thread = threading.Thread(target=self._warm, args=(stop,), daemon=True)
+            self.warming = (thread, stop)
+            thread.start()
+
+    def stop_warming(self):
+        with self.warm_lock:
+            warming, self.warming = self.warming, None
+        if warming is not None:
+            warming[1].set()
+            warming[0].join()  # one encode, ~15 ms on a warm GPU
+
+    def _warm(self, stop):
+        until = time.monotonic() + WARM_MAX_S
+        while not stop.is_set() and time.monotonic() < until:
+            self.model.encode(self.silence)
+        with self.warm_lock:
+            if self.warming is not None and self.warming[1] is stop:
+                self.warming = None
+
     def transcribe(self, audio):
         """16 kHz mono float32 → text ('' for silence or noise)."""
+        self.stop_warming()
         if len(audio) < MIN_SPEECH_S * WHISPER_RATE:
             return ""
         segments, _ = self.model.transcribe(audio, language="pl", initial_prompt=VOCABULARY, beam_size=5,
