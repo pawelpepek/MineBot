@@ -2,6 +2,8 @@ const { botDimension } = require('../ownerLocator')
 const { isHostile, isExplosive, isDroppedItem, distanceTo } = require('../world')
 const { mobName } = require('../tasks/status')
 const { polishPlural } = require('../inventory')
+const { recipesOf, recipeParts } = require('../recipes')
+const { polishName } = require('../itemNames')
 
 const NEARBY_RADIUS = 24
 
@@ -49,6 +51,31 @@ function describeNearby (bot) {
   return parts.length > 0 ? `Widzę ${parts.join('; ')}.` : 'Nie widzę w pobliżu nikogo.'
 }
 
+// "Jak zrobić kompostownik?" → "Kompostownik: 7× płyta (dowolny rodzaj), na stole rzemieślniczym."
+// From the game's recipes (src/recipes.js), never the LLM's memory: Bielik made a repeater "from
+// redstone and energy" (Nov 2). params: what the command names (chatParser craftParams).
+function describeRecipe (registry, { items = [], label = 'to' } = {}) {
+  const name = items.find(item => recipesOf(registry, item).length > 0)
+  if (!name) return `Nie znam przepisu na: ${label}. Tego się nie robi przy stole — może trzeba to przetopić albo znaleźć.`
+  const { parts, makes, table } = recipeParts(registry, name)
+  const what = parts.map(({ names, count }) => `${count > 1 ? `${count}× ` : ''}${alternatives(names)}`).join(', ')
+  const title = upperFirst(polishName(name) ?? label)
+  const amount = makes > 1 ? ` (${makes} ${polishPlural(makes, ['sztuka', 'sztuki', 'sztuk'])})` : ''
+  return `${title}${amount}: ${what}${table ? ', na stole rzemieślniczym' : ''}.`
+}
+
+// One slot's ingredients: one or two named, or the word many names share ("płyta" of every wood).
+function alternatives (names) {
+  const polish = names.map(name => (polishName(name) ?? name).toLowerCase())
+  if (polish.length <= 2) return polish.join(' albo ')
+  const shared = polish[0].split(' ').find(word => polish.every(other => other.split(' ').includes(word)))
+  return shared ? `${shared} (dowolny rodzaj)` : `${polish[0]} (albo podobne)`
+}
+
+function upperFirst (text) {
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
 function count (map, name) {
   map.set(name, (map.get(name) ?? 0) + 1)
 }
@@ -57,4 +84,4 @@ function list (map) {
   return [...map].map(([name, n]) => n > 1 ? `${n}× ${name}` : name).join(', ')
 }
 
-module.exports = { describePosition, describePlaces, describeNearby, placeName }
+module.exports = { describePosition, describePlaces, describeNearby, describeRecipe, placeName }

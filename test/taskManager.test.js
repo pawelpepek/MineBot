@@ -75,6 +75,31 @@ test('a fight that ends on its own releases the pvp target and its listener', ()
   assert.strictEqual(bot.listenerCount('stoppedAttacking'), 0)
 })
 
+test('a command waiting behind a fight is acknowledged at once', () => {
+  // in game: "Wróć do domu" during a fight with a phantom, no word for 26 s, said three times (Nov 2)
+  const bot = fakeBot()
+  arm(bot)
+  const zombie = { id: 7, name: 'zombie', type: 'hostile', isValid: true, position: new Vec3(3, 64, 0) }
+  bot.entities[zombie.id] = zombie
+  const said = []
+  const tasks = new TaskManager({ bot, owner: 'Owner', say: (key, ...args) => said.push([key, ...args]) })
+  tasks.tick()
+  assert.strictEqual(tasks.selection.kind, 'DEFEND')
+  said.length = 0 // the warning about the zombie
+  tasks.handle([{ action: ACTIONS.COME_HERE, params: {} }])
+  assert.strictEqual(tasks.selection.kind, 'DEFEND', 'the fight goes on')
+  assert.strictEqual(said.length, 1)
+  assert.strictEqual(said[0][0], 'status')
+  assert.match(said[0][1], /^Walczę z potworem: .+ Potem dalej: idę do ciebie\.$/)
+  tasks.stop()
+
+  const calm = new TaskManager({ bot: fakeBot(), owner: 'Owner', say: (...args) => said.push(args) })
+  said.length = 0
+  calm.handle([{ action: ACTIONS.STAY, params: {} }, { action: ACTIONS.COME_HERE, params: {} }])
+  assert.deepStrictEqual(said.map(([key]) => key), ['staying'], 'a task that starts right away speaks for itself')
+  calm.stop()
+})
+
 test('a picked-up item releases the playerCollect listener', () => {
   const bot = fakeBot()
   const item = { id: 9, name: 'item', isValid: true, position: new Vec3(2, 64, 0) }

@@ -55,6 +55,8 @@ What Basal is asked today (`src/decision/basalOptions.js`): one main question wi
 └─ UNKNOWN
 ```
 
+`RECIPE` ("jak zrobić kompostownik?") is not among Basal's options: the rules decide it before Basal is asked, and the LLM may pick it ([architecture.md](architecture.md#llm)).
+
 A new command gets its own option in the main question. It joins a group only if Basal keeps confusing it with that group's commands — measure that on the logged utterances first, as the measurements in [Rules](#rules) were.
 
 ## Rules

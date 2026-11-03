@@ -28,6 +28,8 @@ const ACTIONS = Object.freeze({
   GO_HOME: 'GO_HOME',
   LEAD_HOME: 'LEAD_HOME',
   SLEEP: 'SLEEP',
+  // "jak zrobić kompostownik?": answered from the game's recipes; only the rules and the LLM pick it
+  RECIPE: 'RECIPE',
   // plans of several steps (src/plans/, doc/agent.md); only the rules pick these, Basal doesn't ask about them
   PLAN: 'PLAN',
   RESUME_PLAN: 'RESUME_PLAN',

@@ -59,10 +59,11 @@ class LlmFallback {
   }
 }
 
-// What the model may pick: Basal's actions, and starting a plan. Resuming, listing and dropping
-// plans are left to the rules ("kontynuuj plan" has the word "plan" in it).
+// What the model may pick: Basal's actions, a recipe question, and starting a plan. Resuming, listing
+// and dropping plans are left to the rules ("kontynuuj plan" has the word "plan" in it).
 const LLM_OPTIONS = {
   ...Object.fromEntries(Object.values(ACTIONS).filter(action => OPTIONS[action]).map(action => [action, OPTIONS[action]])),
+  [ACTIONS.RECIPE]: 'Pytanie, jak zrobić jakiś przedmiot albo z czego się go robi; bot poda przepis z gry, command: „jak zrobić <przedmiot>”',
   [ACTIONS.PLAN]: 'Cel, który wymaga kilku poleceń po kolei, a nie jednego (np. "zrób sobie żelazną zbroję" bez żelaza, "przygotuj się na noc", "zdobądź łuk", "zrób łóżko"); bot ułoży plan sam, command: cel słowami gracza'
 }
 const ACTION_NAMES = [...Object.keys(LLM_OPTIONS), NONE]
@@ -87,7 +88,7 @@ const SYSTEM_PROMPT = [
   '- for_bot: true, gdy zdanie jest skierowane do ciebie (bota): polecenie, pytanie, prośba o żart albo o radę w grze, także pytanie o to, co przed chwilą powiedziałeś albo robisz („jak go szukasz?”, „a czemu?”). Rozmowa z innymi ludźmi, komentarze do gry, przekleństwa, okrzyki, zdania urwane albo bez sensu: false.',
   `- action: jedna akcja z listy poniżej, jeśli gracz chce, żebyś coś zrobił, i któraś akcja naprawdę do tego pasuje; w przeciwnym razie ${NONE}. Nie wybieraj akcji, gdy for_bot jest false albo gdy gracz mówi, żebyś czegoś nie robił. Pytania o to, co masz w ekwipunku: REPORT_INVENTORY (nie znasz swojego ekwipunku, nie zgaduj go).`,
   '- command: przy wybranej akcji krótkie polecenie po polsku z liczbą i nazwą rzeczy, tak jak powiedziałby je gracz, np. „zbierz 16 drewna”, „daj mi chleb”, „zrób 4 pochodnie”, „zabij krowę”; bez akcji pusty tekst.',
-  `- say: tylko gdy action jest ${NONE} i for_bot jest true: jedno lub dwa krótkie zdania do gracza (odpowiedź, żart, rada). Gdy gracz chce czegoś, czego żadna akcja nie robi (np. budowania, karmienia zwierząt), powiedz krótko, że tego jeszcze nie umiesz — nie obiecuj, że to zrobisz. Na pytania o twoje zdrowie, jedzenie albo porę dnia odpowiedz z „Stan gry”, bez akcji. Nie zmyślaj faktów o grze ani o sobie; o swoim stanie wiesz tylko to, co jest w „Stan gry”. W pozostałych przypadkach pusty tekst.`,
+  `- say: tylko gdy action jest ${NONE} i for_bot jest true: jedno lub dwa krótkie zdania do gracza (odpowiedź, żart, rada). Gdy gracz chce czegoś, czego żadna akcja nie robi (np. budowania, karmienia zwierząt), powiedz krótko, że tego jeszcze nie umiesz — nie obiecuj, że to zrobisz. Na pytania o twoje zdrowie, jedzenie albo porę dnia odpowiedz z „Stan gry”, bez akcji. Nie zmyślaj faktów o grze ani o sobie; o swoim stanie wiesz tylko to, co jest w „Stan gry”. Nie podawaj przepisów z pamięci (na pytanie, jak coś zrobić, wybierz RECIPE) i nie mów, że coś zrobiłeś albo dajesz, gdy nie wybrałeś akcji. W pozostałych przypadkach pusty tekst.`,
   '',
   'Akcje:',
   ...Object.entries(LLM_OPTIONS).map(([action, label]) => `${action}: ${label}`)
@@ -135,7 +136,10 @@ function readAnswer (raw, text) {
     // What the command names must be in the player's words too, and the parameters come from them:
     // Whisper's garbled "Susty, zroję." became "zrób 16 drewna" (planks), "Zrób tutaj większą dziurę"
     // "wykop więcej ziemi". The model maps the verb; the object and the count are the player's.
-    const own = parsed?.action === action ? paramsFor(action, text) : null
+    let own = parsed?.action === action ? paramsFor(action, text) : null
+    // A recipe only answers, from the game's data, nothing happens in the world: "Jaki jest skład?"
+    // after "Jak zrobić kompostownik?" may take the item from the talk.
+    if (action === ACTIONS.RECIPE && own && !own.items) own = parsed.params
     if (own && sameObject(parsed.params, own)) {
       const chosen = { action, params: own, decidedBy: 'llm', llmCommand: command }
       if (!isIncomplete(chosen)) actions = [chosen]
@@ -162,10 +166,15 @@ function sameObject (modelParams, ownParams) {
 // "Już tam idę." without an action: Bielik promised what it didn't do, against the prompt ("Zacznę kopać
 // kamień.", "Podzielę się z tobą.", "Może zrobimy ją razem?" too). A reply with a first-person action
 // verb is dropped unless "nie" precedes it.
-const PROMISE = /(?<!\bnie )\b(ide|pojde|przyjde|lece|biegne|pobiegne|ruszam|wracam|wroce|robie|zrobie|przyniose|zbiore|wykopie|zetne|zbuduje|atakuje|zaatakuje|zabije|daje|dam|oddam|czekam|poczekam|zostaje|zostane|prowadze|zaprowadze|nakarmie|posadze|zasadze|upieke|przetopie|schowam|odloze|bede|zaczne|zaczynam|musze|sprobuje|poszukam|szukam|znajde|pomoge|podziele|zrobimy|zbudujemy|idziemy|pojdziemy)\b/
+const PROMISE = /(?<!\bnie )\b(ide|pojde|przyjde|lece|biegne|pobiegne|ruszam|wracam|wroce|robie|zrobie|przyniose|zbiore|wykopie|zetne|zbuduje|atakuje|zaatakuje|zabije|daje|dam|oddam|czekam|poczekam|zostaje|zostane|prowadze|zaprowadze|nakarmie|posadze|zasadze|upieke|przetopie|schowam|odloze|bede|zaczne|zaczynam|musze|sprobuje|poszukam|szukam|znajde|pomoge|podziele|zrobimy|zbudujemy|idziemy|pojdziemy|wyjmuje|wyciagam|biore|podaje)\b/
+// Deeds it claims without an action: "Oto 2 przedmioty z mojej skrzyni." took nothing out (Nov 2),
+// nor did "Wyjąłem…" or "Dałem ci…": handing over ("oto", "trzymaj") and a first-person past tense
+// (-łem/-łam after a vowel, so "problem" isn't one; nor are "kołem", "dołem", "stołem", "polem", "celem").
+const CLAIM = /^(oto|trzymaj)\b|(?<!\bnie )\b(?!(kolem|dolem|stolem|polem|celem)\b)\w*[aeiouy]l[ae]m\b/
 
 function promises (reply) {
-  return PROMISE.test(normalize(reply))
+  const said = normalize(reply)
+  return PROMISE.test(said) || CLAIM.test(said)
 }
 
 // LLM text goes only to speech and chat (CLAUDE.md). The bot is op, so a reply starting with "/"

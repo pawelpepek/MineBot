@@ -45,6 +45,16 @@ test('a reply promising what the bot doesn\'t do is dropped', () => {
   assert.strictEqual(readAnswer(answer({ say: 'Mam 20 punktów zdrowia z 20.' }), 'Ile masz życia?').reply, 'Mam 20 punktów zdrowia z 20.')
 })
 
+test('a reply claiming a deed it didn\'t do is dropped', () => {
+  // in game: "Wyciągnij ze swojej skrzyni dwie rzeczy." → no action, "Oto 2 przedmioty z mojej skrzyni."
+  for (const say of ['Oto 2 przedmioty z mojej skrzyni.', 'Wyjąłem ze skrzyni kości.', 'Dałem ci wszystko.', 'Trzymaj, to dla ciebie.', 'Już biorę.']) {
+    assert.strictEqual(readAnswer(answer({ say }), 'Wyciągnij ze skrzyni kości.').reply, '', say)
+  }
+  for (const say of ['Nie wyjąłem niczego, jeszcze tego nie umiem.', 'To nie problem.', 'Przejdź dołem, pod mostem.']) {
+    assert.strictEqual(readAnswer(answer({ say }), 'x').reply, say, say)
+  }
+})
+
 test('an action whose command the rules read differently is dropped', () => {
   // Bielik answered "Idź nakarmić owce" with ATTACK_NEAREST and "nakarm owce"
   const result = readAnswer(answer({ action: 'ATTACK_NEAREST', command: 'nakarm owce' }), 'Idź nakarmić owce.')

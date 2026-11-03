@@ -11,10 +11,13 @@ const COMMAND_WORDS = new Set([
   'sie', 'przez', 'spac', 'spij', 'czemu', 'dlaczego', 'zeby', 'zebys', 'niech', 'moze', 'tylko', 'bardzo',
   'jakies', 'jakas', 'wiecej', 'mniej', 'potem', 'dzieki', 'gdzie', 'ktory', 'ktora', 'ktore', 'tobie',
   'zrob', 'stworz', 'wytworz', 'craftuj', 'scraftuj', 'skraftuj', 'wycraftuj',
-  'szybko', 'szybciej', 'wolniej', 'zaraz', 'chyba', 'naprawde', 'normalnie', 'czegos', 'jakos', 'dobrze'
+  'szybko', 'szybciej', 'wolniej', 'zaraz', 'chyba', 'naprawde', 'normalnie', 'czegos', 'jakos', 'dobrze',
+  // recipe questions: "jak zrobić…", "z czego się robi…", "co potrzeba na…", "przepis na…"
+  'jak', 'czego', 'zrobic', 'robi', 'robic', 'wytworzyc', 'stworzyc', 'przepis', 'przepisu', 'potrzeba', 'potrzebne', 'potrzebuje'
 ])
 const MAX_GROUP = 24 // a word shared by more names than this ("czarna", "miedziany") says too little
 const MIN_WORD = 3 // "z", "do", "na" in names ("Pochodnia z czerwonego kamienia") say nothing
+const MAX_ENDING = 4 // letters after the shared stem: "dębowymi" ~ "dębowe", not "kompostownik" ~ "kompas"
 
 // Every item by the name the Polish game gives it ("Dębowe deski", "Złoże złota", "Ruda żelaza"
 // — that one is raw iron), from minecraft-data's item list and the game's language file
@@ -53,6 +56,9 @@ class ItemNames {
   find (normalized, { countAsName = false, ...options } = {}) {
     const words = normalized.split(' ').filter(w => w.length >= MIN_WORD && !COMMAND_WORDS.has(w))
     const said = words.filter(w => !isCountWord(w))
+    // The game's own one-word id, as players often say it: "repeater", "hopper", "tnt" (Nov 2).
+    const english = said.map(word => this.byName.get(word)).find(Boolean)
+    if (english) return { names: [english.name], label: lowerFirst(english.polish), exact: true, words: 1, countAsName: false }
     const found = this.match(said, options, false)
     return found ?? (countAsName && said.length < words.length ? this.match(words, options, true) : null)
   }
@@ -109,7 +115,8 @@ function matchWords (nameWords, said) {
 // The shared beginning is at least 4 letters and all but the last two of the shorter word; with
 // 3 it let speech match anything ("się" ~ "siewka"). A three-letter word may only gain an ending.
 // Polish drops an "e" when a word is inflected ("deska" → "desek", "węgiel" → "węgla"), so the
-// words are also compared without it.
+// words are also compared without it. An ending is at most 4 letters ("dębowymi" ~ "dębowe"):
+// "kompostownik" isn't "kompas", though they share 4 (Nov 2).
 function stemsMatch (a, b) {
   return sameStem(a, b) || sameStem(withoutMobileE(a), b) || sameStem(a, withoutMobileE(b))
 }
@@ -118,7 +125,7 @@ function sameStem (a, b) {
   const shorter = Math.min(a.length, b.length)
   const prefix = commonPrefix(a, b)
   if (shorter <= MIN_WORD) return prefix === shorter && Math.max(a.length, b.length) - prefix <= 2
-  return prefix >= Math.max(4, shorter - 2)
+  return prefix >= Math.max(4, shorter - 2) && Math.max(a.length, b.length) - prefix <= MAX_ENDING
 }
 
 // "desek" → "desk", "wegiel" → "wegl": an "e" (or "ie") among the last three letters.

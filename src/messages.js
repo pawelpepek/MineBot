@@ -6,6 +6,7 @@ const nr = n => n > 1 ? ` ${n}` : '' // " 2" after "dom", nothing for home 1
 module.exports = {
   greeting: 'Cześć! MineBot gotowy do drogi.',
   status: text => text, // "co robisz?" — src/tasks/status.js
+  recipe: text => text, // "jak zrobić kompostownik?" — src/behaviors/info.js
   didntUnderstand: 'Nie rozumiem.',
   llmReply: text => text, // the LLM fallback's answer, cleaned (src/decision/llmFallback.js)
   // plans of several steps, written by the LLM (src/plans/planRunner.js, planner.js)

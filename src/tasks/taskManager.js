@@ -27,6 +27,7 @@ const { GoHome } = require('../behaviors/goHome')
 const { LeadHome } = require('../behaviors/leadHome')
 const { PickUp } = require('../behaviors/pickUp')
 const { describeActivity } = require('./status')
+const { describeRecipe } = require('../behaviors/info')
 const { PlanRunner } = require('../plans/planRunner')
 const { PlanStore } = require('../plans/planStore')
 const { MOBS, isHuntable } = require('../mobs')
@@ -45,7 +46,8 @@ const SHOOT_RADIUS = 40 // a bow reaches further than a sword
 const INTERJECTIONS = new Set([ACTIONS.GIVE, ACTIONS.EQUIP_BEST]) // done in between, then back to the task
 // Commands that leave a running plan alone: answers, defending, and the plan commands, which handle
 // the plan themselves. Every other command replaces the work and puts the plan aside.
-const KEEPS_PLAN = new Set([ACTIONS.STATUS, ACTIONS.REPORT_INVENTORY, ACTIONS.DEFEND_PLAYER,
+const ANSWERS = new Set([ACTIONS.STATUS, ACTIONS.REPORT_INVENTORY, ACTIONS.RECIPE]) // said at once, the work goes on
+const KEEPS_PLAN = new Set([...ANSWERS, ACTIONS.DEFEND_PLAYER,
   ACTIONS.PLAN, ACTIONS.RESUME_PLAN, ACTIONS.LIST_PLANS, ACTIONS.DROP_PLAN, ...INTERJECTIONS])
 const FLEE_AGAIN_MS = 30000 // running from the same mob again this soon: no new shout; from a creeper, it waits
 const BLOCKED_RADIUS = 24 // a creeper in the way stops blocking once this far (Flee stops at 16)
@@ -89,9 +91,10 @@ class TaskManager {
   // Applies commands coming from a decider.
   handle (actions) {
     const { say } = this.ctx
+    const queued = []
     for (const { action, params } of actions) {
       // A new order is worth another try; running from that creeper again blocks it at once.
-      if (action !== ACTIONS.STATUS && action !== ACTIONS.REPORT_INVENTORY) {
+      if (!ANSWERS.has(action)) {
         this.blocked = null
         this.braveUntil = 0
       }
@@ -142,6 +145,9 @@ class TaskManager {
         case ACTIONS.REPORT_INVENTORY: // "ile masz rudy?" while mining: answered now, the mining goes on
           new ReportInventory(this.ctx, params).start()
           break
+        case ACTIONS.RECIPE: // "jak zrobić kompostownik?" — from the game's recipes
+          say('recipe', describeRecipe(this.ctx.bot.registry, params))
+          break
         case ACTIONS.DEFEND_PLAYER:
           this.reflexPauseUntil = 0
           this.base = ACTIONS.FOLLOW
@@ -152,12 +158,23 @@ class TaskManager {
           // "daj mi rudy" while mining: hand them over, then mine on (the task keeps its progress).
           // Anything else replaces the task: stage 1 runs one command task at a time.
           this.queue = INTERJECTIONS.has(action)
-            ? [task, ...this.queue.filter(queued => !INTERJECTIONS.has(queued.action))]
+            ? [task, ...this.queue.filter(other => !INTERJECTIONS.has(other.action))]
             : [task]
+          queued.push(task)
         }
       }
     }
     this.tick()
+    this.acknowledgeWaiting(queued)
+  }
+
+  // A command that waits behind a fight, fleeing or eating gets no word of its own until it starts:
+  // "Wróć do domu" during a fight with a phantom went unanswered for 26 s, and the player said it
+  // three times (Nov 2). Now it hears "Walczę z potworem: fantom. Potem dalej: idę do domu."
+  acknowledgeWaiting (queued) {
+    const waiting = queued.find(task => this.queue.includes(task))
+    if (!waiting || !this.running || this.running.task === waiting) return
+    if (['FLEE', 'DEFEND', 'EAT', 'WAIT'].includes(this.selection?.kind)) this.ctx.say('status', this.describe())
   }
 
   // Called on death: forget everything, keep the base mode. A plan waits for "kontynuuj plan".

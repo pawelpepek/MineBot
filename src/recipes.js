@@ -104,6 +104,28 @@ function recipesOf (registry, name) {
   return known.get(name)
 }
 
+// What one craft of an item takes, for "jak zrobić…?": { parts: [{ names, count }], makes, table },
+// or null without a recipe. The other recipes of the same shape give each slot its alternatives:
+// any wooden slab for a composter, coal or charcoal for a torch.
+function recipeParts (registry, name) {
+  const recipes = recipesOf(registry, name)
+  if (recipes.length === 0) return null
+  const slots = recipe => recipe.inShape ? recipe.inShape.flat() : recipe.ingredients
+  const filled = id => id !== null && id !== undefined
+  const shape = slots(recipes[0])
+  const alike = recipes.filter(recipe => slots(recipe).length === shape.length &&
+    slots(recipe).every((id, i) => filled(id) === filled(shape[i])))
+  const parts = new Map() // the slot's alternatives → { names, count }
+  shape.forEach((id, i) => {
+    if (!filled(id)) return
+    const names = [...new Set(alike.map(recipe => registry.items[slots(recipe)[i]].name))]
+    const key = names.join(',')
+    if (!parts.has(key)) parts.set(key, { names, count: 0 })
+    parts.get(key).count++
+  })
+  return { parts: [...parts.values()], makes: recipes[0].result.count, table: needsTable(recipes[0]) }
+}
+
 function madeFrom (registry, name, itemId) {
   const recipes = registry.recipes[registry.itemsByName[name].id] ?? []
   return recipes.some(recipe => ids(recipe).includes(itemId))
@@ -152,4 +174,4 @@ function inventoryCounts (items) {
   return counts
 }
 
-module.exports = { planCraft, chooseCraft, inventoryCounts, resultCount, recipesOf }
+module.exports = { planCraft, chooseCraft, inventoryCounts, resultCount, recipesOf, recipeParts }

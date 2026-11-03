@@ -28,12 +28,19 @@ const PATTERNS = [
   // "tu jest twoja skrzynia", "zapomnij skrzynię"; "odłóż rzeczy do skrzyni", "schowaj wszystko"
   [ACTIONS.SET_CHEST, /\b(zapomnij|usun|skasuj)\w*\b.*\bskrzyn\w*\b/, { clear: true }],
   [ACTIONS.STORE, /\b(odloz|odkladaj|schowaj|wloz|wrzuc)\w*\b/, storeParams],
-  [ACTIONS.SET_CHEST, /\b(tu|tutaj|to|ta|oto|ustaw\w*|zapamietaj)\b.*\bskrzyn\w*\b|\bskrzyn\w*\b.*\b(tu|tutaj|twoja)\b/],
+  // A question isn't setting it: "Ile tu jest skrzyni?" made the bot take the chest at its feet (Nov 2).
+  [ACTIONS.SET_CHEST, /\b(tu|tutaj|to|ta|oto|ustaw\w*|zapamietaj)\b.*\bskrzyn\w*\b|\bskrzyn\w*\b.*\b(tu|tutaj|twoja)\b/,
+    normalized => QUESTION.test(normalized) ? null : {}],
+  // "jak zrobić kompostownik?", "z czego się robi łóżko?", "przepis na pochodnię": the game's recipe,
+  // not the LLM's — Bielik made a repeater "from redstone and energy". Before SMELT ("jak zrobić
+  // szkło") and CRAFT; without an item named it isn't one.
+  [ACTIONS.RECIPE, /\b(jak|z czego)\b.*\b(zrob\w*|robi\w*|wytworz\w*|stworz\w*|craft\w*|scraft\w*|skraft\w*)\b|\bprzepis\w*\b|\bco (jest )?potrzeb\w*\b.*\b(na|do)\b|\bz czego (jest|sa)\b/, craftParams],
   // "zbierz plony", "pozbieraj jedzenie z grządek", "zbierz zboże i posiej", "obrób grządki" — before
   // COLLECT, which "zbierz" would be. A crop word alone isn't enough: "daj mi pszenicę" is GIVE.
   [ACTIONS.HARVEST, new RegExp(`\\b${HARVEST_VERBS}\\b.*\\b${CROP_WORDS}\\b|\\b${CROP_WORDS}\\b.*\\b${HARVEST_VERBS}\\b`)],
   [ACTIONS.HARVEST, /\b(zniw\w*|posiej\w*|zasiej\w*|obsiej\w*)\b|\b(obrob\w*|obrabiaj)\b.*\bpol[aeu]\b/],
-  [ACTIONS.COLLECT, /\b(zbierz|zbieraj|wykop|kop|nakop|wydobadz|zetnij|scinaj|narab|przynies|znajdz|szukaj|poszukaj|zdobadz|zdobywaj)\b/, collectParams],
+  // "przynieść": Whisper's infinitive for "przynieś" ("Przynieść 16 żelaza.", Nov 2)
+  [ACTIONS.COLLECT, /\b(zbierz|zbieraj|wykop|kop|nakop|wydobadz|zetnij|scinaj|narab|przynies|przyniesc|znajdz|szukaj|poszukaj|zdobadz|zdobywaj)\b/, collectParams],
   [ACTIONS.GIVE, /\b(daj|oddaj)\b/, giveParams],
   // "przetop żelazo", "upiecz mięso"; "zrób sztabki / węgiel drzewny / szkło" too — a furnace makes those
   [ACTIONS.SMELT, /\b(przetop\w*|wytop\w*|upiecz\w*|usmaz\w*|ugotuj\w*)\b/, smeltParams],
@@ -70,6 +77,9 @@ const PATTERNS = [
   [ACTIONS.FLEE, /\b(uciekaj)\b/],
   [ACTIONS.ATTACK_NEAREST, /\b(atakuj|zaatakuj|zabij|bij|upoluj|poluj)\b/, attackParams]
 ]
+
+const QUESTION = /\b(ile|czy|gdzie|jak\w*|ktor\w*)\b/
+const IN_CHEST = /\b(w|we|z|ze)\b( \w+)? (skrzyn\w*|beczk\w*)\b/
 
 // What to put in the chest: everything gathered (blocks too with "wszystko"), or what it names.
 function storeParams (normalized) {
@@ -119,6 +129,9 @@ function namedThing (normalized, { partial = true } = {}) {
 // "zbierz 16 drewna" — the built-in resources first, they know where the blocks are; then any
 // block by name with its variants ("Łupkowe złoże złota"). Collect mines only natural ones.
 function collectParams (normalized) {
+  // "poszukaj w skrzyni kości": it would go digging for the chest. Looking through chests is no
+  // command yet, so not a collect at all.
+  if (IN_CHEST.test(normalized)) return null
   const { resource, count } = parseResource(normalized)
   if (resource) return { resource, count }
   const ores = parseOreGroup(normalized) // "szukaj wszystkich rud", "wykop cenne rudy"
@@ -246,6 +259,7 @@ function paramsFor (action, text) {
     case ACTIONS.COLLECT: return collectParams(normalized)
     case ACTIONS.GIVE: return giveParams(normalized)
     case ACTIONS.CRAFT: return craftParams(normalized) ?? {}
+    case ACTIONS.RECIPE: return craftParams(normalized) ?? {}
     case ACTIONS.SET_SPAWN: return /\b(tu|tutaj)\b/.test(normalized) ? { here: true } : {}
     case ACTIONS.SET_MINE: return /\b(zapomnij|usun|skasuj)\w*\b/.test(normalized) ? { clear: true } : {}
     case ACTIONS.SET_HOME: return homeParams(normalized, /\b(zapomnij|usun|skasuj)\w*\b/.test(normalized) ? { clear: true } : {})

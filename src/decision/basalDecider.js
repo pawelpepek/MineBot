@@ -5,8 +5,9 @@ const { OPTIONS, GROUPS, MAIN_OPTIONS, QUESTION, UNKNOWN, stateFor } = require('
 
 const TIMEOUT_MS = 1500
 // What the rules decide without asking Basal: "stój" must never wait for a model, and the plan
-// commands aren't among Basal's options ("zrób żelazny kilof" would be its CRAFT, without the plan).
-const RULES_FIRST = new Set([ACTIONS.STOP, ACTIONS.PLAN, ACTIONS.RESUME_PLAN, ACTIONS.LIST_PLANS, ACTIONS.DROP_PLAN])
+// commands aren't among Basal's options ("zrób żelazny kilof" would be its CRAFT, without the plan),
+// nor is the recipe question ("jak zrobić kompostownik?" would be its CRAFT too).
+const RULES_FIRST = new Set([ACTIONS.STOP, ACTIONS.PLAN, ACTIONS.RESUME_PLAN, ACTIONS.LIST_PLANS, ACTIONS.DROP_PLAN, ACTIONS.RECIPE])
 
 // Decision interface backed by Basal (basal-serve, /v1/systemone): one question over all actions,
 // look-alike ones grouped and resolved by a second question (basalOptions.js).
