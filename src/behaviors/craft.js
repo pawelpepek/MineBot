@@ -36,7 +36,11 @@ class Craft {
     if (!items) return say('whatToCraft')
 
     let table = this.nearestTable()
-    const choice = chooseCraft(bot.registry, items, count, inventoryCounts(bot.inventory.items()), { tableNearby: Boolean(table) })
+    // What it already carries of the item asked for doesn't count: "zrób żelazny kilof" with one in
+    // the pack said "Gotowe" at once and made nothing, twice, "zrób jeszcze jeden" too (Nov 4).
+    const have = inventoryCounts(bot.inventory.items())
+    for (const name of items) have.delete(name)
+    const choice = chooseCraft(bot.registry, items, count, have, { tableNearby: Boolean(table) })
     if (!choice) return say('cantCraft', label)
     const what = (polishName(choice.name) ?? label).toLowerCase()
     const { plan } = choice

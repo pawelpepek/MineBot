@@ -6,11 +6,14 @@ const { ollamaChat } = require('../decision/llmFallback')
 const { describePosition, describeNearby, placeName } = require('../behaviors/info')
 const { isNaturalTerrain } = require('../resources')
 const { recipesOf } = require('../recipes')
+const world = require('../world')
+const { isHuntable } = require('../mobs')
 
 const TIMEOUT_MS = 30000
 const NUM_CTX = 4096
 const MAX_STEPS = 10
 const MAX_INVENTORY_LINES = 30
+const HUNT_SIGHT = 48
 
 // Commands a plan step may be: ones that do a piece of work and finish. Not the modes (follow,
 // stay, stop), the answers, or the plan commands themselves.
@@ -81,8 +84,9 @@ function withGoalStep (result, goal, doable) {
 }
 
 function dropNote (dropped) {
-  return `Tych kroków bot nie wykona: ${dropped.map(step => `„${step}”`).join(', ')} — to nie są polecenia z listy albo dotyczą rzeczy, ` +
-    'których nie da się wykopać ani zebrać ze świata. Rozpisz plan jeszcze raz, tylko z wykonalnych kroków.'
+  return `Tych kroków bot nie wykona: ${dropped.map(step => `„${step}”`).join(', ')} — to nie są polecenia z listy, dotyczą rzeczy, ` +
+    'których nie da się wykopać ani zebrać ze świata, albo zwierząt, których bot nie widzi w pobliżu. Rozpisz plan jeszcze raz, ' +
+    'tylko z wykonalnych kroków; jeśli bez nich się nie da, zwróć pustą listę i powiedz w say, czego brakuje.'
 }
 
 const PLAN_SCHEMA = {
@@ -107,8 +111,10 @@ const PLAN_PROMPT = [
   'Zbierać i kopać można tylko bloki ze świata (drewno, kamień, rudy, piasek, ziemię). Reszta jest z czegoś innego: wełna i baranina z owiec („zabij owcę”, 1 wełna z owcy), nici z pająków („zabij pająka”), skóra i wołowina z krów („zabij krowę”), deski i patyki robi sam z drewna.',
   'Wiedza o grze: drewniany kilof kopie kamień i węgiel, ale żelaza nie; żelazo wymaga kamiennego kilofa (3 kamienia), diamenty i złoto żelaznego. Żelazo i złoto po wykopaniu trzeba przetopić na sztabki; piec potrzebuje opału — weź 2 węgla. Łóżko: 3 wełny i 3 deski. Łuk: 3 patyki i 3 nici. Jedno narzędzie to 2 patyki i 1–3 sztuki materiału, zbroja żelazna to 24 sztabki.',
   'Zasady: sprawdź ekwipunek i nie rób tego, co bot już ma (narzędzi też); najpierw potrzebne narzędzia, potem materiały, na końcu sam cel; najwyżej 10 kroków.',
+  'Polować możesz tylko na zwierzęta i potwory, które bot widzi (lista po „Widzę” w stanie gry). Jeśli potrzebnego nie widać, nie planuj polowania: zwróć pustą listę i powiedz w say, czego brakuje i skąd to wziąć.',
   'Przykład — cel „zrób żelazny kilof”, bot ma drewniany kilof i drewno: ["wykop 3 kamienia", "zrób kamienny kilof", "wykop 3 żelaza", "wykop 2 węgla", "przetop żelazo", "zrób żelazny kilof"].',
-  'Przykład — cel „zrób łóżko”, bot ma 5 drewna: ["zabij owcę", "zabij owcę", "zabij owcę", "zrób łóżko"].',
+  'Przykład — cel „zrób łóżko”, bot ma 5 drewna i widzi 3 owce: ["zabij owcę", "zabij owcę", "zabij owcę", "zrób łóżko"].',
+  'Przykład — cel „zrób łuk”, bot nie widzi pająków: [] i say „Do łuku potrzebuję 3 nici, a nici mają pająki — nie widzę żadnego w pobliżu.”.',
   'Bot nie umie jeszcze budować ani stawiać bloków. Jeśli celu nie da się osiągnąć tymi poleceniami, zwróć pustą listę kroków i w say powiedz krótko, czego bot nie umie. W pozostałych przypadkach say: jedno krótkie zdanie w czasie przyszłym, co bot zrobi.',
   'name: krótka nazwa celu w mianowniku, np. „żelazny kilof”, „łóżko”, „zapas jedzenia”.'
 ].join('\n')
@@ -139,6 +145,12 @@ function readPlan (raw, doable = () => true) {
   }
   const text = value => typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().replace(/^[/\\\s]+/, '').slice(0, 200) : ''
   return { name: text(answer?.name).slice(0, 40), steps, dropped, reply: text(answer?.say), raw: content }
+}
+
+// A hunt only for a kind of mob in sight (48 blocks): the planner planned sheep and cows that weren't there.
+function canHunt (bot, { action, params }) {
+  if (action !== ACTIONS.ATTACK_NEAREST || !params.mob) return true
+  return world.nearestEntity(bot, entity => isHuntable(entity, params.mob), HUNT_SIGHT) !== null
 }
 
 // Whether the bot can carry out a step the rules read: collecting named things only when one of
@@ -179,4 +191,4 @@ function repairNote (plan, failedIndex) {
   ].join('\n')
 }
 
-module.exports = { Planner, readPlan, stepDoable, describeForPlanning, repairNote, PLAN_SCHEMA, PLAN_PROMPT, STEP_ACTIONS }
+module.exports = { Planner, readPlan, stepDoable, canHunt, describeForPlanning, repairNote, PLAN_SCHEMA, PLAN_PROMPT, STEP_ACTIONS }

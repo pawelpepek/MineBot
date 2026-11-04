@@ -16,9 +16,13 @@ const PATTERNS = [
   [ACTIONS.STOP, /\b(stoj|stop|przestan|zatrzymaj sie)\b/],
   // Plans (src/plans/): "kontynuuj plan 2", "porzuć plan zbroja", "jakie masz plany?" — before
   // COME_HERE ("wróć do planu") and STORE ("zostaw")
-  [ACTIONS.RESUME_PLAN, /\b(kontynuuj|wznow|dokoncz|wracaj do|wroc do)\w*\b.*\bplan\w*\b/, planRef],
+  // "Continuuj plan." — Whisper's spelling (Nov 4)
+  [ACTIONS.RESUME_PLAN, /\b(kontynuuj|kontynuj|continuuj|kontinuuj|wznow|dokoncz|wracaj do|wroc do)\w*\b.*\bplan\w*\b/, planRef],
   [ACTIONS.DROP_PLAN, /\b(porzuc|usun|skasuj|anuluj|zapomnij|zostaw)\w*\b.*\bplan\w*\b/, planRef],
-  [ACTIONS.LIST_PLANS, /\b(jakie|ile|pokaz|wymien|masz)\b.*\bplan\w*\b|^plany$/],
+  // "jaki jest plan 1?", "co jest w planie łuk?": that plan's steps; "jakie masz plany?": all of them.
+  // Before RECIPE: "jaki jest plan jeden?" went to the LLM and came back as the bow's recipe (Nov 4).
+  [ACTIONS.LIST_PLANS, /\b(jaki|jaka|co|opowiedz|powiedz)\b.*\bplan(ie|ach|u)?\b.*\S/, planRef],
+  [ACTIONS.LIST_PLANS, /\b(jakie|jaki|jaka|ile|pokaz|wymien|masz)\b.*\bplan\w*\b|^plany$/],
   // "zaplanuj łuk": a plan the LLM writes (src/plans/planner.js). Usually the LLM fallback starts one
   // itself, or a craft or a collect missing what it needs does (src/tasks/taskManager.js).
   [ACTIONS.PLAN, /\b(zaplanuj|uloz plan|zrob plan|wymysl plan)\b/, planParams],

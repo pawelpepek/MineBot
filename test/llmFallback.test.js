@@ -30,9 +30,12 @@ test('what the model\'s command names must be in the player\'s words', () => {
   assert.deepStrictEqual(attack.params, { mob: 'zombie' })
 })
 
-test('a command naming nothing needs nothing from the player\'s words', () => {
+test('a command naming nothing must share a word with the player\'s', () => {
   const [home] = readAnswer(answer({ action: 'GO_HOME', command: 'idź do domu' }), 'Przejdź do domu.').actions
   assert.deepStrictEqual(home, { action: ACTIONS.GO_HOME, params: {}, decidedBy: 'llm', llmCommand: 'idź do domu' })
+  // Nov 4: "Zbuduj tutaj" came back as "idź tam", and the bot walked off
+  assert.deepStrictEqual(readAnswer(answer({ action: 'GO_TO', command: 'idź tam' }), 'Zbuduj tutaj').actions, [])
+  assert.deepStrictEqual(readAnswer(answer({ action: 'FOLLOW', command: 'chodź za mną' }), 'Nie, nie teraz.').actions, [])
 })
 
 test('a reply promising what the bot doesn\'t do is dropped', () => {
@@ -50,7 +53,9 @@ test('a reply claiming a deed it didn\'t do is dropped', () => {
   for (const say of ['Oto 2 przedmioty z mojej skrzyni.', 'Wyjąłem ze skrzyni kości.', 'Dałem ci wszystko.', 'Trzymaj, to dla ciebie.', 'Już biorę.']) {
     assert.strictEqual(readAnswer(answer({ say }), 'Wyciągnij ze skrzyni kości.').reply, '', say)
   }
-  for (const say of ['Nie wyjąłem niczego, jeszcze tego nie umiem.', 'To nie problem.', 'Przejdź dołem, pod mostem.']) {
+  // Nov 4: every joke began "Oto żart:" and was dropped
+  for (const say of ['Nie wyjąłem niczego, jeszcze tego nie umiem.', 'To nie problem.', 'Przejdź dołem, pod mostem.',
+    'Oto żart: Dlaczego grzyby nie lubią podróżować? Bo zawsze wyrastają w nowym miejscu!', 'Oto kawał o creeperze: …', 'Oto rada: śpij w nocy.']) {
     assert.strictEqual(readAnswer(answer({ say }), 'x').reply, say, say)
   }
 })

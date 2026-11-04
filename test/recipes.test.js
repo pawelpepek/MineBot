@@ -104,3 +104,19 @@ test('names what it lacks instead of starting', async () => {
   assert.deepStrictEqual(said, [['missingForCraft', 'żelazny kilof', ['iron ingot (3)']]])
   assert.deepStrictEqual(inventoryCounts([{ name: 'stick', count: 2 }, { name: 'stick', count: 3 }]), new Map([['stick', 5]]))
 })
+
+test('a bed is wool and planks: no dyeing another bed, no white wool from bones and black wool', () => {
+  // Nov 4: "zrób łóżko" asked for blue wool, "białe łóżko" for a bone and black wool
+  const beds = Object.keys(registry.itemsByName).filter(name => name.endsWith('_bed'))
+  const any = chooseCraft(registry, beds, null, inventory({}), { tableNearby: true })
+  assert.strictEqual(any.name, 'white_bed')
+  assert.deepStrictEqual(any.plan.missing.map(m => [m.name.endsWith('_log') ? 'log' : m.name, m.count]), [['white_wool', 3], ['log', 1]])
+  const ready = chooseCraft(registry, beds, null, inventory({ white_wool: 3, oak_log: 1 }), { tableNearby: true })
+  assert.deepStrictEqual(ready.plan.missing, [])
+  assert.deepStrictEqual(stepNames(ready.plan), ['oak_planks×1', 'white_bed×1'])
+})
+
+test('dyeing stays where it is the only way: red wool', () => {
+  const plan = planCraft(registry, 'red_wool', 1, inventory({}), { tableNearby: true })
+  assert.ok(plan.steps.some(step => step.name === 'red_wool'))
+})

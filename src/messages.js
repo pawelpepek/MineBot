@@ -23,6 +23,8 @@ module.exports = {
   planReminder: (id, name) => `Mam odłożony plan ${id}: ${name}. Powiedz „kontynuuj plan”, żeby wrócić.`,
   planDropped: (id, name) => `Porzucam plan ${id}: ${name}.`,
   planList: plans => `Plany: ${plans.join('; ')}.`,
+  planSteps: (id, name, status, done, left) => `Plan ${id}, ${name} (${status}).` +
+    (done.length > 0 ? ` Zrobione: ${done.join('; ')}.` : '') + (left.length > 0 ? ` Zostało: ${left.join('; ')}.` : ''),
   noPlans: 'Nie mam żadnych planów.',
   noSuchPlan: 'Nie mam takiego planu.',
   following: 'Idę za tobą.',

@@ -73,7 +73,10 @@ class PlanRunner {
     for (const [index, step] of plan.steps.entries()) {
       if (step.status === 'done') continue
       if (step.status === 'in_progress') {
-        if (!step.until || this.holds(step.until)) {
+        // a step its behavior said it couldn't do ("Nie widzę w pobliżu: pająk") is not done, target or not
+        const failed = step.failedRun
+        delete step.failedRun
+        if (!failed && (!step.until || this.holds(step.until))) {
           step.status = 'done'
           continue
         }
@@ -190,10 +193,17 @@ class PlanRunner {
     return plan.id
   }
 
-  // "jakie masz plany?"
-  list () {
+  // "jakie masz plany?"; with a number or a name ("jaki jest plan 1?") that plan's steps.
+  list (ref = {}) {
     const plans = this.store.all()
     if (plans.length === 0) return this.ctx.say('noPlans')
+    if (ref.number !== undefined || ref.name) {
+      const plan = this.find(ref, () => true)
+      if (!plan) return this.ctx.say('noSuchPlan')
+      const done = plan.steps.filter(step => step.status === 'done').map(step => step.goal)
+      const left = plan.steps.filter(step => step.status !== 'done').map(step => step.goal)
+      return this.ctx.say('planSteps', plan.id, plan.name, STATUS_WORDS[plan.status], done, left)
+    }
     this.ctx.say('planList', plans.map(plan => {
       const done = plan.steps.filter(step => step.status === 'done').length
       return `${plan.id}. ${plan.name} (${done}/${plan.steps.length}, ${STATUS_WORDS[plan.status]})`
@@ -246,12 +256,15 @@ class PlanRunner {
       countOf({ items: params.items }, this.items(), this.ctx.bot.registry) > 0
   }
 
-  // Why a plan's step didn't get done, as its behavior said ("nie mam dość dobrego kilofa"), for the repair.
-  noteFailure (task, why) {
+  // Why a plan's step didn't get done, as its behavior said ("nie mam dość dobrego kilofa"), for the
+  // repair. failed: the behavior knows it did nothing (a hunt with no mob in sight), so the step isn't
+  // done even without a target to check.
+  noteFailure (task, why, { failed = false } = {}) {
     const plan = this.store.get(task.plan)
     const step = plan?.steps[task.step]
     if (!step) return
     step.why = why
+    if (failed) step.failedRun = true
     this.store.save(plan)
   }
 

@@ -10,7 +10,7 @@ const { ACTIONS } = require('../src/actions')
 const { holds } = require('../src/plans/conditions')
 const { PlanStore } = require('../src/plans/planStore')
 const { PlanRunner, MAX_ATTEMPTS, MAX_REPAIRS } = require('../src/plans/planRunner')
-const { Planner, readPlan, stepDoable, describeForPlanning } = require('../src/plans/planner')
+const { Planner, readPlan, stepDoable, canHunt, describeForPlanning } = require('../src/plans/planner')
 const { TaskManager } = require('../src/tasks/taskManager')
 const { parseCommand } = require('../src/commands/chatParser')
 
@@ -391,4 +391,44 @@ test('stop and death put the plan aside too, and dropping it stops its step', as
   tasks.handle([{ action: ACTIONS.DROP_PLAN, params: {} }])
   assert.deepStrictEqual(tasks.queue, [])
   assert.deepStrictEqual(said.at(-1), ['planDropped', 1, 'kamienny kilof'])
+})
+
+const HUNT = { goal: 'zabij pająka', action: ACTIONS.ATTACK_NEAREST, params: { mob: 'spider' } }
+
+test('a hunt with nothing to hunt is not a done step: it is tried again, then repaired with why', async () => {
+  // Nov 4: "zabij pająka" with no spider counted as done; the bow's craft failed, repairs added hunts
+  const planner = fakePlanner([HUNT], [])
+  const { plans, said } = runner({ planner })
+  await plans.plan('zrób łuk')
+  const hunt = plans.next()
+  plans.noteFailure(hunt, 'nie widzę w pobliżu: pająk', { failed: true })
+  assert.deepStrictEqual(plans.next(), hunt, 'not done: one more try')
+  plans.noteFailure(hunt, 'nie widzę w pobliżu: pająk', { failed: true })
+  assert.strictEqual(plans.next(), null)
+  assert.deepStrictEqual(said.at(-1), ['planRepairing', 1, 'zabij pająka'])
+  await settle()
+  assert.match(planner.asked[1].history, /bo: nie widzę w pobliżu: pająk/)
+  assert.deepStrictEqual(said.at(-1), ['planFailed', 1, 'kamienny kilof', 'zabij pająka'])
+})
+
+test('a hunt is planned only for a mob in sight', () => {
+  const bot = { entity: { position: new Vec3(0, 64, 0) }, entities: {} }
+  assert.ok(!canHunt(bot, HUNT))
+  bot.entities[1] = { name: 'spider', type: 'hostile', position: new Vec3(20, 64, 0), metadata: [] }
+  assert.ok(canHunt(bot, HUNT))
+  assert.ok(canHunt(bot, WOOD), 'not a hunt')
+})
+
+test('"jaki jest plan 1?" says that plan\'s steps', async () => {
+  const { plans, bot, said } = runner()
+  await plans.plan('zrób kamienny kilof')
+  plans.next()
+  bot.items = [stack('oak_log', 6)]
+  plans.next()
+  plans.list({ number: 1 })
+  assert.deepStrictEqual(said.at(-1), ['planSteps', 1, 'kamienny kilof', 'w toku', ['zetnij 6 drewna'], ['zrób drewniany kilof', 'wykop 3 kamienia']])
+  plans.list({ number: 4 })
+  assert.deepStrictEqual(said.at(-1), ['noSuchPlan'])
+  assert.deepStrictEqual(parseCommand('Jaki jest plan jeden?'), { action: ACTIONS.LIST_PLANS, params: { number: 1 } })
+  assert.deepStrictEqual(parseCommand('Continuuj plan.'), { action: ACTIONS.RESUME_PLAN, params: {} })
 })

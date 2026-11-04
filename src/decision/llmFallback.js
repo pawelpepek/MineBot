@@ -140,7 +140,10 @@ function readAnswer (raw, text) {
     // A recipe only answers, from the game's data, nothing happens in the world: "Jaki jest skład?"
     // after "Jak zrobić kompostownik?" may take the item from the talk.
     if (action === ACTIONS.RECIPE && own && !own.items) own = parsed.params
-    if (own && sameObject(parsed.params, own)) {
+    // A command naming nothing must share a word with the player's: "Zbuduj tutaj" came back as "idź tam"
+    // and the bot walked off (Nov 4); "Przejdź do domu" → "idź do domu" shares "domu".
+    const tied = action === ACTIONS.RECIPE || !objectOf(parsed?.params).every(value => value === null) || sharesWord(text, command)
+    if (own && tied && sameObject(parsed.params, own)) {
       const chosen = { action, params: own, decidedBy: 'llm', llmCommand: command }
       if (!isIncomplete(chosen)) actions = [chosen]
     }
@@ -157,6 +160,16 @@ function objectOf (params) {
   return OBJECT_KEYS.map(key => params?.[key] ?? null)
 }
 
+// Words of three or more letters, compared by their first four ("domu"/"domu", "chodz"/"chodzmy");
+// words that say nothing of what to do don't count.
+const FILLER = new Set(['nie', 'sie', 'tak', 'jak', 'ale', 'juz', 'tez', 'ten', 'tego', 'teraz', 'prosze', 'mnie', 'jest', 'jestes', 'bot', 'minebot'])
+
+function sharesWord (a, b) {
+  const stems = text => normalize(text).split(' ').filter(word => word.length >= 3 && !FILLER.has(word)).map(word => word.slice(0, 4))
+  const theirs = new Set(stems(b))
+  return stems(a).some(stem => theirs.has(stem))
+}
+
 // The model's command names nothing ("idź do domu", "zaatakuj"), or the same thing as the player did.
 function sameObject (modelParams, ownParams) {
   const model = objectOf(modelParams)
@@ -170,7 +183,8 @@ const PROMISE = /(?<!\bnie )\b(ide|pojde|przyjde|lece|biegne|pobiegne|ruszam|wra
 // Deeds it claims without an action: "Oto 2 przedmioty z mojej skrzyni." took nothing out (Nov 2),
 // nor did "Wyjąłem…" or "Dałem ci…": handing over ("oto", "trzymaj") and a first-person past tense
 // (-łem/-łam after a vowel, so "problem" isn't one; nor are "kołem", "dołem", "stołem", "polem", "celem").
-const CLAIM = /^(oto|trzymaj)\b|(?<!\bnie )\b(?!(kolem|dolem|stolem|polem|celem)\b)\w*[aeiouy]l[ae]m\b/
+// "Oto żart: …" hands over words, not things: every joke on Nov 4 started so and was dropped.
+const CLAIM = /^(oto|trzymaj)\b(?!\s+(zart|kawal|dowcip|zagadk|ciekawostk|rad[ay]?|przepis|odpowiedz|wierszyk|historyjk)\w*\b)|(?<!\bnie )\b(?!(kolem|dolem|stolem|polem|celem)\b)\w*[aeiouy]l[ae]m\b/
 
 function promises (reply) {
   const said = normalize(reply)

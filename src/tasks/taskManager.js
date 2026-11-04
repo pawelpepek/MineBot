@@ -115,7 +115,7 @@ class TaskManager {
           this.plans.resume(params)
           break
         case ACTIONS.LIST_PLANS:
-          this.plans.list()
+          this.plans.list(params) // "jaki jest plan 1?": that plan's steps
           break
         case ACTIONS.DROP_PLAN: {
           const id = this.plans.drop(params)
@@ -293,13 +293,13 @@ class TaskManager {
   }
 
   finishRunning () {
-    const { task, needsPlan } = this.running
+    const { task, needsPlan, failed } = this.running
     if (task && this.queue[0] === task) this.queue.shift()
     // "zrób żelazny kilof" with no iron, "wykop żelazo" with no pickaxe: the player's command becomes
     // a plan the LLM writes, which gets what was missing first. Not a plan's own step: its failure
     // is the plan's to repair. Next turn of the event loop: handle() ticks, and this is inside a tick.
     const planning = needsPlan && task && task.plan === undefined && this.ctx.planner
-    if (needsPlan && task?.plan !== undefined) this.plans.noteFailure(task, needsPlan)
+    if ((needsPlan || failed) && task?.plan !== undefined) this.plans.noteFailure(task, failed ?? needsPlan, { failed: Boolean(failed) })
     if (planning) setImmediate(() => this.handle([{ action: ACTIONS.PLAN, params: { goal: needsPlan } }]))
     else if (task && task.plan === undefined && this.queue.length === 0) this.plans.remind() // a plan put aside, mentioned once
     if (this.running.staysAfter) this.base = ACTIONS.STAY // "wróć do domu": it waits there
@@ -404,7 +404,11 @@ class TaskManager {
         const target = world.nearestEntity(bot, e => isHuntable(e, mob), HUNT_RADIUS)
         say(target ? 'huntingMob' : 'noSuchMob', MOBS[mob].label)
         // what it drops is picked up: meat, and in a plan the wool or string it was hunted for ("zabij pająka")
-        return new Attack(ctx, target, { pickUpDrops: Boolean(MOBS[mob].food) || task.plan !== undefined })
+        const hunt = new Attack(ctx, target, { pickUpDrops: Boolean(MOBS[mob].food) || task.plan !== undefined })
+        // a plan's hunt with nothing to hunt hasn't been done: on Nov 4 "zabij pająka" counted as done,
+        // the bow's craft failed, and the repairs added more hunts for mobs that weren't there
+        if (!target) hunt.failed = `nie widzę w pobliżu: ${MOBS[mob].label}`
+        return hunt
       }
       case ACTIONS.FLEE: {
         const threat = nearest(e => world.isHostile(e) || world.isAvoided(e) || world.isExplosive(e))

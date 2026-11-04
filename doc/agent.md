@@ -158,7 +158,10 @@ the LLM writes every plan.
   rewrites the rest — at most twice a plan — and failing that the plan fails and the bot names the
   step. "kontynuuj plan" on a failed plan works out every target again (it may have died and lost
   things); on a suspended one it keeps the steps done. A hunt that is a plan step picks up what the
-  mob dropped (wool, string).
+  mob dropped (wool, string). A step whose behavior says it did nothing (a hunt with no mob in sight,
+  `failed`) isn't done even without a target; hunts are planned only for mobs in sight (the prompt
+  says so, and `canHunt` drops the others) — on Nov 4 a bow plan looped on hunts for sheep, spiders
+  and cows that weren't there, each "done" at once.
 - **Interruptions**: answers ("co robisz?", inventory questions), defending, and in-between commands
   (give, equip) leave the plan running; every other command, "stój" and death put it aside. After the
   player's own command finishes, a plan put aside is mentioned once. "co robisz?" starts with

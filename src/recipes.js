@@ -71,6 +71,13 @@ function need (registry, state, name, count, path) {
     if (!best || missing < best.missing) best = { trial, missing }
     if (missing === missingBefore) break // nothing more missing: no variant can do better
   }
+  // An ingredient whose every recipe leaves more missing than the ingredient itself is just missing:
+  // white wool for a bed came out as "kość, czarna wełna" (dyeing black wool) instead of "biała
+  // wełna (3)" (Nov 4), and the planner was sent after bones. The item asked for always gets a recipe.
+  if (path.length > 0 && best.missing > missingBefore + count) {
+    state.missing.set(name, (state.missing.get(name) ?? 0) + count)
+    return
+  }
   Object.assign(state, best.trial, { trials: state.trials })
 }
 
@@ -98,8 +105,10 @@ function recipesOf (registry, name) {
   if (!known.has(name)) {
     const item = registry.itemsByName[name]
     const recipes = (item && registry.recipes[item.id]) || []
-    known.set(name, recipes.filter(recipe => ![...ingredients(registry, recipe).keys()]
-      .some(ingredient => madeFrom(registry, ingredient, item.id))))
+    const made = recipes.filter(recipe => ![...ingredients(registry, recipe).keys()].some(ingredient => madeFrom(registry, ingredient, item.id)))
+    const recolor = recipe => [...ingredients(registry, recipe).keys()].some(ingredient => recolors(ingredient, name))
+    // dyeing is kept where it is the only way: red wool is white wool and red dye
+    known.set(name, made.some(recipe => !recolor(recipe)) ? made.filter(recipe => !recolor(recipe)) : made)
   }
   return known.get(name)
 }
@@ -124,6 +133,17 @@ function recipeParts (registry, name) {
     parts.get(key).count++
   })
   return { parts: [...parts.values()], makes: recipes[0].result.count, table: needsTable(recipes[0]) }
+}
+
+// Dyeing one colour of a thing into another (a black bed and lime dye → a lime bed): "zrób łóżko"
+// chose that and asked for a black bed and dye (Nov 4). A bed is made of wool and planks, so for
+// things with a recipe of their own dyeing is left out (recipesOf).
+const COLORS = ['white', 'orange', 'magenta', 'light_blue', 'yellow', 'lime', 'pink', 'gray', 'light_gray', 'cyan', 'purple', 'blue', 'brown', 'green', 'red', 'black']
+const COLORED = new RegExp(`^(${COLORS.join('|')})_(.+)$`)
+
+function recolors (ingredient, name) {
+  const [from, to] = [ingredient.match(COLORED), name.match(COLORED)]
+  return Boolean(from && to && from[2] === to[2] && from[1] !== to[1])
 }
 
 function madeFrom (registry, name, itemId) {
