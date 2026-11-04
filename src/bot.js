@@ -166,12 +166,16 @@ function createBot (config, voice = null) {
   let commandsRun = 0 // an LLM answer that arrives after a newer command ran (a "stój" meanwhile) is dropped
 
   // → { kind: 'complete' | 'incomplete' | 'none', text (joined, if it was), actions, llm (its answer, if asked) }
-  async function handleCommand (source, username, text) {
+  // onAskingLlm(text): called just before the LLM is asked, which takes 1–3 s.
+  async function handleCommand (source, username, text, { onAskingLlm = () => {} } = {}) {
     if (username !== config.owner) return { kind: 'none', text, actions: [] }
     fragments[source] ??= new FragmentJoiner({ decide: joined => decider.decide({ source, username, text: joined }, {}) })
     let result = await fragments[source].handle(text)
     if (result.kind === 'complete') commandsRun++
-    if (result.kind === 'none' && llm) result = await askLlm(source, result)
+    if (result.kind === 'none' && llm) {
+      onAskingLlm(result.text)
+      result = await askLlm(source, result)
+    }
     const [first = {}] = result.actions
     logCommand({
       source,
@@ -216,13 +220,22 @@ function createBot (config, voice = null) {
     console.log(`[voice] ${text}${recognizeSeconds !== undefined ? ` (recognized in ${recognizeSeconds} s)` : ''}`)
     if (!bot.entity) return
     const pushToTalk = mode === 'push-to-talk'
+    // With push-to-talk every utterance is for the bot, so what it heard is shown before the LLM
+    // thinks it over, not 1–3 s later with the answer (Nov 4). Always listening, it waits: whether
+    // it was room talk, to keep out of the chat, is the LLM's to say.
+    let shown = false
+    const onAskingLlm = heard => {
+      if (!pushToTalk) return
+      tellHeard(bot, config.owner, heard, true, 'llm…')
+      shown = true
+    }
     try {
-      const { kind, text: understood, actions, llm: answer } = await handleCommand('voice', config.owner, text)
+      const { kind, text: understood, actions, llm: answer } = await handleCommand('voice', config.owner, text, { onAskingLlm })
       const handled = kind !== 'none' || Boolean(answer?.reply)
       // Always-on listening hears the room; what the LLM (or, without it, a confident Basal UNKNOWN)
       // takes for talk that isn't meant for the bot stays out of the chat.
       const smallTalk = answer ? !answer.forBot : decider.wasSmallTalk()
-      if (handled || pushToTalk || !smallTalk) {
+      if (!shown && (handled || pushToTalk || !smallTalk)) {
         tellHeard(bot, config.owner, kind === 'none' ? text : understood, handled, describeDecision(actions[0] ?? (answer && { decidedBy: 'llm' })))
       }
       if (!handled && pushToTalk) say('didntUnderstand')
