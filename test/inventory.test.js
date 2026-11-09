@@ -101,3 +101,51 @@ function plainText (command) {
   const parts = JSON.parse(command.replace(/^\/tellraw \S+ /, ''))
   return parts.map(part => (typeof part === 'string' ? part : part.text)).join('')
 }
+
+const { surplusFood } = require('../src/inventory')
+const { Give } = require('../src/behaviors/give')
+
+test('"daj mi wszystko": food above 16 goes, all kinds together, the most filling stays', () => {
+  assert.deepStrictEqual(surplusFood([item('bread', 40)], registry), [{ name: 'bread', count: 24 }])
+  assert.deepStrictEqual(surplusFood([item('bread', 10), item('cooked_beef', 10)], registry), [{ name: 'bread', count: 4 }], 'beef fills more')
+  assert.deepStrictEqual(surplusFood([item('bread', 16)], registry), [], 'exactly 16 stays')
+  assert.deepStrictEqual(surplusFood([item('rotten_flesh', 30), item('oak_log', 30)], registry), [], 'only food it would eat')
+})
+
+function giveBot (items) {
+  const thrown = []
+  const bot = {
+    registry,
+    players: { Owner: { entity: { position: { x: 1, y: 64, z: 0, offset: () => ({}) }, height: 1.8 } } },
+    inventory: { items: () => items },
+    pathfinder: { goto: async () => {}, setGoal () {} },
+    lookAt: async () => {},
+    tossStack: async stack => thrown.push(['stack', stack.name]),
+    toss: async (type, meta, count) => thrown.push(['toss', registry.items[type].name, count])
+  }
+  return { bot, thrown }
+}
+
+test('giving everything throws the rest whole and only the surplus of the food', async () => {
+  const { bot, thrown } = giveBot([item('cobblestone', 20), item('bread', 40), item('diamond_sword')])
+  const said = []
+  await new Give({ bot, owner: 'Owner', say: key => said.push(key) }, { resource: null, all: true }).run()
+  assert.deepStrictEqual(thrown, [['stack', 'cobblestone'], ['toss', 'bread', 24]])
+  assert.deepStrictEqual(said, ['giving'])
+})
+
+test('with only surplus food it still gives; with 16 or less there is nothing to give', async () => {
+  const some = giveBot([item('bread', 20)])
+  await new Give({ bot: some.bot, owner: 'Owner', say () {} }, { resource: null, all: true }).run()
+  assert.deepStrictEqual(some.thrown, [['toss', 'bread', 4]])
+  const none = giveBot([item('bread', 16)])
+  const said = []
+  await new Give({ bot: none.bot, owner: 'Owner', say: key => said.push(key) }, { resource: null, all: true }).run()
+  assert.deepStrictEqual(said, ['nothingToGive'])
+})
+
+test('asked for a thing by name, the food limit doesn\'t apply', async () => {
+  const { bot, thrown } = giveBot([item('bread', 40), item('oak_log', 3)])
+  await new Give({ bot, owner: 'Owner', say () {} }, { resource: null, items: ['oak_log'], label: 'drewno' }).run()
+  assert.deepStrictEqual(thrown, [['stack', 'oak_log']])
+})

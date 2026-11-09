@@ -3,7 +3,10 @@ const { isEdible } = require('./world')
 const { isTool } = require('./itemCategories')
 
 // What the bot keeps when it gives everything away: armor, shield and weapons (src/equipment.js),
-// food it would eat itself, and the tools it works with (without a pickaxe it can't mine for the player any more).
+// food it would eat itself (up to KEPT_FOOD: the rest goes too, surplusFood), and the tools it works
+// with (without a pickaxe it can't mine for the player any more).
+
+const KEPT_FOOD = 16
 
 function isKept (item, registry) {
   return isGear(item.name) || isEdible(item.name, registry) || isTool(item.name)
@@ -11,6 +14,21 @@ function isKept (item, registry) {
 
 function itemsToGive (items, registry) {
   return items.filter(item => !isKept(item, registry))
+}
+
+// "Daj mi wszystko": the food beyond the 16 it keeps, all kinds together; it keeps the most filling.
+// → [{ name, count }] to hand over.
+function surplusFood (items, registry) {
+  const points = name => registry.foodsByName[name]?.foodPoints ?? 0
+  const food = summarize(items.filter(item => isEdible(item.name, registry))).sort((a, b) => points(b.name) - points(a.name))
+  let left = KEPT_FOOD
+  const surplus = []
+  for (const { name, count } of food) {
+    const kept = Math.min(count, left)
+    left -= kept
+    if (count > kept) surplus.push({ name, count: count - kept })
+  }
+  return surplus
 }
 
 // Stacks merged by item, most first: [{ name, displayName, count }].
@@ -32,4 +50,4 @@ function polishPlural (count, [one, few, many]) {
   return lastDigit >= 2 && lastDigit <= 4 && (lastTwo < 12 || lastTwo > 14) ? few : many
 }
 
-module.exports = { isKept, itemsToGive, summarize, polishPlural }
+module.exports = { isKept, itemsToGive, surplusFood, summarize, polishPlural, KEPT_FOOD }

@@ -8,6 +8,7 @@ const { isNaturalTerrain } = require('../resources')
 const { recipesOf } = require('../recipes')
 const world = require('../world')
 const { isHuntable } = require('../mobs')
+const { nearestHome, describeContents } = require('../homeContents')
 
 const TIMEOUT_MS = 30000
 const NUM_CTX = 4096
@@ -18,7 +19,7 @@ const HUNT_SIGHT = 48
 // Commands a plan step may be: ones that do a piece of work and finish. Not the modes (follow,
 // stay, stop), the answers, or the plan commands themselves.
 const STEP_ACTIONS = new Set([
-  ACTIONS.COLLECT, ACTIONS.CRAFT, ACTIONS.SMELT, ACTIONS.HARVEST, ACTIONS.GIVE, ACTIONS.STORE,
+  ACTIONS.COLLECT, ACTIONS.CRAFT, ACTIONS.SMELT, ACTIONS.HARVEST, ACTIONS.GIVE, ACTIONS.STORE, ACTIONS.TAKE_FROM_CHEST,
   ACTIONS.EQUIP_BEST, ACTIONS.GO_HOME, ACTIONS.COME_HERE, ACTIONS.ATTACK_NEAREST, ACTIONS.SHOOT_BOW,
   ACTIONS.SLEEP, ACTIONS.RECOVER_ITEMS, ACTIONS.SET_SPAWN
 ])
@@ -106,11 +107,13 @@ const PLAN_PROMPT = [
   '- robienie przedmiotów: „zrób drewniany kilof”, „zrób 16 pochodni”, „zrób piec”, „zrób łóżko”, „zrób żelazny hełm”',
   '- przetapianie w piecu: „przetop żelazo”, „przetop złoto”, „upiecz mięso”, „zrób węgiel drzewny”',
   '- polowanie: „zabij krowę”, „zabij owcę”, „zabij świnię”; „zbierz plony” (dojrzałe zboże i warzywa z grządek)',
+  '- branie ze skrzyni w domu: „weź 12 węgla ze skrzyni”, „weź 24 sztabki żelaza ze skrzyni”',
   '- „załóż zbroję”, „daj mi …”, „odłóż rzeczy do skrzyni”, „wróć do domu”, „chodź do mnie”, „idź spać”',
   'Bot sam robi deski, patyki i stół rzemieślniczy, gdy craftuje, sam stawia piec, gdy przetapia, i sam robi pochodnie, gdy kopie pod ziemią — nie rozpisuj tego.',
   'Zbierać i kopać można tylko bloki ze świata (drewno, kamień, rudy, piasek, ziemię). Reszta jest z czegoś innego: wełna i baranina z owiec („zabij owcę”, 1 wełna z owcy), nici z pająków („zabij pająka”), skóra i wołowina z krów („zabij krowę”), deski i patyki robi sam z drewna.',
   'Wiedza o grze: drewniany kilof kopie kamień i węgiel, ale żelaza nie; żelazo wymaga kamiennego kilofa (3 kamienia), diamenty i złoto żelaznego. Żelazo i złoto po wykopaniu trzeba przetopić na sztabki; piec potrzebuje opału — weź 2 węgla. Łóżko: 3 wełny i 3 deski. Łuk: 3 patyki i 3 nici. Jedno narzędzie to 2 patyki i 1–3 sztuki materiału, zbroja żelazna to 24 sztabki.',
   'Zasady: sprawdź ekwipunek i nie rób tego, co bot już ma (narzędzi też); najpierw potrzebne narzędzia, potem materiały, na końcu sam cel; najwyżej 10 kroków.',
+  'Jeśli w stanie gry jest „Dom”, bot jest blisko domu i może korzystać z tego, co tam jest: piec i stół rzemieślniczy już są (nie rób ich i nie zbieraj na nie materiałów), opał w piecu się liczy (nie kop węgla, jeśli opału starczy: 1 węgiel przetapia 8 sztuk), a to, co leży w skrzyniach, weź poleceniem „weź … ze skrzyni”, zamiast kopać albo robić od nowa. To, co jest w domu, nie jest jeszcze w ekwipunku.',
   'Polować możesz tylko na zwierzęta i potwory, które bot widzi (lista po „Widzę” w stanie gry). Jeśli potrzebnego nie widać, nie planuj polowania: zwróć pustą listę i powiedz w say, czego brakuje i skąd to wziąć.',
   'Przykład — cel „zrób żelazny kilof”, bot ma drewniany kilof i drewno: ["wykop 3 kamienia", "zrób kamienny kilof", "wykop 3 żelaza", "wykop 2 węgla", "przetop żelazo", "zrób żelazny kilof"].',
   'Przykład — cel „zrób łóżko”, bot ma 5 drewna i widzi 3 owce: ["zabij owcę", "zabij owcę", "zabij owcę", "zrób łóżko"].',
@@ -162,18 +165,21 @@ function stepDoable (registry, { action, params }) {
 }
 
 // What the planner knows of the game: where the bot is, what it carries and wears, the places it
-// knows, what is around, and what it is busy with.
-function describeForPlanning ({ bot, places, activity = '' }) {
+// knows, what is in the home it is near, what is around, and what it is busy with.
+function describeForPlanning ({ bot, places, homes, activity = '' }) {
   const carried = summarize(bot.inventory.items())
   const lines = carried.slice(0, MAX_INVENTORY_LINES).map(({ name, count }) => `${count}× ${polishName(name) ?? name}`)
   const worn = [5, 6, 7, 8].map(slot => bot.inventory.slots[slot]).filter(Boolean).map(item => polishName(item.name) ?? item.name)
   const known = (places?.all() ?? []).map(place => placeName(place.name))
+  const home = nearestHome({ bot, places, homes })
+  const inHome = home ? describeContents(home.contents) : ''
   return [
     describePosition(bot),
     `Ekwipunek: ${lines.length > 0 ? lines.join(', ') : 'pusty'}.`,
     worn.length > 0 ? `Ma na sobie: ${worn.join(', ')}.` : 'Nie ma zbroi.',
     `Zdrowie ${Math.round(bot.health)}/20, jedzenie ${Math.round(bot.food)}/20, ${bot.time?.isDay === false ? 'noc' : 'dzień'}.`,
     known.length > 0 ? `Zna miejsca: ${known.join(', ')}.` : 'Nie zna żadnych miejsc.',
+    inHome ? `Dom (${Math.round(home.distance)} bloków stąd): ${inHome}.` : '',
     describeNearby(bot),
     activity ? `Teraz: ${activity}` : ''
   ].filter(Boolean).join('\n')

@@ -26,6 +26,8 @@ const PATTERNS = [
   // "zaplanuj łuk": a plan the LLM writes (src/plans/planner.js). Usually the LLM fallback starts one
   // itself, or a craft or a collect missing what it needs does (src/tasks/taskManager.js).
   [ACTIONS.PLAN, /\b(zaplanuj|uloz plan|zrob plan|wymysl plan)\b/, planParams],
+  // "weź 12 węgla ze skrzyni" — before PICK_UP ("weź") and COLLECT ("przynieś")
+  [ACTIONS.TAKE_FROM_CHEST, /\b(wez|wyjmij|wyciagnij|zabierz|przynies|przyniesc)\b.*\bze? (skrzyn\w*|beczk\w*)\b/, takeParams],
   // before COLLECT ("zbierz swoje rzeczy") and COME_HERE ("wróć po rzeczy")
   // "swoje rzeczy" alone isn't enough: "daj mi wszystkie swoje rzeczy" is GIVE
   [ACTIONS.RECOVER_ITEMS, /\b(po (swoje |moje )?rzeczy|(zbierz|podnies|wez)\w* (swoje|moje) rzeczy|odzyskaj\w*)\b/],
@@ -94,6 +96,14 @@ function storeParams (normalized) {
   const found = all ? null : itemNames()?.find(what, { partial: false })
   if (found) return { items: found.names, label: found.label }
   return all ? { all: true } : {}
+}
+
+// "weź 12 węgla ze skrzyni": the thing and how many; where from is not what is taken.
+function takeParams (normalized) {
+  const what = normalized.replace(/\bze? (skrzyn\w*|beczk\w*)\b/g, ' ')
+  const { count } = parseResource(what)
+  const { resource = null, items, label } = namedThing(what, { partial: false })
+  return items ? { resource, count, items, label } : { resource, count }
 }
 
 // What to smelt (src/smelting.js): a metal, food, charcoal, or anything by its name in the game.
@@ -186,10 +196,23 @@ function giveParams (normalized) {
 
 // "zrób pochodnie", "zrób 16 pochodni", "zrób kilof" — any item by its name in the game. Without
 // one it isn't a command: "zrób to" is said to people too.
+// "zrób chleby ze swojej pszenicy": what is made comes before "z", what from after it — the recipe
+// knows that part. Read as a whole it was bread and wheat to make, and the wheat, being what was asked
+// for, didn't count as material. A longer name wins: "wagonik ze skrzynią" is one item.
+// Plural with a material, or "wszystkie", "tyle ile możesz": as many as what it carries makes (all).
 function craftParams (normalized) {
-  const found = itemNames()?.find(normalized, { countAsName: true })
+  const catalog = itemNames()
+  const whole = catalog?.find(normalized, { countAsName: true })
+  const product = normalized.match(/^(.*?)\bze? \w/)?.[1]
+  const part = product ? catalog?.find(product, { countAsName: true }) : null
+  const made = part && (!whole || (part.exact && part.words >= whole.words))
+  const found = made ? part : whole
   if (!found) return null
-  return { items: found.names, label: found.label, count: found.countAsName ? null : parseResource(normalized).count }
+  const count = found.countAsName ? null : parseResource(normalized).count
+  const params = { items: found.names, label: found.label, count }
+  const singular = made && normalize(found.label).split(' ').every(word => product.split(' ').includes(word))
+  const all = /\b(wszystk\w*|tyle|ile moz\w*|cal[aąe]\w*)\b/.test(normalized) || (made && !singular)
+  return all && count == null ? { ...params, all: true } : params
 }
 
 // Which home a command means: "dom 2", "domu numer dwa", "drugi dom", "do drugiego domu". Home 1 is the
@@ -232,6 +255,7 @@ function planRef (normalized) {
 function isIncomplete ({ action, params = {} }) {
   if (action === ACTIONS.COLLECT) return !params.resource && !params.items && !params.ores && !params.food
   if (action === ACTIONS.GIVE) return !params.resource && !params.items && !params.all && !params.category
+  if (action === ACTIONS.TAKE_FROM_CHEST) return !params.resource && !params.items
   return false
 }
 
@@ -274,6 +298,7 @@ function paramsFor (action, text) {
     case ACTIONS.SHOOT_BOW: return attackParams(normalized)
     case ACTIONS.SMELT: return smeltParams(normalized)
     case ACTIONS.STORE: return storeParams(normalized)
+    case ACTIONS.TAKE_FROM_CHEST: return takeParams(normalized)
     case ACTIONS.SET_CHEST: return /zapomnij|usun|skasuj/.test(normalized) ? { clear: true } : {}
     case ACTIONS.PLAN: return planParams(normalized, text) ?? {}
     case ACTIONS.RESUME_PLAN: return planRef(normalized)

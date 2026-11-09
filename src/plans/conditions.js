@@ -27,4 +27,4 @@ function resourceNames (key, registry) {
   return new Set([...resource.drops, ...resource.blockIds.map(id => registry.blocks[id].name), `${key}_ingot`])
 }
 
-module.exports = { holds, countOf }
+module.exports = { holds, countOf, resourceNames }

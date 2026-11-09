@@ -3,6 +3,7 @@ const { RESOURCES } = require('../resources')
 const { holds, countOf } = require('./conditions')
 const { describeForPlanning, repairNote } = require('./planner')
 const { normalize } = require('../commands/normalize')
+const { nearestHome } = require('../homeContents')
 
 const MAX_ATTEMPTS = 2 // a step that ran twice without its condition holding fails (or is repaired)
 const MAX_REPAIRS = 2 // the LLM rewrites the rest of a plan at most this often
@@ -86,7 +87,7 @@ class PlanRunner {
         return this.taskFor(step, plan, index) // one more try
       }
       // "zrób drewniany kilof" with one in the inventory: the model planned what the bot has (in trials it did)
-      if (step.until === undefined && this.alreadyHas(step)) {
+      if (step.until === undefined && (this.alreadyHas(step) || (index < plan.steps.length - 1 && this.isAtHome(step)))) {
         step.status = 'done'
         continue
       }
@@ -252,8 +253,17 @@ class PlanRunner {
 
   // A craft of one thing (no count) the bot already carries or wears.
   alreadyHas ({ action, params }) {
-    return action === ACTIONS.CRAFT && params.items && params.count == null &&
+    return action === ACTIONS.CRAFT && params.items && params.count == null && !params.all &&
       countOf({ items: params.items }, this.items(), this.ctx.bot.registry) > 0
+  }
+
+  // "zrób piec" on the way to something else, with a furnace in the home nearby (the plan's last
+  // step is what the player asked for: that one is made).
+  isAtHome ({ action, params }) {
+    if (action !== ACTIONS.CRAFT || !params.items || params.count != null) return false
+    const home = nearestHome(this.ctx)?.contents
+    return Boolean(home && ((params.items.includes('furnace') && home.furnaces.length > 0) ||
+      (params.items.includes('crafting_table') && home.tables.length > 0)))
   }
 
   // Why a plan's step didn't get done, as its behavior said ("nie mam dość dobrego kilofa"), for the
@@ -277,6 +287,7 @@ class PlanRunner {
     if (action === ACTIONS.COLLECT && params.resource) return more({ resource: params.resource }, params.count ?? RESOURCES[params.resource].defaultCount)
     if (action === ACTIONS.COLLECT && params.items) return more({ items: params.items }, params.count ?? 16)
     if (action === ACTIONS.CRAFT && params.items) return more({ items: params.items }, params.count ?? 1)
+    if (action === ACTIONS.TAKE_FROM_CHEST) return more(params.items ? { items: params.items } : { resource: params.resource }, params.count ?? 1)
     if (action === ACTIONS.SMELT && params.metal) return more({ items: [`${params.metal}_ingot`] }, 1)
     if (action === ACTIONS.SMELT && params.charcoal) return more({ items: ['charcoal'] }, 1)
     return null
@@ -296,6 +307,7 @@ class PlanRunner {
     if (!entry) return null
     if (action === ACTIONS.COLLECT && (params.resource ? entry.resource === params.resource : sameItems(entry.items, params.items))) return entry
     if (action === ACTIONS.CRAFT && sameItems(entry.items, params.items)) return entry
+    if (action === ACTIONS.TAKE_FROM_CHEST && params.count != null) return entry // no number: as much as there is
     return null
   }
 
@@ -309,8 +321,8 @@ class PlanRunner {
   }
 
   state () {
-    const { bot, places } = this.ctx
-    return describeForPlanning({ bot, places, activity: this.describeActivity() })
+    const { bot, places, homes } = this.ctx
+    return describeForPlanning({ bot, places, homes, activity: this.describeActivity() })
   }
 }
 

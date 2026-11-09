@@ -30,6 +30,7 @@ function furnaceBot (items) {
     async putFuel (type, meta, count) { this.slots[1] = { type, count } },
     async putInput (type, meta, count) { this.slots[0] = { type, count } },
     inputItem () { return this.slots[0] },
+    fuelItem () { return this.slots[1] },
     outputItem () { return this.slots[2] },
     async takeOutput () { inventory.push({ name: 'iron_ingot', count: this.slots[2].count }); this.slots[2] = null },
     close () { this.closed = true }

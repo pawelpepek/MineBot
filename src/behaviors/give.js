@@ -1,14 +1,14 @@
 const { goals } = require('mineflayer-pathfinder')
 const { ownerEntity } = require('../world')
 const { resolveResource } = require('../resources')
-const { itemsToGive } = require('../inventory')
+const { itemsToGive, surplusFood } = require('../inventory')
 const { categoryOf } = require('../itemCategories')
 
 const HAND_OVER_DISTANCE = 2
 
 // Walks up to the owner and throws them the items of a resource or the items named — or, with nothing named
-// ("daj mi wszystko"), everything except what it keeps: armor, shield, weapons, food and tools
-// (src/inventory.js). What it wears isn't in the inventory list, so it's never given either.
+// ("daj mi wszystko"), everything except what it keeps: armor, shield, weapons, tools and 16 pieces
+// of food (src/inventory.js). What it wears isn't in the inventory list, so it's never given either.
 class Give {
   constructor (ctx, params) {
     this.ctx = ctx
@@ -34,7 +34,8 @@ class Give {
       : wanted
         ? bot.inventory.items().filter(item => wanted.has(item.name))
         : itemsToGive(bot.inventory.items(), bot.registry)
-    if (items.length === 0) {
+    const food = category || wanted ? [] : surplusFood(bot.inventory.items(), bot.registry)
+    if (items.length === 0 && food.length === 0) {
       if (category) return say('inventoryValuable', 0)
       return named ? say('dontHave', label) : say('nothingToGive')
     }
@@ -49,6 +50,10 @@ class Give {
     for (const item of items) {
       if (this.stopped) return
       await bot.tossStack(item)
+    }
+    for (const { name, count } of food) {
+      if (this.stopped) return
+      await bot.toss(bot.registry.itemsByName[name].id, null, count)
     }
     say('giving')
   }

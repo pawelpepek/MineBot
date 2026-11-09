@@ -35,6 +35,9 @@ const FOOD = ['beef', 'porkchop', 'chicken', 'mutton', 'rabbit', 'cod', 'salmon'
 // Items smelted per unit of fuel. Never anything valuable: no coal blocks, no blaze rods.
 const FUELS = [['coal', 8], ['charcoal', 8], ['planks', 1.5], ['log', 1.5], ['stick', 0.5]]
 
+// Fuel it would not put in itself but may find in a furnace.
+const BURNS = { coal_block: 80, blaze_rod: 12, lava_bucket: 100, dried_kelp_block: 20 }
+
 const SECONDS_PER_ITEM = 10
 
 // What to put in, as item names, for what a command asks: a metal (its raw item and ore blocks),
@@ -60,4 +63,10 @@ function chooseFuel (inventory, count, inputs) {
   return null
 }
 
-module.exports = { SMELTS, METALS, FOOD, SECONDS_PER_ITEM, inputsFor, chooseFuel }
+// Items one unit of this fuel smelts; 0 for what doesn't burn.
+function smeltsPerUnit (name) {
+  if (BURNS[name]) return BURNS[name]
+  return FUELS.find(([kind]) => name === kind || name.endsWith(`_${kind}`))?.[1] ?? 0
+}
+
+module.exports = { SMELTS, METALS, FOOD, SECONDS_PER_ITEM, inputsFor, chooseFuel, smeltsPerUnit }

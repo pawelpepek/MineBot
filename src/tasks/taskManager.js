@@ -18,6 +18,8 @@ const { RecoverItems } = require('../behaviors/recoverItems')
 const { Craft } = require('../behaviors/craft')
 const { Smelt } = require('../behaviors/smelt')
 const { Store, chestByHome } = require('../behaviors/store')
+const { TakeFromChest } = require('../behaviors/takeFromChest')
+const { SurveyHome } = require('../behaviors/surveyHome')
 const { GoTo } = require('../behaviors/goTo')
 const { Shoot } = require('../behaviors/shoot')
 const { SetChest } = require('../behaviors/setChest')
@@ -303,7 +305,9 @@ class TaskManager {
     if (planning) setImmediate(() => this.handle([{ action: ACTIONS.PLAN, params: { goal: needsPlan } }]))
     else if (task && task.plan === undefined && this.queue.length === 0) this.plans.remind() // a plan put aside, mentioned once
     if (this.running.staysAfter) this.base = ACTIONS.STAY // "wróć do domu": it waits there
-    // Home: what it gathered goes into the chest there; it keeps gear, tools, food, torches, bow and arrows.
+    // Home: it sees what is there now (after the chest got its share, so that is counted too)…
+    if (this.running.arrivedHome && this.ctx.homes) this.queue.unshift({ id: this.nextTaskId++, action: ACTIONS.SURVEY_HOME, params: { key: this.running.homeKey, quiet: true } })
+    // …and first what it gathered goes into the chest there; it keeps gear, tools, food, torches, bow and arrows.
     if (this.running.arrivedHome && chestByHome(this.ctx.places, this.running.homeKey)) {
       this.queue.unshift({ id: this.nextTaskId++, action: ACTIONS.STORE, params: { home: true } })
     }
@@ -440,6 +444,10 @@ class TaskManager {
       }
       case ACTIONS.STORE:
         return new Store(ctx, task.params)
+      case ACTIONS.TAKE_FROM_CHEST:
+        return new TakeFromChest(ctx, task.params)
+      case ACTIONS.SURVEY_HOME:
+        return new SurveyHome(ctx, task.params)
       case ACTIONS.SET_CHEST:
         return new SetChest(ctx, task.params)
       case ACTIONS.SMELT:

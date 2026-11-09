@@ -6,6 +6,7 @@
 
 const MAX_DEPTH = 6
 const MAX_TRIALS = 2000 // recipe variants tried per plan; the deepest everyday chain needs ~200
+const MOST_AT_ONCE = 256 // "as many as it can": the most it looks for
 
 // Better material first, for "zrób kilof" when several pickaxes could be made.
 const MATERIALS = ['netherite', 'diamond', 'iron', 'golden', 'copper', 'stone', 'wooden']
@@ -39,6 +40,19 @@ function chooseCraft (registry, names, wanted, inventory, options) {
   const ready = candidates.filter(c => c.lacking === 0).sort((a, b) => a.rank - b.rank || steps(a) - steps(b))
   if (ready.length > 0) return ready[0]
   return candidates.sort((a, b) => a.lacking - b.lacking || b.rank - a.rank || steps(a) - steps(b))[0]
+}
+
+// How many of the item what the bot carries makes ("zrób chleby ze swojej pszenicy"); 0 for none.
+function mostCraftable (registry, names, inventory, options) {
+  const makes = wanted => chooseCraft(registry, names, wanted, inventory, options)?.plan.missing.length === 0
+  let low = 0
+  let high = MOST_AT_ONCE
+  while (low < high) {
+    const middle = Math.ceil((low + high) / 2)
+    if (makes(middle)) low = middle
+    else high = middle - 1
+  }
+  return low
 }
 
 function solve (registry, goals, inventory) {
@@ -194,4 +208,4 @@ function inventoryCounts (items) {
   return counts
 }
 
-module.exports = { planCraft, chooseCraft, inventoryCounts, resultCount, recipesOf, recipeParts }
+module.exports = { planCraft, chooseCraft, mostCraftable, inventoryCounts, resultCount, recipesOf, recipeParts }

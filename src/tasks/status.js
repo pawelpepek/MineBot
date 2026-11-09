@@ -87,6 +87,8 @@ function describeTask (task, target) {
     case ACTIONS.CRAFT: return params.label ? `Robię: ${params.label}.` : 'Robię przedmiot.'
     case ACTIONS.SMELT: return 'Przetapiam w piecu.'
     case ACTIONS.STORE: return 'Odkładam rzeczy do skrzyni.'
+    case ACTIONS.TAKE_FROM_CHEST: return 'Biorę rzeczy ze skrzyni.'
+    case ACTIONS.SURVEY_HOME: return 'Sprawdzam, co jest w domu.'
     case ACTIONS.GO_TO: return 'Idę tam, gdzie pokazałeś.'
     case ACTIONS.SHOOT_BOW: return target ? `Strzelam z łuku: ${mobName(target)}.` : 'Strzelam z łuku.'
     case ACTIONS.SET_CHEST: return 'Zapamiętuję skrzynię.'

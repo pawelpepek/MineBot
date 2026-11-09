@@ -18,6 +18,8 @@ const ACTIONS = Object.freeze({
   STATUS: 'STATUS',
   SMELT: 'SMELT',
   STORE: 'STORE',
+  // from the chests of a home it knows (src/homeContents.js); only the rules pick it, and plans
+  TAKE_FROM_CHEST: 'TAKE_FROM_CHEST',
   SET_CHEST: 'SET_CHEST',
   GO_TO: 'GO_TO',
   SHOOT_BOW: 'SHOOT_BOW',
@@ -25,6 +27,7 @@ const ACTIONS = Object.freeze({
   SET_SPAWN: 'SET_SPAWN',
   SET_MINE: 'SET_MINE',
   SET_HOME: 'SET_HOME',
+  SURVEY_HOME: 'SURVEY_HOME', // queued on coming home; nobody asks for it
   GO_HOME: 'GO_HOME',
   LEAD_HOME: 'LEAD_HOME',
   SLEEP: 'SLEEP',
