@@ -38,4 +38,4 @@ function categoryOf (name, registry) {
   return 'other'
 }
 
-module.exports = { isJunk, isCommonBlock, isTool, isValuable, categoryOf }
+module.exports = { isJunk, isCommonBlock, isTool, categoryOf }

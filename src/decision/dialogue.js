@@ -33,4 +33,4 @@ class Dialogue {
   }
 }
 
-module.exports = { Dialogue, MAX_AGE_MS }
+module.exports = { Dialogue }

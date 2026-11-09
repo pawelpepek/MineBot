@@ -10,19 +10,13 @@ const NEARBY_RADIUS = 24
 const DIMENSIONS = { overworld: 'w zwykłym świecie', the_nether: 'w Netherze', the_end: 'w Endzie' }
 
 // Answers that need no walking — said at once, whatever the bot is doing ("gdzie jesteś?",
-// "jakie znasz miejsca?", "co widzisz?"). Each returns the sentence to say.
+// "co widzisz?"). Each returns the sentence to say.
 
 // "Gdzie jesteś?" → "Jestem na -450 63 213, w zwykłym świecie."
 function describePosition (bot) {
   const { x, y, z } = bot.entity.position.floored()
   const dimension = botDimension(bot)
   return `Jestem na ${x} ${y} ${z}, ${DIMENSIONS[dimension] ?? dimension}.`
-}
-
-// "Jakie znasz miejsca?" → "Znam: dom 120 64 -30, dom 2 …, kopalnię …, skrzynię …."
-function describePlaces (places) {
-  const known = (places?.all() ?? []).map(({ name, position }) => `${placeName(name)} ${position.x} ${position.y} ${position.z}`)
-  return known.length > 0 ? `Znam: ${known.join(', ')}.` : 'Nie znam jeszcze żadnych miejsc. Powiedz na przykład „tu jest dom”.'
 }
 
 // Accusative, for "znam …": home N, the mine, the chest, the death spots.
@@ -84,4 +78,4 @@ function list (map) {
   return [...map].map(([name, n]) => n > 1 ? `${n}× ${name}` : name).join(', ')
 }
 
-module.exports = { describePosition, describePlaces, describeNearby, describeRecipe, placeName }
+module.exports = { describePosition, describeNearby, describeRecipe, placeName }

@@ -11,7 +11,7 @@ async function craft (items, params) {
   const bot = { registry, inventory: { items: () => items } }
   const behavior = new Craft({ bot, say: (...args) => said.push(args) }, params)
   behavior.nearestTable = () => ({ position: new Vec3(1, 64, 0) })
-  behavior.walkTo = async () => {}
+  behavior.goNear = async () => {}
   behavior.craftStep = async step => crafted.push(step.name)
   await behavior.run()
   return { said, crafted, behavior }
@@ -75,7 +75,7 @@ test('chleby from its own wheat: three from ten, the wheat counted as material',
   const bot = { registry, inventory: { items: () => [{ name: 'wheat', count: 10 }] } }
   const behavior = new Craft({ bot, say () {} }, { items: ['bread'], label: 'chleb', count: null, all: true })
   behavior.nearestTable = () => ({ position: new Vec3(1, 64, 0) })
-  behavior.walkTo = async () => {}
+  behavior.goNear = async () => {}
   behavior.craftStep = async step => steps.push([step.name, step.times])
   await behavior.run()
   assert.deepStrictEqual(steps, [['bread', 3]])
@@ -102,7 +102,7 @@ test('failing half-way it says how many it did make', async t => {
   const said = []
   const behavior = new Craft({ bot: { registry, inventory: { items: () => items } }, say: (...args) => said.push(args) }, { items: ['bread'], label: 'chleb', count: null, all: true })
   behavior.nearestTable = () => ({ position: new Vec3(1, 64, 0) })
-  behavior.walkTo = async () => {}
+  behavior.goNear = async () => {}
   behavior.craftStep = async () => {
     items.push({ name: 'bread', count: 8 })
     throw new Error('missing ingredient')

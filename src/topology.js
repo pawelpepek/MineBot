@@ -127,17 +127,4 @@ function machineName (raw, id) {
   return raw.machines[id].name || id
 }
 
-module.exports = {
-  ROLES,
-  hasTopology,
-  topologyErrors,
-  applyTopology,
-  servicesFor,
-  machinesInUse,
-  listensOnLan,
-  findMachine,
-  machineName,
-  portOf,
-  DEFAULT_BASAL_PORT,
-  DEFAULT_LLM_PORT
-}
+module.exports = { hasTopology, topologyErrors, applyTopology, servicesFor, machinesInUse, listensOnLan, findMachine, machineName, portOf, DEFAULT_BASAL_PORT, DEFAULT_LLM_PORT }

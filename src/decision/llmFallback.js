@@ -210,4 +210,4 @@ async function ollamaChat (url, body, timeoutMs) {
   return response.json()
 }
 
-module.exports = { LlmFallback, readAnswer, cleanReply, describeState, ANSWER_SCHEMA, SYSTEM_PROMPT, userMessage, ollamaChat }
+module.exports = { LlmFallback, readAnswer, cleanReply, describeState, ANSWER_SCHEMA, userMessage, ollamaChat }

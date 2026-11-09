@@ -1,10 +1,9 @@
-const { goals } = require('mineflayer-pathfinder')
+const { ContainerJob } = require('./job')
 const { itemsToGive } = require('../inventory')
 const { categoryOf } = require('../itemCategories')
 const { resolveResource } = require('../resources')
 const { botDimension } = require('../ownerLocator')
 
-const REACH = 2
 const KEPT = new Set(['torch']) // it lights its way with them
 // Back home it empties its pockets: everything but its gear, tools, food, torches and the bow with arrows.
 const KEPT_AT_HOME = new Set(['torch', 'bow', 'crossbow', 'arrow', 'spectral_arrow', 'tipped_arrow'])
@@ -16,24 +15,7 @@ const HOME_CHEST_RADIUS = 32 // a chest further from home isn't the home's: no d
 // "odłóż kamień do skrzyni" puts in just that. A full chest is said, not worked around.
 // params.home: the bot came home ("wróć do domu", "prowadź do domu") and puts in everything but
 // what it keeps for work and fights (KEPT_AT_HOME), blocks too; quietly, when there's nothing to put in.
-class Store {
-  constructor (ctx, params = {}) {
-    this.ctx = ctx
-    this.params = params
-    this.done = false
-    this.stopped = false
-    this.window = null
-  }
-
-  start () {
-    this.run()
-      .catch(err => console.log(`Store failed: ${err.message}`))
-      .finally(() => {
-        this.close()
-        this.done = true
-      })
-  }
-
+class Store extends ContainerJob {
   async run () {
     const { bot, say, places } = this.ctx
     const place = places?.get('chest')
@@ -43,8 +25,7 @@ class Store {
     if (items.length === 0) return this.params.home ? undefined : say('nothingToStore')
     if (this.params.home) say('storingAtHome')
 
-    const { x, y, z } = place.position
-    await bot.pathfinder.goto(new goals.GoalNear(x, y, z, REACH))
+    await this.goNear(place.position)
     if (this.stopped) return
     const chest = bot.blockAt(place.position)
     if (!chest || !['chest', 'trapped_chest', 'barrel'].includes(chest.name)) return say('chestGone')
@@ -78,17 +59,6 @@ class Store {
       .filter(item => !KEPT.has(item.name))
       .filter(item => all || categoryOf(item.name, bot.registry) !== 'common')
   }
-
-  close () {
-    this.window?.close()
-    this.window = null
-  }
-
-  stop () {
-    this.stopped = true
-    this.close()
-    this.ctx.bot.pathfinder.setGoal(null)
-  }
 }
 
 // Whether the bot has a chest by the home it came to (its key in places: "home", "home2"…), in the
@@ -100,4 +70,4 @@ function chestByHome (places, key = 'home') {
     chest.position.distanceTo(home.position) <= HOME_CHEST_RADIUS)
 }
 
-module.exports = { Store, chestByHome, KEPT_AT_HOME }
+module.exports = { Store, chestByHome }

@@ -1,8 +1,12 @@
 const { goals } = require('mineflayer-pathfinder')
 
+const REACH = 2 // close enough to open or use a block
+const WALK_ATTEMPTS = 3 // long walks can fail half-way; plan again from where it got to
+
 // The common shape of a behavior that does one piece of work and finishes: start() runs the async
-// run() of the subclass, logs what went wrong, and sets `done`; stop() sets `stopped`, which run()
-// checks between its steps, and lets go of the pathfinder goal.
+// run() of the subclass, reports what went wrong (onFailure), and sets `done`; stop() sets `stopped`,
+// which run() checks between its steps, and lets go of the pathfinder goal. cleanUp() runs on both
+// ways out, so after a stop it runs twice.
 class Job {
   constructor (ctx, params = {}) {
     this.ctx = ctx
@@ -13,10 +17,7 @@ class Job {
 
   start () {
     this.run()
-      .catch(err => {
-        console.log(`${this.constructor.name} failed: ${err.message}`)
-        if (!this.stopped && this.failedMessage) this.ctx.say(this.failedMessage)
-      })
+      .catch(err => this.onFailure(err))
       .finally(() => {
         this.cleanUp()
         this.done = true
@@ -27,18 +28,29 @@ class Job {
 
   cleanUp () {}
 
-  // Walks within `range` of a position; false (after saying so, when `cantReach` is given) if it can't.
-  async walkTo (position, range = 2, cantReach = null) {
-    try {
-      await this.ctx.bot.pathfinder.goto(new goals.GoalNear(position.x, position.y, position.z, range))
-      return !this.stopped
-    } catch (err) {
-      if (!this.stopped) {
-        console.log(`${this.constructor.name}: walking: ${err.message}`)
-        if (cantReach) this.ctx.say(cantReach)
+  onFailure (err) {
+    console.log(`${this.constructor.name} failed: ${err.message}`)
+    if (!this.stopped && this.failedMessage) this.ctx.say(this.failedMessage)
+  }
+
+  // Walks within `range` of a position; a failed walk throws.
+  async goNear ({ x, y, z }, range = REACH) {
+    await this.ctx.bot.pathfinder.goto(new goals.GoalNear(x, y, z, range))
+  }
+
+  // goNear that doesn't throw: false (after saying so, when `cantReach` is given) if it can't get
+  // there in `attempts` tries or was stopped on the way.
+  async walkTo (position, range = REACH, { cantReach = null, attempts = 1 } = {}) {
+    for (let attempt = 0; attempt < attempts && !this.stopped; attempt++) {
+      try {
+        await this.goNear(position, range)
+        return !this.stopped
+      } catch (err) {
+        if (!this.stopped) console.log(`${this.constructor.name}: walking: ${err.message}`)
       }
-      return false
     }
+    if (cantReach && !this.stopped) this.ctx.say(cantReach)
+    return false
   }
 
   stop () {
@@ -48,4 +60,21 @@ class Job {
   }
 }
 
-module.exports = { Job }
+// A Job that opens a chest or a furnace: `window` is what it has open, closed on every way out.
+class ContainerJob extends Job {
+  constructor (ctx, params) {
+    super(ctx, params)
+    this.window = null
+  }
+
+  close () {
+    this.window?.close()
+    this.window = null
+  }
+
+  cleanUp () {
+    this.close()
+  }
+}
+
+module.exports = { Job, ContainerJob, WALK_ATTEMPTS }

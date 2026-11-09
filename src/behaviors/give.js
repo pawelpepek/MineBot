@@ -1,4 +1,4 @@
-const { goals } = require('mineflayer-pathfinder')
+const { Job } = require('./job')
 const { ownerEntity, isEdible } = require('../world')
 const { resolveResource } = require('../resources')
 const { itemsToGive, surplusFood, summarize } = require('../inventory')
@@ -9,20 +9,7 @@ const HAND_OVER_DISTANCE = 2
 // Walks up to the owner and throws them the items of a resource or the items named — or, with nothing named
 // ("daj mi wszystko"), everything except what it keeps: armor, shield, weapons, tools and 16 pieces
 // of food (src/inventory.js). What it wears isn't in the inventory list, so it's never given either.
-class Give {
-  constructor (ctx, params) {
-    this.ctx = ctx
-    this.params = params
-    this.done = false
-    this.stopped = false
-  }
-
-  start () {
-    this.run()
-      .catch(err => console.log(`Give failed: ${err.message}`))
-      .finally(() => { this.done = true })
-  }
-
+class Give extends Job {
   async run () {
     const { bot, owner, say } = this.ctx
     const { resource, items: named, label, category } = this.params
@@ -47,8 +34,7 @@ class Give {
 
     const target = ownerEntity(bot, owner)
     if (!target) return say('cantSeeYou')
-    const { x, y, z } = target.position
-    await bot.pathfinder.goto(new goals.GoalNear(x, y, z, HAND_OVER_DISTANCE))
+    await this.goNear(target.position, HAND_OVER_DISTANCE)
     if (this.stopped) return
 
     await bot.lookAt(target.position.offset(0, target.height ?? 1.6, 0), true)
@@ -61,11 +47,6 @@ class Give {
       await bot.toss(bot.registry.itemsByName[name].id, null, count)
     }
     say('giving')
-  }
-
-  stop () {
-    this.stopped = true
-    this.ctx.bot.pathfinder.setGoal(null)
   }
 }
 

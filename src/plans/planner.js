@@ -215,4 +215,4 @@ function repairNote (plan, failedIndex) {
   ].join('\n')
 }
 
-module.exports = { Planner, readPlan, stepDoable, canHunt, huntProblem, describeForPlanning, repairNote, PLAN_SCHEMA, PLAN_PROMPT, STEP_ACTIONS }
+module.exports = { Planner, readPlan, stepDoable, canHunt, huntProblem, describeForPlanning, repairNote }

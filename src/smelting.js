@@ -69,4 +69,4 @@ function smeltsPerUnit (name) {
   return FUELS.find(([kind]) => name === kind || name.endsWith(`_${kind}`))?.[1] ?? 0
 }
 
-module.exports = { SMELTS, METALS, FOOD, SECONDS_PER_ITEM, inputsFor, chooseFuel, smeltsPerUnit }
+module.exports = { SMELTS, METALS, SECONDS_PER_ITEM, inputsFor, chooseFuel, smeltsPerUnit }

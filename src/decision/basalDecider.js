@@ -102,4 +102,4 @@ function round (value) {
   return Math.round(value * 100) / 100
 }
 
-module.exports = { BasalDecider, askBasal, resolveAnswer, post }
+module.exports = { BasalDecider, resolveAnswer, post }

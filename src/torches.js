@@ -80,4 +80,4 @@ function torchSpot (bot) {
   return null
 }
 
-module.exports = { lightUp, isDark, torchSpot, hasTorches, craftTorches, craftPlanks, torchMaterialsMissing, DARK }
+module.exports = { lightUp, hasTorches, craftTorches, craftPlanks, torchMaterialsMissing }

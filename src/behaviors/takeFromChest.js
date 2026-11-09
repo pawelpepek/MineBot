@@ -1,35 +1,19 @@
-const { goals } = require('mineflayer-pathfinder')
 const { Vec3 } = require('vec3')
 const { nearestHome } = require('../homeContents')
 const { resourceNames } = require('../plans/conditions')
 const { RESOURCES } = require('../resources')
+const { ContainerJob } = require('./job')
 const { CHESTS, stacksOf } = require('./surveyHome')
 
-const REACH = 2
 const STACK = 64
 
 // "Weź 12 węgla ze skrzyni": from the chests of the home it is near, as last seen there
 // (src/behaviors/surveyHome.js). "Żelazo" is raw iron or ingots, as in a plan's done condition; no
 // number, a stack. A plan's step, so it doesn't dig for what lies in the chest.
-class TakeFromChest {
-  constructor (ctx, params = {}) {
-    this.ctx = ctx
-    this.params = params
-    this.done = false
-    this.stopped = false
-    this.window = null
-  }
-
-  start () {
-    this.run()
-      .catch(err => {
-        console.log(`Taking from a chest failed: ${err.message}`)
-        if (!this.stopped) this.fail('takeFailed', `nie udało się wziąć ze skrzyni: ${this.what()}`)
-      })
-      .finally(() => {
-        this.close()
-        this.done = true
-      })
+class TakeFromChest extends ContainerJob {
+  onFailure (err) {
+    super.onFailure(err)
+    if (!this.stopped) this.fail('takeFailed', `nie udało się wziąć ze skrzyni: ${this.what()}`)
   }
 
   async run () {
@@ -53,7 +37,7 @@ class TakeFromChest {
 
   async takeFrom (chest, names, wanted) {
     const { bot, homes } = this.ctx
-    await bot.pathfinder.goto(new goals.GoalNear(chest.x, chest.y, chest.z, REACH))
+    await this.goNear(chest)
     if (this.stopped) return 0
     const block = bot.blockAt(new Vec3(chest.x, chest.y, chest.z))
     if (!block || !CHESTS.includes(block.name)) return 0
@@ -83,17 +67,6 @@ class TakeFromChest {
   fail (message, why) {
     this.ctx.say(message, this.what())
     this.failed = why
-  }
-
-  close () {
-    this.window?.close()
-    this.window = null
-  }
-
-  stop () {
-    this.stopped = true
-    this.close()
-    this.ctx.bot.pathfinder.setGoal(null)
   }
 }
 

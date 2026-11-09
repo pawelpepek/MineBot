@@ -1,14 +1,13 @@
-const { goals } = require('mineflayer-pathfinder')
 const { Vec3 } = require('vec3')
 const { SMELTS, SECONDS_PER_ITEM, inputsFor, chooseFuel, smeltsPerUnit } = require('../smelting')
 const { inventoryCounts } = require('../recipes')
 const { polishName } = require('../itemNames')
+const { ContainerJob } = require('./job')
 const { Craft, tableSpot } = require('./craft')
 const { nearestHome } = require('../homeContents')
 const { FURNACES } = require('./surveyHome')
 
 const FURNACE_SEARCH = 32
-const REACH = 2
 const POLL_MS = 1000
 const SPARE_SECONDS = 15
 const MAX_BATCH = 64 // one stack in the input slot
@@ -19,26 +18,11 @@ const MAX_BATCH = 64 // one stack in the input slot
 // planks, logs); with none on it, a furnace at home that has some will do. Then it waits by the furnace (10 s an item) and takes out what is done. One kind of
 // input at a time, the one it has most of; leftover fuel stays in the furnace. Interrupted, it closes
 // the furnace; what was smelted so far is in the furnace or the inventory.
-class Smelt {
+class Smelt extends ContainerJob {
   constructor (ctx, params = {}) {
-    this.ctx = ctx
-    this.params = params
-    this.done = false
-    this.stopped = false
-    this.window = null
+    super(ctx, params)
+    this.failedMessage = 'smeltFailed'
     this.crafting = null // the Craft making its furnace, while it runs: stop() must reach it
-  }
-
-  start () {
-    this.run()
-      .catch(err => {
-        console.log(`Smelt failed: ${err.message}`)
-        if (!this.stopped) this.ctx.say('smeltFailed')
-      })
-      .finally(() => {
-        this.close()
-        this.done = true
-      })
   }
 
   async run () {
@@ -53,8 +37,7 @@ class Smelt {
 
     const furnace = await this.findFurnace(fuel)
     if (!furnace || this.stopped) return
-    const { x, y, z } = furnace.position
-    await bot.pathfinder.goto(new goals.GoalNear(x, y, z, REACH))
+    await this.goNear(furnace.position)
     if (this.stopped) return
 
     const window = this.window = await bot.openFurnace(furnace)
@@ -90,7 +73,7 @@ class Smelt {
     if (nearby && (fuel || stocked.length === 0)) return nearby
     const known = fuel ? atHome[0] : stocked[0]
     if (known) {
-      await bot.pathfinder.goto(new goals.GoalNear(known.x, known.y, known.z, REACH))
+      await this.goNear(known)
       const block = bot.blockAt(new Vec3(known.x, known.y, known.z))
       if (this.stopped || (block && FURNACES.includes(block.name))) return block
     }
@@ -142,16 +125,9 @@ class Smelt {
     }
   }
 
-  close () {
-    this.window?.close()
-    this.window = null
-  }
-
   stop () {
-    this.stopped = true
     this.crafting?.stop()
-    this.close()
-    this.ctx.bot.pathfinder.setGoal(null)
+    super.stop()
   }
 }
 

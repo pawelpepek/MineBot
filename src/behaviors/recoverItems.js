@@ -2,9 +2,9 @@ const { goals } = require('mineflayer-pathfinder')
 const { isDroppedItem } = require('../world')
 const { botDimension } = require('../ownerLocator')
 const { isSubmerged } = require('../water')
+const { Job, WALK_ATTEMPTS } = require('./job')
 
 const ARRIVE_DISTANCE = 3
-const WALK_ATTEMPTS = 3 // long walks can fail half-way; plan again from where it got to
 const SEARCH_RADIUS = 24 // items drift: in water they float up and the current carries them away
 const PICKUP_RANGE = 1
 const ITEM_TIMEOUT_MS = 12000
@@ -20,11 +20,9 @@ const POLL_MS = 200
 // Fleeing or eating on the way stops it and the task manager starts it again later: that is a
 // pause, not a failure. In game every flee made it say "Nie mogę dojść…", then "Idę po swoje
 // rzeczy" again, a dozen times in two minutes (Oct 31). Spots done and items picked live on the task.
-class RecoverItems {
+class RecoverItems extends Job {
   constructor (ctx) {
-    this.ctx = ctx
-    this.done = false
-    this.stopped = false
+    super(ctx)
     this.task = null // set by the task manager before start()
     this.picked = 0
     this.onCollect = (collector) => {
@@ -38,13 +36,7 @@ class RecoverItems {
 
   start () {
     this.ctx.bot.on('waterEmergency', this.onWaterEmergency)
-    this.run()
-      .catch(err => console.log(`Recovering items failed: ${err.message}`))
-      .finally(() => {
-        this.ctx.bot.removeListener('playerCollect', this.onCollect)
-        this.ctx.bot.removeListener('waterEmergency', this.onWaterEmergency)
-        this.done = true
-      })
+    super.start()
   }
 
   async run () {
@@ -60,7 +52,7 @@ class RecoverItems {
     task.announced = true
     bot.on('playerCollect', this.onCollect)
     for (const spot of here) {
-      if (!await this.walkTo(spot.position)) {
+      if (!await this.walkTo(spot.position, ARRIVE_DISTANCE, { attempts: WALK_ATTEMPTS })) {
         if (this.stopped) return
         say('cantReachDeathSpot', spot.position) // kept: it may be reachable another time
         continue
@@ -71,20 +63,6 @@ class RecoverItems {
     }
     bot.pathfinder.setGoal(null)
     say(this.picked > 0 ? 'recovered' : 'recoveredNothing', this.picked)
-  }
-
-  async walkTo (position) {
-    const { bot } = this.ctx
-    const { x, y, z } = position
-    for (let attempt = 0; attempt < WALK_ATTEMPTS && !this.stopped; attempt++) {
-      try {
-        await bot.pathfinder.goto(new goals.GoalNear(x, y, z, ARRIVE_DISTANCE))
-        return true
-      } catch (err) {
-        if (!this.stopped) console.log(`Walking back to the death spot: ${err.message}`)
-      }
-    }
-    return false
   }
 
   async sweep (center) {
@@ -124,11 +102,9 @@ class RecoverItems {
     if (this.giveUpItem) bot.pathfinder.setGoal(null) // the water handler gets it out; the next item is chosen after
   }
 
-  stop () {
-    this.stopped = true
+  cleanUp () {
     this.ctx.bot.removeListener('playerCollect', this.onCollect)
     this.ctx.bot.removeListener('waterEmergency', this.onWaterEmergency)
-    this.ctx.bot.pathfinder.setGoal(null)
   }
 }
 

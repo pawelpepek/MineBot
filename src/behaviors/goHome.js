@@ -1,8 +1,8 @@
 const { goals } = require('mineflayer-pathfinder')
 const { botDimension } = require('../ownerLocator')
+const { Job, WALK_ATTEMPTS } = require('./job')
 
 const ARRIVE_DISTANCE = 2
-const WALK_ATTEMPTS = 3 // long walks can fail half-way; plan again from where it got to
 
 // Where home `number` is kept in data/places.json: home 1 under "home", as before there were
 // numbers ("tu jest dom 2" → "home2").
@@ -26,21 +26,13 @@ function goalAt ({ x, y, z }) {
 // "Wróć do domu": walks to the home shown with "tu jest dom" and waits there — the base mode
 // becomes STAY (staysAfter), otherwise it would turn straight back to follow the owner.
 // params.home: the home's number ("wróć do domu 2"); none is home 1.
-class GoHome {
+class GoHome extends Job {
   constructor (ctx, params = {}) {
-    this.ctx = ctx
+    super(ctx, params)
     this.number = params.home ?? 1
     this.homeKey = homeKey(this.number)
-    this.done = false
-    this.stopped = false
     this.staysAfter = false
     this.arrivedHome = false // then it puts its things into the chest by the home (src/behaviors/store.js)
-  }
-
-  start () {
-    this.run()
-      .catch(err => console.log(`Going home failed: ${err.message}`))
-      .finally(() => { this.done = true })
   }
 
   async run () {
@@ -48,22 +40,12 @@ class GoHome {
     const home = reachableHome(this.ctx, this.number)
     if (!home) return
     say('goingHome', this.number)
-    for (let attempt = 0; attempt < WALK_ATTEMPTS && !this.stopped; attempt++) {
-      try {
-        await this.ctx.bot.pathfinder.goto(goalAt(home.position))
-        this.staysAfter = true
-        this.arrivedHome = true
-        return say('atHome', this.number)
-      } catch (err) {
-        console.log(`Walking home: ${err.message}`)
-      }
+    if (await this.walkTo(home.position, ARRIVE_DISTANCE, { attempts: WALK_ATTEMPTS })) {
+      this.staysAfter = true
+      this.arrivedHome = true
+      return say('atHome', this.number)
     }
     if (!this.stopped) say('cantReachHome', this.number)
-  }
-
-  stop () {
-    this.stopped = true
-    this.ctx.bot.pathfinder.setGoal(null)
   }
 }
 

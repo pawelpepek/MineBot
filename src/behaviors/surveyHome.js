@@ -1,6 +1,6 @@
-const { goals } = require('mineflayer-pathfinder')
 const { botDimension } = require('../ownerLocator')
 const { describeContents } = require('../homeContents')
+const { ContainerJob } = require('./job')
 
 const HOME_RADIUS = 20
 const SURVEY_FROM = 48 // told "tu jest dom" from further off, it looks when it first comes home
@@ -15,23 +15,11 @@ const CHESTS = ['chest', 'trapped_chest', 'barrel']
 // building a second furnace or digging coal that is already there (src/plans/planner.js).
 // params: key (of the home in places), quiet (coming home: no report). Interrupted, the last
 // look stands: half a home would read as things having gone missing.
-class SurveyHome {
+class SurveyHome extends ContainerJob {
   constructor (ctx, { key, quiet = false }) {
-    this.ctx = ctx
+    super(ctx)
     this.key = key
     this.quiet = quiet
-    this.done = false
-    this.stopped = false
-    this.window = null
-  }
-
-  start () {
-    this.run()
-      .catch(err => console.log(`Looking through the home failed: ${err.message}`))
-      .finally(() => {
-        this.close()
-        this.done = true
-      })
   }
 
   async run () {
@@ -77,9 +65,8 @@ class SurveyHome {
 
   // One that can't be reached or opened (a block on top of a chest) counts as empty.
   async look (block, open, read) {
-    const { x, y, z } = block.position
     try {
-      await this.ctx.bot.pathfinder.goto(new goals.GoalNear(x, y, z, REACH))
+      await this.goNear(block.position, REACH)
       if (this.stopped) return null
       this.window = await open()
       return read(this.window)
@@ -89,17 +76,6 @@ class SurveyHome {
     } finally {
       this.close()
     }
-  }
-
-  close () {
-    this.window?.close()
-    this.window = null
-  }
-
-  stop () {
-    this.stopped = true
-    this.close()
-    this.ctx.bot.pathfinder.setGoal(null)
   }
 }
 

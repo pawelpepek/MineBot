@@ -50,4 +50,4 @@ function polishPlural (count, [one, few, many]) {
   return lastDigit >= 2 && lastDigit <= 4 && (lastTwo < 12 || lastTwo > 14) ? few : many
 }
 
-module.exports = { isKept, itemsToGive, surplusFood, summarize, polishPlural, KEPT_FOOD }
+module.exports = { itemsToGive, surplusFood, summarize, polishPlural }

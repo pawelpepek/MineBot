@@ -139,4 +139,4 @@ class LeadHome {
   }
 }
 
-module.exports = { LeadHome, WAIT_DISTANCE, CATCH_UP_DISTANCE, RESUME_DISTANCE }
+module.exports = { LeadHome }

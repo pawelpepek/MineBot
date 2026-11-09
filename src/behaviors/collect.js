@@ -1,10 +1,10 @@
 const { Vec3 } = require('vec3')
 const { RESOURCES, resolveResource, resolveItems, resolveOreGroup, isNaturalTerrain } = require('../resources')
 const { makeSpace, tierOf, MIN_FREE_SLOTS } = require('../inventorySpace')
-const { goals } = require('mineflayer-pathfinder')
 const { botDimension } = require('../ownerLocator')
 const { isDeepWaterAt } = require('../water')
 const { lightUp, hasTorches, craftTorches, craftPlanks, torchMaterialsMissing } = require('../torches')
+const { Job } = require('./job')
 const { Smelt } = require('./smelt')
 
 const SEARCH_RADIUS = 32
@@ -32,12 +32,10 @@ const DIG_ERRORS = 20 // pathfinder failing to dig this often on the way to one 
 // where it stands (one such hole kept flooding). Ore within ORE_NEARBY of the bot comes first,
 // though: walking to the mine with iron right beside it is a waste (asked for in game). Not stone,
 // which is beside it almost everywhere.
-class Collect {
+class Collect extends Job {
   constructor (ctx, task) {
-    this.ctx = ctx
+    super(ctx, task.params)
     this.task = task
-    this.done = false
-    this.stopped = false
     this.target = null
     // Out of air or in lava on the way to a block: that block is given up, and the water handler
     // gets the bot out. Going back for it is how it drowned three times in one flooded corridor.
@@ -90,13 +88,7 @@ class Collect {
 
   start () {
     this.addListeners()
-    this.run()
-      .catch(err => console.log(`Collect failed: ${err.message}`))
-      .finally(() => {
-        this.removeListeners()
-        this.restoreMovements()
-        this.done = true
-      })
+    super.start()
   }
 
   removeListeners () {
@@ -135,7 +127,7 @@ class Collect {
       this.walking = true
       this.stuck = null
       try {
-        await bot.pathfinder.goto(new goals.GoalNear(mine.x, mine.y, mine.z, 2))
+        await this.goNear(mine)
       } catch (err) {
         if (this.stopped) return
         console.log(`Collect: walking to the mine: ${err.message}`)
@@ -308,19 +300,20 @@ class Collect {
     return place && place.dimension === botDimension(this.ctx.bot) ? place.position : null
   }
 
-  restoreMovements () {
+  cleanUp () {
+    this.removeListeners()
     const { bot, movements } = this.ctx
     movements.mining.allowedTargets = new Set()
     bot.pathfinder.setMovements(movements.companion)
     this.ctx.collecting = null
   }
 
+  // Not Job's stop: the path belongs to collectblock here, and cancelTask() ends it.
   stop () {
     this.stopped = true
     this.nested?.stop()
-    this.removeListeners()
     this.ctx.bot.collectBlock.cancelTask().catch(() => {})
-    this.restoreMovements()
+    this.cleanUp()
   }
 }
 
@@ -379,4 +372,4 @@ function isBuilt (block) {
     isNaturalTerrain(name) || TREE_NEIGHBOURS.has(name))
 }
 
-module.exports = { Collect, isNaturalTree, countItems }
+module.exports = { Collect, isNaturalTree }

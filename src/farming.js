@@ -53,4 +53,4 @@ function describeHarvest (picked, harvested = 0) {
   return `${harvested} ${polishPlural(harvested, ['roślinę', 'rośliny', 'roślin'])}`
 }
 
-module.exports = { CROPS, PRODUCE, DROPS, isCrop, isRipe, isRipeBlock, seedFor, nextCrop, describeHarvest }
+module.exports = { CROPS, PRODUCE, DROPS, isRipe, isRipeBlock, seedFor, nextCrop, describeHarvest }

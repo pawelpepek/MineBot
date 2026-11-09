@@ -1,11 +1,10 @@
-const { goals } = require('mineflayer-pathfinder')
 const { Vec3 } = require('vec3')
 const { chooseCraft, mostCraftable, inventoryCounts } = require('../recipes')
 const { polishName } = require('../itemNames')
 const { nearestHome } = require('../homeContents')
+const { Job } = require('./job')
 
 const TABLE_SEARCH = 32
-const REACH = 2
 const BATCH = 8 // crafts in one go at the table: see craftStep
 // Around the bot, nearest first: where a crafting table may go.
 const TABLE_SPOTS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1], [2, 0], [-2, 0], [0, 2], [0, -2]]
@@ -15,24 +14,13 @@ const TABLE_SPOTS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1]
 // starting. Recipes bigger than 2×2 need a crafting table: the nearest within 32 blocks, the one in
 // the home it is near, or one it makes and puts down next to itself (and leaves there, as a player would).
 // Interrupted (a fight), the task restarts later and plans again from the inventory then.
-class Craft {
-  constructor (ctx, params = {}) {
-    this.ctx = ctx
-    this.params = params
-    this.done = false
-    this.stopped = false
-  }
-
-  start () {
-    this.run()
-      .catch(err => {
-        const made = this.madeSoFar()
-        console.log(`Craft failed: ${err.message} (made ${made}; carrying ${JSON.stringify([...inventoryCounts(this.ctx.bot.inventory.items())])})`)
-        if (this.stopped) return
-        if (made > 0) this.ctx.say('craftedSome', this.what, made)
-        else this.ctx.say('craftFailed')
-      })
-      .finally(() => { this.done = true })
+class Craft extends Job {
+  onFailure (err) {
+    const made = this.madeSoFar()
+    console.log(`Craft failed: ${err.message} (made ${made}; carrying ${JSON.stringify([...inventoryCounts(this.ctx.bot.inventory.items())])})`)
+    if (this.stopped) return
+    if (made > 0) this.ctx.say('craftedSome', this.what, made)
+    else this.ctx.say('craftFailed')
   }
 
   async run () {
@@ -68,7 +56,7 @@ class Craft {
       if (step.table) {
         table = table ?? await this.tableAtHome(homeTable) ?? await this.placeTable()
         if (!table) return say('cantPlaceTable')
-        await this.walkTo(table)
+        await this.goNear(table.position)
         if (this.stopped) return
       }
       await this.craftStep(step, step.table ? table : null)
@@ -94,7 +82,7 @@ class Craft {
   async tableAtHome (spot) {
     if (!spot) return null
     const { bot } = this.ctx
-    await bot.pathfinder.goto(new goals.GoalNear(spot.x, spot.y, spot.z, REACH))
+    await this.goNear(spot)
     const block = bot.blockAt(new Vec3(spot.x, spot.y, spot.z))
     return block?.name === 'crafting_table' ? block : null
   }
@@ -107,16 +95,6 @@ class Craft {
     await bot.equip(item, 'hand')
     await bot.placeBlock(bot.blockAt(spot.offset(0, -1, 0)), new Vec3(0, 1, 0))
     return bot.blockAt(spot)
-  }
-
-  async walkTo (block) {
-    const { x, y, z } = block.position
-    await this.ctx.bot.pathfinder.goto(new goals.GoalNear(x, y, z, REACH))
-  }
-
-  stop () {
-    this.stopped = true
-    this.ctx.bot.pathfinder.setGoal(null)
   }
 }
 

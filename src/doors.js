@@ -104,4 +104,4 @@ function faceToward (doorPosition, botPosition) {
   return Math.abs(dx) > Math.abs(dz) ? new Vec3(Math.sign(dx), 0, 0) : new Vec3(0, 0, Math.sign(dz) || 1)
 }
 
-module.exports = { attachDoorHandler, centerDoorNodes }
+module.exports = { attachDoorHandler }

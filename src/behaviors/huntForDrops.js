@@ -122,9 +122,8 @@ class HuntForDrops extends Job {
 
   // Up to it first: Attack gives up on anything over 24 blocks away.
   async kill (animal) {
-    const { x, y, z } = animal.position
     try {
-      await this.ctx.bot.pathfinder.goto(new goals.GoalNear(x, y, z, CLOSE_IN))
+      await this.goNear(animal.position, CLOSE_IN)
     } catch (err) {
       console.log(`Hunt: can't get to the ${animal.name}: ${err.message}`)
       this.skipped.add(animal.id)
@@ -173,7 +172,7 @@ class HuntForDrops extends Job {
     if (!ownerEntity(bot, owner)) {
       const place = await locateOwner(bot, owner)
       if (!place || place.dimension !== botDimension(bot)) return say('cantSeeYou')
-      if (!await this.walkTo(place.position, NEAR_OWNER, 'cantSeeYou')) return
+      if (!await this.walkTo(place.position, NEAR_OWNER, { cantReach: 'cantSeeYou' })) return
     }
     this.give = new Give(this.ctx, { resource: null, items: [this.item], label: SOURCES[this.item].label })
     await this.give.run()

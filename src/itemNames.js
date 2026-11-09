@@ -168,4 +168,4 @@ function polishName (name) {
   return current?.polish(name) ?? null
 }
 
-module.exports = { ItemNames, useItemNames, itemNames, polishName, stemsMatch }
+module.exports = { ItemNames, useItemNames, itemNames, polishName }

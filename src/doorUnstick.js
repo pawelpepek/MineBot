@@ -164,4 +164,4 @@ function round (v) {
   return [v.x, v.y, v.z].map(n => Math.round(n * 100) / 100)
 }
 
-module.exports = { attachDoorUnstick, passagePoints, pathBeyond, nearbyDoor }
+module.exports = { attachDoorUnstick, passagePoints, pathBeyond }

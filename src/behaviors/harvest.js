@@ -4,6 +4,7 @@ const { FarmMovements } = require('../movements')
 const { CROPS, PRODUCE, DROPS, isRipeBlock, seedFor, nextCrop, describeHarvest } = require('../farming')
 const { equipBestWeapon, serialized } = require('../equipment')
 const world = require('../world')
+const { Job } = require('./job')
 
 const RADIUS = 10 // crops this far from the bot, searched again after every crop
 const WANDER = 32 // never further than this from where it was asked: not on to the next farm over
@@ -20,13 +21,11 @@ const SWEEP_TRIPS = 12
 // Young crops, farmland and everything else are left alone; FarmMovements keeps it from
 // trampling the farmland. One crop at a time, so it can be interrupted between them; what it has
 // done so far and the spots still to replant live on the task, so a resumed task carries on.
-class Harvest {
+class Harvest extends Job {
   constructor (ctx, task, { dropDelayMs = DROP_DELAY_MS } = {}) {
-    this.ctx = ctx
+    super(ctx, task.params)
     this.dropDelayMs = dropDelayMs
     this.task = task
-    this.done = false
-    this.stopped = false
     this.state = task.harvest ?? (task.harvest = { start: null, harvested: 0, planted: 0, picked: {}, replant: [], failed: new Set() })
     this.onCollect = (collector, collected) => {
       if (collector !== ctx.bot.entity) return
@@ -37,13 +36,7 @@ class Harvest {
 
   start () {
     this.ctx.bot.on('playerCollect', this.onCollect)
-    this.run()
-      .catch(err => console.log(`Harvest failed: ${err.message}`))
-      .finally(() => {
-        this.cleanUp()
-        if (!this.stopped) equipBestWeapon(this.ctx.bot).catch(() => {}) // seeds were in its hand
-        this.done = true
-      })
+    super.start()
   }
 
   async run () {
@@ -220,11 +213,7 @@ class Harvest {
     bot.removeListener('playerCollect', this.onCollect)
     bot.pathfinder.setGoal(null)
     if (movements.companion) bot.pathfinder.setMovements(movements.companion)
-  }
-
-  stop () {
-    this.stopped = true
-    this.cleanUp()
+    if (!this.stopped) equipBestWeapon(bot).catch(() => {}) // seeds were in its hand
   }
 }
 

@@ -51,4 +51,4 @@ function windowFor (pending) {
   return pending.kind === 'incomplete' ? COMPLETE_WINDOW_MS : JOIN_WINDOW_MS
 }
 
-module.exports = { FragmentJoiner, JOIN_WINDOW_MS, COMPLETE_WINDOW_MS, MAX_PARTS }
+module.exports = { FragmentJoiner }

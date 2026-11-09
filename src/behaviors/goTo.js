@@ -1,6 +1,6 @@
-const { goals } = require('mineflayer-pathfinder')
 const { Vec3 } = require('vec3')
 const { ownerEntity } = require('../world')
+const { Job } = require('./job')
 
 const LOOK_RANGE = 64
 const EYE_HEIGHT = 1.62
@@ -9,18 +9,10 @@ const ARRIVE_DISTANCE = 1
 // "Idź tam": the block the owner looks at — a ray from their eyes along where they face — and the
 // bot walks onto it and waits there (the base mode becomes STAY, as after "wróć do domu"; "chodź"
 // makes it follow again). Only with the owner in sight: their facing comes with their entity.
-class GoTo {
+class GoTo extends Job {
   constructor (ctx) {
-    this.ctx = ctx
-    this.done = false
-    this.stopped = false
+    super(ctx)
     this.staysAfter = false
-  }
-
-  start () {
-    this.run()
-      .catch(err => console.log(`Going there failed: ${err.message}`))
-      .finally(() => { this.done = true })
   }
 
   async run () {
@@ -28,9 +20,8 @@ class GoTo {
     const target = lookedAt(bot, ownerEntity(bot, owner))
     if (!target) return say('cantSeeWhere')
     say('goingThere')
-    const { x, y, z } = target.position.offset(0, 1, 0) // onto the block, not into it
     try {
-      await bot.pathfinder.goto(new goals.GoalNear(x, y, z, ARRIVE_DISTANCE))
+      await this.goNear(target.position.offset(0, 1, 0), ARRIVE_DISTANCE) // onto the block, not into it
       this.staysAfter = true
       say('arrivedThere')
     } catch (err) {
@@ -38,11 +29,6 @@ class GoTo {
       console.log(`Going there: ${err.message}`)
       say('cantReachThere')
     }
-  }
-
-  stop () {
-    this.stopped = true
-    this.ctx.bot.pathfinder.setGoal(null)
   }
 }
 
@@ -59,4 +45,4 @@ function viewDirection (yaw, pitch) {
   return new Vec3(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch))
 }
 
-module.exports = { GoTo, lookedAt, viewDirection }
+module.exports = { GoTo, viewDirection }

@@ -1,4 +1,5 @@
 const { distanceTo } = require('../world')
+const { Job } = require('./job')
 
 const MAX_RANGE = 40
 const DRAW_MS = 1100 // a full draw: arrows fly fastest and straightest
@@ -10,21 +11,10 @@ const TARGET_HEIGHT = 0.9 // aim at the middle of a mob, not its feet
 // "Strzelaj z łuku": shoots arrows at a mob — the one named or the nearest hostile one (chosen by
 // the task manager) — from where it stands, raising the bow for distance, until the mob is dead,
 // out of range, or the arrows are gone. Needs a bow and arrows.
-class Shoot {
+class Shoot extends Job {
   constructor (ctx, target) {
-    this.ctx = ctx
+    super(ctx)
     this.target = target
-    this.done = false
-    this.stopped = false
-  }
-
-  start () {
-    this.run()
-      .catch(err => console.log(`Shooting failed: ${err.message}`))
-      .finally(() => {
-        this.ctx.bot.deactivateItem?.()
-        this.done = true
-      })
   }
 
   async run () {
@@ -56,8 +46,7 @@ class Shoot {
     await bot.look(yaw, bowPitch(Math.hypot(dx, dz), to.y - from.y), true)
   }
 
-  stop () {
-    this.stopped = true
+  cleanUp () {
     this.ctx.bot.deactivateItem?.()
   }
 }

@@ -65,4 +65,4 @@ function countResource (bot, key) {
   return bot.inventory.items().filter(item => names.has(item.name)).reduce((sum, item) => sum + item.count, 0)
 }
 
-module.exports = { ReportInventory, countResource }
+module.exports = { ReportInventory }
