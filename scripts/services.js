@@ -143,4 +143,4 @@ async function startLlm (llm, lan, supervisor, log) {
   if (llm.model) supervisor.spawn('llm-pull', ollama, ['pull', llm.model], { env: { OLLAMA_HOST: `127.0.0.1:${port}` } })
 }
 
-module.exports = { ROOT, VOICE_PYTHON, BASAL_SERVE, Supervisor, startService, eachLine, finalText, isListening, findOllama }
+module.exports = { ROOT, VOICE_PYTHON, BASAL_SERVE, Supervisor, startService, eachLine, finalText, findOllama }
