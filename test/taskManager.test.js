@@ -291,7 +291,7 @@ test('home after "wróć do domu", it empties its pockets into the chest by the 
   const at = (x, dimension = 'overworld') => ({ position: new Vec3(x, 64, 0), dimension })
   const spots = { home: at(0), chest: at(5) }
   const tasks = new TaskManager({ bot, owner: 'Owner', say () {}, places: { get: name => spots[name] ?? null } })
-  tasks.createTaskBehavior = task => ({ task, done: false, start () {}, stop () {} })
+  tasks.behaviors.forTask = task => ({ task, done: false, start () {}, stop () {} })
 
   tasks.handle([{ action: ACTIONS.GO_HOME, params: {} }])
   Object.assign(tasks.running, { arrivedHome: true, staysAfter: true, done: true })
@@ -323,7 +323,7 @@ test('going round: paths avoid the creeper until it is far behind or a new order
 
   creeper.position = new Vec3(7, 64, 0)
   tasks.stopRunning()
-  tasks.lastFlee = null
+  tasks.creepers.lastFlee = null
   tasks.tick()
   assert.strictEqual(avoided.at(-1), creeper)
   tasks.handle([{ action: ACTIONS.STAY, params: {} }])

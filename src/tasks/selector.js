@@ -10,6 +10,7 @@ const MELEE_CLOSE = 4 // a hand-to-hand mob this close catches up with a fleeing
 const KEEP_FIGHTING = 8 // once fighting it, the bot stands its ground while the mob is within this
 const GUARD_RADIUS = 16 // farther from the owner than this, the bot can't help in time
 const ARMORED = 6 // armor points: an iron chestplate, or nearly a full leather set
+const THREAT_RADIUS_BOT = 8 // a hostile this close to the bot is its own problem, not only the owner's
 
 // The hostile the bot should react to: one near itself, or one near the owner when the bot
 // is close enough to help. Further away the player handles it and the bot keeps its task.
@@ -80,4 +81,4 @@ function selectionKey (selection) {
   return selection.kind
 }
 
-module.exports = { selectBehavior, selectionKey, pickThreat, LOW_HEALTH, HUNGRY, REGEN_FOOD, MELEE_CLOSE, KEEP_FIGHTING, GUARD_RADIUS, ARMORED }
+module.exports = { selectBehavior, selectionKey, pickThreat, LOW_HEALTH, HUNGRY, REGEN_FOOD, MELEE_CLOSE, KEEP_FIGHTING, GUARD_RADIUS, ARMORED, THREAT_RADIUS_BOT }

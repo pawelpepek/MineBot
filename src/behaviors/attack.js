@@ -8,11 +8,13 @@ const PICKUP_MS = 3000 // walking onto the spot where a hunted animal fell, for 
 // Fights one entity with mineflayer-pvp until it dies, escapes or the behavior is stopped.
 // pickUpDrops (hunting): when the target dies, the bot walks onto the spot where it fell, so the
 // meat it dropped ends up in its inventory instead of lying there.
+// noTarget: why it counts as failed when there is nothing to fight (read by a plan's repair).
 class Attack {
-  constructor (ctx, target, { pickUpDrops = false } = {}) {
+  constructor (ctx, target, { pickUpDrops = false, noTarget = null } = {}) {
     this.ctx = ctx
     this.target = target
     this.pickUpDrops = pickUpDrops
+    if (!target && noTarget) this.failed = noTarget
     this.lastPosition = target?.position.clone() ?? null
     this.pickingUntil = null
     this.done = false

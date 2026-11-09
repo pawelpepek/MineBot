@@ -325,7 +325,7 @@ function managed (planner = fakePlanner([WOOD, PICKAXE, STONE])) {
   const bot = planBot()
   const said = []
   const tasks = new TaskManager({ bot, owner: 'Owner', say: (key, ...args) => said.push([key, ...args]), planner })
-  tasks.createTaskBehavior = task => ({ task, done: false, start () {}, stop () {} })
+  tasks.behaviors.forTask = task => ({ task, done: false, start () {}, stop () {} })
   return { bot, said, tasks, planner }
 }
 
