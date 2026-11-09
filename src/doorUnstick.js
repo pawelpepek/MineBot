@@ -1,8 +1,8 @@
-const fs = require('fs')
 const path = require('path')
 const { Vec3 } = require('vec3')
 const { isHandOpenable } = require('./movements')
 const { surroundings } = require('./water')
+const { appendJson } = require('./jsonLog')
 
 const STUCK_MS = 1500 // pathing but no progress for this long, next to a door → stuck
 const PROGRESS_BLOCKS = 0.3
@@ -138,10 +138,7 @@ function record (logPath, bot, door, points) {
     maneuver: points.map(round)
   }
   console.log(`Stuck at a door, straightening up: ${JSON.stringify(entry)}`)
-  try {
-    fs.mkdirSync(path.dirname(logPath), { recursive: true })
-    fs.appendFileSync(logPath, JSON.stringify(entry) + '\n')
-  } catch {}
+  appendJson(logPath, entry)
 }
 
 function recordOffCentre (logPath, bot, centre, nodes) {
@@ -154,10 +151,7 @@ function recordOffCentre (logPath, bot, centre, nodes) {
     ...surroundings(bot)
   }
   console.log(`Stuck off the centre of its block at ${entry.bot}, stepping to ${entry.centre}`)
-  try {
-    fs.mkdirSync(path.dirname(logPath), { recursive: true })
-    fs.appendFileSync(logPath, JSON.stringify(entry) + '\n')
-  } catch {}
+  appendJson(logPath, entry)
 }
 
 function round (v) {

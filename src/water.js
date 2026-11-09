@@ -1,8 +1,8 @@
-const fs = require('fs')
 const path = require('path')
 
 const { Vec3 } = require('vec3')
 const { isNaturalTerrain } = require('./resources')
+const { appendJson } = require('./jsonLog')
 
 const STUCK_MS = 2000 // in water this long without getting anywhere → swim to the shore ourselves
 const ESCAPE_MS = 5000
@@ -243,10 +243,7 @@ function record (logPath, bot, reason) {
     layers
   }
   console.log(`Water: ${reason} at ${entry.bot}`)
-  try {
-    fs.mkdirSync(path.dirname(logPath), { recursive: true })
-    fs.appendFileSync(logPath, JSON.stringify(entry) + '\n')
-  } catch {}
+  appendJson(logPath, entry)
 }
 
 // The blocks around the bot for a stuck.log entry: the names seen, and the layers as text.

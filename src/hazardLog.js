@@ -1,5 +1,5 @@
-const fs = require('fs')
 const path = require('path')
+const { appendJson } = require('./jsonLog')
 const world = require('./world')
 const { botDimension } = require('./ownerLocator')
 const { airLevel } = require('./water')
@@ -87,10 +87,7 @@ function mobNear (bot) {
 }
 
 function write (logPath, { t, ...entry }) {
-  try {
-    fs.mkdirSync(path.dirname(logPath), { recursive: true })
-    fs.appendFileSync(logPath, JSON.stringify({ ts: new Date(t).toISOString(), ...entry }) + '\n')
-  } catch {} // logging must never become the next crash
+  appendJson(logPath, { ts: new Date(t).toISOString(), ...entry })
 }
 
 function round (value) {

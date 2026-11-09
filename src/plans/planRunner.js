@@ -4,10 +4,11 @@ const { holds, countOf } = require('./conditions')
 const { describeForPlanning, repairNote } = require('./planner')
 const { normalize } = require('../commands/normalize')
 const { nearestHome } = require('../homeContents')
+const { WORN_SLOTS, OFF_HAND_SLOT } = require('../equipment')
 
 const MAX_ATTEMPTS = 2 // a step that ran twice without its condition holding fails (or is repaired)
 const MAX_REPAIRS = 2 // the LLM rewrites the rest of a plan at most this often
-const ARMOR_SLOTS = [5, 6, 7, 8, 45] // head, chest, legs, feet, off-hand: worn things count as had
+const HAD_SLOTS = [...WORN_SLOTS, OFF_HAND_SLOT] // worn things count as had
 
 // Runs plans one step at a time through the task manager (doc/agent.md). Plans are written by the
 // local LLM (src/plans/planner.js, ctx.planner): "zrób łuk" becomes "zabij pająka", "zetnij 2
@@ -320,7 +321,7 @@ class PlanRunner {
 
   items () {
     const { inventory } = this.ctx.bot
-    return [...inventory.items(), ...ARMOR_SLOTS.map(slot => inventory.slots[slot]).filter(Boolean)]
+    return [...inventory.items(), ...HAD_SLOTS.map(slot => inventory.slots[slot]).filter(Boolean)]
   }
 
   state () {

@@ -2,6 +2,7 @@ const { ACTIONS } = require('../actions')
 const { paramsFor, isNegated } = require('../commands/chatParser')
 const { RuleDecider } = require('./ruleDecider')
 const { OPTIONS, GROUPS, MAIN_OPTIONS, QUESTION, UNKNOWN, stateFor } = require('./basalOptions')
+const { askQuestions } = require('./basalClient')
 
 const TIMEOUT_MS = 1500
 // What the rules decide without asking Basal: "stój" must never wait for a model, and the plan
@@ -73,20 +74,9 @@ const GROUP_QUESTIONS = Object.fromEntries(Object.entries(GROUPS).map(([key, gro
 // through the questions of a request one after another (~125 ms each on the RTX 3060), so asking
 // every group up front made each command 420 ms instead of 160.
 async function askBasal (url, state, timeoutMs) {
-  const { action } = await post(url, state, { action: MAIN_QUESTION }, timeoutMs)
+  const { action } = await askQuestions(url, state, { action: MAIN_QUESTION }, timeoutMs)
   if (!GROUPS[action.choice]) return resolveAnswer({ action })
-  return resolveAnswer({ action, ...await post(url, state, { [action.choice]: GROUP_QUESTIONS[action.choice] }, timeoutMs) })
-}
-
-async function post (url, state, questions, timeoutMs) {
-  const response = await fetch(`${url}/v1/systemone`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ state, questions }),
-    signal: AbortSignal.timeout(timeoutMs)
-  })
-  if (!response.ok) throw new Error(`HTTP ${response.status}`)
-  return (await response.json()).answers
+  return resolveAnswer({ action, ...await askQuestions(url, state, { [action.choice]: GROUP_QUESTIONS[action.choice] }, timeoutMs) })
 }
 
 // A group picked in the main question is resolved by its own question; the command is then as sure
@@ -102,4 +92,4 @@ function round (value) {
   return Math.round(value * 100) / 100
 }
 
-module.exports = { BasalDecider, resolveAnswer, post }
+module.exports = { BasalDecider, resolveAnswer }

@@ -2,8 +2,9 @@ const { Vec3 } = require('vec3')
 const { SMELTS, SECONDS_PER_ITEM, inputsFor, chooseFuel, smeltsPerUnit } = require('../smelting')
 const { inventoryCounts } = require('../recipes')
 const { polishName } = require('../itemNames')
+const { sleep } = require('../delay')
 const { ContainerJob } = require('./job')
-const { Craft, tableSpot } = require('./craft')
+const { Craft, tableSpot, placeAt } = require('./craft')
 const { nearestHome } = require('../homeContents')
 const { FURNACES } = require('./surveyHome')
 
@@ -50,7 +51,7 @@ class Smelt extends ContainerJob {
     let made = 0
     const until = Date.now() + (batch * SECONDS_PER_ITEM + SPARE_SECONDS) * 1000
     while (!this.stopped && Date.now() < until) {
-      await new Promise(resolve => setTimeout(resolve, POLL_MS))
+      await sleep(POLL_MS)
       if (window.outputItem()) {
         made += window.outputItem().count
         await window.takeOutput()
@@ -97,7 +98,7 @@ class Smelt extends ContainerJob {
 
   nearestFurnace () {
     const { bot } = this.ctx
-    return bot.findBlock({ matching: ['furnace', 'lit_furnace'].map(n => bot.registry.blocksByName[n]?.id).filter(Boolean), maxDistance: FURNACE_SEARCH })
+    return bot.findBlock({ matching: FURNACES.map(n => bot.registry.blocksByName[n]?.id).filter(Boolean), maxDistance: FURNACE_SEARCH })
   }
 
   // One from the inventory, or crafted (8 cobblestone, at a crafting table — Craft says what it lacks).
@@ -111,9 +112,7 @@ class Smelt extends ContainerJob {
       say('cantPlaceFurnace')
       return null
     }
-    await bot.equip(carried(), 'hand')
-    await bot.placeBlock(bot.blockAt(spot.offset(0, -1, 0)), new Vec3(0, 1, 0))
-    return bot.blockAt(spot)
+    return placeAt(bot, carried(), spot)
   }
 
   async craftFurnace () {

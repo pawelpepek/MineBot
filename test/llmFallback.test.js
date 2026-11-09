@@ -1,6 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert')
-const { LlmFallback, readAnswer, cleanReply, describeState, ANSWER_SCHEMA } = require('../src/decision/llmFallback')
+const { LlmFallback, readAnswer, describeState, ANSWER_SCHEMA } = require('../src/decision/llmFallback')
+const { cleanReply } = require('../src/decision/llm')
 const { ACTIONS } = require('../src/actions')
 
 // What Ollama's /api/chat returns: the JSON answer as the message content.

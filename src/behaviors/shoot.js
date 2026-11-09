@@ -1,5 +1,6 @@
 const { distanceTo } = require('../world')
 const { Job } = require('./job')
+const { sleep } = require('../delay')
 
 const MAX_RANGE = 40
 const DRAW_MS = 1100 // a full draw: arrows fly fastest and straightest
@@ -28,11 +29,11 @@ class Shoot extends Job {
     while (!this.stopped && this.target.isValid && Date.now() < until && distanceTo(bot, this.target) <= MAX_RANGE) {
       if (!hasArrows(bot)) return say('noArrows')
       bot.activateItem()
-      await wait(DRAW_MS)
+      await sleep(DRAW_MS)
       if (this.stopped || !this.target.isValid) break
       await this.aim()
       bot.deactivateItem()
-      await wait(100)
+      await sleep(100)
     }
   }
 
@@ -63,10 +64,6 @@ function bowPitch (distance, rise) {
 
 function hasArrows (bot) {
   return bot.inventory.items().some(item => item.name.endsWith('arrow'))
-}
-
-function wait (ms) {
-  return new Promise(resolve => setTimeout(resolve, ms))
 }
 
 module.exports = { Shoot, bowPitch }

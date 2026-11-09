@@ -1,36 +1,15 @@
 const { DEFAULT_COUNT } = require('../behaviors/huntForDrops')
 const { ACTIONS } = require('../actions')
 const { RESOURCES, ORE_GROUPS } = require('../resources')
-const { isHuntable } = require('../mobs')
+const { isHuntable, MOBS } = require('../mobs')
 const { polishPlural } = require('../inventory')
 
-// Polish names of the mobs the bot meets most, in the nominative ("Walczę z potworem: szkielet.");
+// Polish names of the mobs the bot knows, by entity, in the nominative ("Walczę z potworem: szkielet.");
 // any other goes by its game name.
-const MOBS = {
-  zombie: 'zombie',
-  husk: 'zombie',
-  zombie_villager: 'zombie',
-  drowned: 'utopiec',
-  skeleton: 'szkielet',
-  stray: 'szkielet',
-  spider: 'pająk',
-  cave_spider: 'pająk',
-  creeper: 'creeper',
-  witch: 'wiedźma',
-  enderman: 'enderman',
-  slime: 'szlam',
-  phantom: 'fantom',
-  warden: 'warden',
-  pig: 'świnia',
-  cow: 'krowa',
-  mooshroom: 'krowa',
-  sheep: 'owca',
-  chicken: 'kura',
-  rabbit: 'królik'
-}
+const MOB_NAMES = Object.fromEntries(Object.values(MOBS).flatMap(mob => mob.entities.map(entity => [entity, mob.label])))
 
 function mobName (entity) {
-  return MOBS[entity.name] ?? entity.name.replace(/_/g, ' ')
+  return MOB_NAMES[entity.name] ?? entity.name.replace(/_/g, ' ')
 }
 
 // The answer to "co robisz?": what the bot is busy with now, and the task it gets back to after

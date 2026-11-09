@@ -109,4 +109,7 @@ function isGear (name) {
   return armorSlotOf(name) !== null || name === 'shield' || WEAPON_RANK[name] !== undefined
 }
 
-module.exports = { equipBestArmor, equipBestWeapon, upgrades, armorRank, weaponRank, armorPoints, combatGear, armorSlotOf, isGear, wornItems, serialized }
+const WORN_SLOTS = [5, 6, 7, 8] // window slots of what it wears: head, chest, legs, feet
+const OFF_HAND_SLOT = 45
+
+module.exports = { equipBestArmor, equipBestWeapon, upgrades, armorRank, weaponRank, armorPoints, combatGear, armorSlotOf, isGear, wornItems, serialized, WORN_SLOTS, OFF_HAND_SLOT }

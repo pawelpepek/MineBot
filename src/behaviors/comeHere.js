@@ -1,6 +1,6 @@
-const fs = require('fs')
 const path = require('path')
 const { goals } = require('mineflayer-pathfinder')
+const { appendJson } = require('../jsonLog')
 const { ownerEntity } = require('../world')
 const { locateOwner, botDimension } = require('../ownerLocator')
 const { surroundings } = require('../water')
@@ -118,10 +118,7 @@ class ComeHere {
       ...surroundings(bot)
     }
     console.log(`ComeHere: no progress at ${entry.bot} in ${entry.feet}/${entry.head}, ${entry.distance} blocks from the goal (path ${entry.pathStatus}, ${entry.pathLength} nodes, mining ${entry.mining}, keys ${entry.controls.join('+') || 'none'})`)
-    try {
-      fs.mkdirSync(path.dirname(this.logPath), { recursive: true })
-      fs.appendFileSync(this.logPath, JSON.stringify(entry) + '\n')
-    } catch {}
+    appendJson(this.logPath, entry)
   }
 
   stop () {

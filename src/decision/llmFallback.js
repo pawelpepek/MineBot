@@ -1,10 +1,9 @@
 const { ACTIONS } = require('../actions')
 const { parseCommand, paramsFor, isNegated, isIncomplete, normalize } = require('../commands/chatParser')
 const { OPTIONS } = require('./basalOptions')
+const { ollamaChat, structuredChat, cleanReply } = require('./llm')
 
 const TIMEOUT_MS = 20000 // a cold model loads in ~9 s (Bielik 11B on the RTX 3060); a warm answer takes ~0.5 s
-const NUM_CTX = 4096
-const MAX_REPLY_LENGTH = 200 // one chat line, with room to spare under the 256-character limit
 const NONE = 'NONE'
 
 // The LLM fallback (doc/architecture.md#llm): a sentence that neither Basal nor the rules turned into
@@ -17,7 +16,7 @@ const NONE = 'NONE'
 //  - One action at most: the task manager runs one command task at a time, so a multi-step scenario
 //    waits for the agent's plan executor (doc/agent.md).
 class LlmFallback {
-  constructor ({ url, model, numCtx = NUM_CTX, timeoutMs = TIMEOUT_MS, chat = ollamaChat }) {
+  constructor ({ url, model, numCtx, timeoutMs = TIMEOUT_MS, chat = ollamaChat }) {
     this.url = url
     this.model = model
     this.numCtx = numCtx
@@ -40,14 +39,12 @@ class LlmFallback {
     const started = Date.now()
     let raw
     try {
-      raw = await this.chat(this.url, {
+      raw = await this.chat(this.url, structuredChat({
         model: this.model,
         messages: [{ role: 'system', content: SYSTEM_PROMPT }, { role: 'user', content: userMessage(text, state, history) }],
         format: ANSWER_SCHEMA,
-        stream: false,
-        keep_alive: -1,
-        options: { num_ctx: this.numCtx, temperature: 0.2 }
-      }, this.timeoutMs)
+        numCtx: this.numCtx
+      }), this.timeoutMs)
       if (!this.available) console.log('LLM is back')
       this.available = true
     } catch (err) {
@@ -191,23 +188,4 @@ function promises (reply) {
   return PROMISE.test(said) || CLAIM.test(said)
 }
 
-// LLM text goes only to speech and chat (CLAUDE.md). The bot is op, so a reply starting with "/"
-// would run as a server command: leading slashes are stripped, and the reply is one short line.
-function cleanReply (say) {
-  if (typeof say !== 'string') return ''
-  const line = say.replace(/\s+/g, ' ').trim().replace(/^[/\\\s]+/, '')
-  return line.length > MAX_REPLY_LENGTH ? line.slice(0, MAX_REPLY_LENGTH - 1) + '…' : line
-}
-
-async function ollamaChat (url, body, timeoutMs) {
-  const response = await fetch(`${url}/api/chat`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(timeoutMs)
-  })
-  if (!response.ok) throw new Error(`HTTP ${response.status}: ${(await response.text()).slice(0, 200)}`)
-  return response.json()
-}
-
-module.exports = { LlmFallback, readAnswer, cleanReply, describeState, ANSWER_SCHEMA, userMessage, ollamaChat }
+module.exports = { LlmFallback, readAnswer, describeState, ANSWER_SCHEMA, userMessage }

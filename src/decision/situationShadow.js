@@ -1,11 +1,11 @@
-const fs = require('fs')
 const path = require('path')
 const world = require('../world')
 const { combatGear } = require('../equipment')
 const { polishName } = require('../itemNames')
 const { mobName } = require('../tasks/status')
 const { polishPlural } = require('../inventory')
-const { post } = require('./basalDecider')
+const { askQuestions } = require('./basalClient')
+const { appendJson } = require('../jsonLog')
 const { QUESTION, describeSituation, optionsFor, ruleChoice } = require('./situation')
 
 const LOG_PATH = path.join(__dirname, '..', '..', 'logs', 'situations.jsonl')
@@ -26,7 +26,7 @@ const HURT = 1 // health lost between two ticks that counts as an event
 // whether Basal would have judged better (e.g. just before the deaths in logs/hazards.jsonl).
 // observe() runs on every task-manager tick and never waits for Basal.
 class SituationShadow {
-  constructor ({ bot, owner, url, activity = () => '', ask = askSituation, log = line => append(LOG_PATH, line), now = Date.now }) {
+  constructor ({ bot, owner, url, activity = () => '', ask = askSituation, log = line => appendJson(LOG_PATH, line), now = Date.now }) {
     Object.assign(this, { bot, owner, url, activity, ask, log, now })
     this.seen = new Map() // mob id → last time it was seen near
     this.recent = [] // [{ t, text }]
@@ -142,15 +142,8 @@ function dangerOf (entity) {
 }
 
 async function askSituation (url, situation, options, timeoutMs) {
-  const answers = await post(url, situation, { situation: { type: 'choice', instructions: QUESTION, criteria: options } }, timeoutMs)
+  const answers = await askQuestions(url, situation, { situation: { type: 'choice', instructions: QUESTION, criteria: options } }, timeoutMs)
   return answers.situation
-}
-
-function append (logPath, entry) {
-  try {
-    fs.mkdirSync(path.dirname(logPath), { recursive: true })
-    fs.appendFileSync(logPath, JSON.stringify(entry) + '\n')
-  } catch {} // logging must never break the bot
 }
 
 function round (value) {

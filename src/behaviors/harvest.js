@@ -5,6 +5,7 @@ const { CROPS, PRODUCE, DROPS, isRipeBlock, seedFor, nextCrop, describeHarvest }
 const { equipBestWeapon, serialized } = require('../equipment')
 const world = require('../world')
 const { Job } = require('./job')
+const { sleep, nextTick } = require('../delay')
 
 const RADIUS = 10 // crops this far from the bot, searched again after every crop
 const WANDER = 32 // never further than this from where it was asked: not on to the next farm over
@@ -215,14 +216,6 @@ class Harvest extends Job {
     if (movements.companion) bot.pathfinder.setMovements(movements.companion)
     if (!this.stopped) equipBestWeapon(bot).catch(() => {}) // seeds were in its hand
   }
-}
-
-function sleep (ms) {
-  return new Promise(resolve => setTimeout(resolve, ms))
-}
-
-function nextTick () {
-  return new Promise(resolve => setImmediate(resolve))
 }
 
 module.exports = { Harvest }

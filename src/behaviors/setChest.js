@@ -1,8 +1,8 @@
 const { ownerPlace } = require('../ownerLocator')
 const { Job } = require('./job')
+const { CHESTS } = require('./surveyHome')
 
 const CHEST_REACH = 5 // the chest the owner stands at, not one across the room
-const CONTAINERS = ['chest', 'trapped_chest', 'barrel']
 
 // "Tu jest twoja skrzynia": the chest (or barrel) nearest to where the owner stands becomes the one
 // the bot puts things into ("odłóż rzeczy do skrzyni"), kept across restarts (ctx.places).
@@ -23,7 +23,7 @@ class SetChest extends Job {
 }
 
 function containerIds (bot) {
-  return CONTAINERS.map(name => bot.registry.blocksByName[name]?.id).filter(id => id !== undefined)
+  return CHESTS.map(name => bot.registry.blocksByName[name]?.id).filter(id => id !== undefined)
 }
 
 module.exports = { SetChest }

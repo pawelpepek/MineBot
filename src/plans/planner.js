@@ -2,7 +2,7 @@ const { ACTIONS } = require('../actions')
 const { parseCommand, isIncomplete } = require('../commands/chatParser')
 const { summarize } = require('../inventory')
 const { polishName } = require('../itemNames')
-const { ollamaChat } = require('../decision/llmFallback')
+const { ollamaChat, structuredChat, cleanReply } = require('../decision/llm')
 const { describePosition, describeNearby, placeName } = require('../behaviors/info')
 const { isNaturalTerrain } = require('../resources')
 const { recipesOf } = require('../recipes')
@@ -10,9 +10,9 @@ const world = require('../world')
 const { isHuntable, MOBS } = require('../mobs')
 const { nearestHome, describeContents } = require('../homeContents')
 const { dropSource } = require('../animalDrops')
+const { WORN_SLOTS } = require('../equipment')
 
 const TIMEOUT_MS = 30000
-const NUM_CTX = 4096
 const MAX_STEPS = 10
 const MAX_INVENTORY_LINES = 30
 const HUNT_SIGHT = 48
@@ -35,7 +35,7 @@ const STEP_ACTIONS = new Set([
 // false says what is missing in the world ("nie widzę w pobliżu: owca"): then there is no plan, the
 // bot says that — asked again, the model left the wool out of a bed and planned it anyway (Nov 4).
 class Planner {
-  constructor ({ url, model, numCtx = NUM_CTX, timeoutMs = TIMEOUT_MS, chat = ollamaChat, doable = () => true }) {
+  constructor ({ url, model, numCtx, timeoutMs = TIMEOUT_MS, chat = ollamaChat, doable = () => true }) {
     this.url = url
     this.model = model
     this.numCtx = numCtx
@@ -69,14 +69,7 @@ class Planner {
   }
 
   async ask (messages) {
-    const raw = await this.chat(this.url, {
-      model: this.model,
-      messages,
-      format: PLAN_SCHEMA,
-      stream: false,
-      keep_alive: -1,
-      options: { num_ctx: this.numCtx, temperature: 0.2 }
-    }, this.timeoutMs)
+    const raw = await this.chat(this.url, structuredChat({ model: this.model, messages, format: PLAN_SCHEMA, numCtx: this.numCtx }), this.timeoutMs)
     return readPlan(raw, this.doable)
   }
 }
@@ -89,7 +82,12 @@ function withGoalStep (result, goal, doable) {
   if (result.steps.length === 0 || !parsed || !STEP_ACTIONS.has(parsed.action) || isIncomplete(parsed) || doable(parsed) !== true) return result
   const last = result.steps[result.steps.length - 1]
   if (last.action === parsed.action && JSON.stringify(last.params) === JSON.stringify(parsed.params)) return result
-  return { ...result, steps: [...result.steps, { goal: words.replace(/[.!]+$/, ''), action: parsed.action, params: parsed.params }] }
+  return { ...result, steps: [...result.steps, { goal: asGoal(words), action: parsed.action, params: parsed.params }] }
+}
+
+// A command as a plan's step names it: "zetnij 6 drewna." → "zetnij 6 drewna".
+function asGoal (command) {
+  return command.trim().replace(/[.!]+$/, '')
 }
 
 function dropNote (dropped) {
@@ -152,14 +150,13 @@ function readPlan (raw, doable = () => true) {
     const parsed = parseCommand(command.trim())
     const verdict = parsed && STEP_ACTIONS.has(parsed.action) && !isIncomplete(parsed) ? doable(parsed) : false
     if (verdict === true) {
-      steps.push({ goal: command.trim().replace(/[.!]+$/, ''), action: parsed.action, params: parsed.params })
+      steps.push({ goal: asGoal(command), action: parsed.action, params: parsed.params })
       continue
     }
     dropped.push(command)
-    if (typeof verdict === 'string') missing.push({ command: command.trim().replace(/[.!]+$/, ''), why: verdict })
+    if (typeof verdict === 'string') missing.push({ command: asGoal(command), why: verdict })
   }
-  const text = value => typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().replace(/^[/\\\s]+/, '').slice(0, 200) : ''
-  return { name: text(answer?.name).slice(0, 40), steps, dropped, missing, reply: text(answer?.say), raw: content }
+  return { name: cleanReply(answer?.name).slice(0, 40), steps, dropped, missing, reply: cleanReply(answer?.say), raw: content }
 }
 
 // A hunt only for a kind of mob in sight (48 blocks): the planner planned sheep and cows that weren't there.
@@ -187,7 +184,7 @@ function stepDoable (registry, { action, params }) {
 function describeForPlanning ({ bot, places, homes, activity = '' }) {
   const carried = summarize(bot.inventory.items())
   const lines = carried.slice(0, MAX_INVENTORY_LINES).map(({ name, count }) => `${count}× ${polishName(name) ?? name}`)
-  const worn = [5, 6, 7, 8].map(slot => bot.inventory.slots[slot]).filter(Boolean).map(item => polishName(item.name) ?? item.name)
+  const worn = WORN_SLOTS.map(slot => bot.inventory.slots[slot]).filter(Boolean).map(item => polishName(item.name) ?? item.name)
   const known = (places?.all() ?? []).map(place => placeName(place.name))
   const home = nearestHome({ bot, places, homes })
   const inHome = home ? describeContents(home.contents) : ''

@@ -8,6 +8,9 @@ const { itemNames } = require('../itemNames')
 // Harvesting: a verb of gathering or tending, and the crops or the plot it is about.
 const HARVEST_VERBS = '(zbierz|zbieraj|pozbieraj|nazbieraj|zetnij|zznij|skos\\w*|wykop|nakop|obrob\\w*|obrabiaj|posadz|zasadz)'
 const CROP_WORDS = '(plon\\w*|grzad\\w*|zboz\\w*|pszenic\\w*|marchew\\w*|marchw\\w*|ziemniak\\w*|kartofl\\w*|burak\\w*|upraw\\w*)'
+// "zapomnij kopalnię", "usuń skrzynię": taking back a place it was shown.
+const FORGET = /\b(zapomnij|usun|skasuj)\w*\b/
+const forgets = place => new RegExp(`${FORGET.source}.*${place}`)
 
 // Polish keywords, matched on normalized text (lowercase, no diacritics), with optional parameters
 // (an object, or a function of the normalized text). Order matters: more specific phrases first
@@ -32,7 +35,7 @@ const PATTERNS = [
   // "swoje rzeczy" alone isn't enough: "daj mi wszystkie swoje rzeczy" is GIVE
   [ACTIONS.RECOVER_ITEMS, /\b(po (swoje |moje )?rzeczy|(zbierz|podnies|wez)\w* (swoje|moje) rzeczy|odzyskaj\w*)\b/],
   // "tu jest twoja skrzynia", "zapomnij skrzynię"; "odłóż rzeczy do skrzyni", "schowaj wszystko"
-  [ACTIONS.SET_CHEST, /\b(zapomnij|usun|skasuj)\w*\b.*\bskrzyn\w*\b/, { clear: true }],
+  [ACTIONS.SET_CHEST, forgets('\\bskrzyn\\w*\\b'), { clear: true }],
   [ACTIONS.STORE, /\b(odloz|odkladaj|schowaj|wloz|wrzuc)\w*\b/, storeParams],
   // A question isn't setting it: "Ile tu jest skrzyni?" made the bot take the chest at its feet (Nov 2).
   [ACTIONS.SET_CHEST, /\b(tu|tutaj|to|ta|oto|ustaw\w*|zapamietaj)\b.*\bskrzyn\w*\b|\bskrzyn\w*\b.*\b(tu|tutaj|twoja)\b/,
@@ -59,11 +62,11 @@ const PATTERNS = [
   [ACTIONS.REPORT_INVENTORY, /\b(co masz|pokaz (mi )?(co masz|ekwipunek|plecak)|ekwipunek|inwentarz)\b/],
   [ACTIONS.REPORT_INVENTORY, /\bmasz\b/, haveQuestion], // "masz chleb?"
   // "tu jest kopalnia", "ustaw wejście do kopalni tutaj", "zapomnij kopalnię"
-  [ACTIONS.SET_MINE, /\b(zapomnij|usun|skasuj)\w*\b.*\bkopalni\w*\b/, { clear: true }],
+  [ACTIONS.SET_MINE, forgets('\\bkopalni\\w*\\b'), { clear: true }],
   [ACTIONS.SET_MINE, /\b(tu|tutaj|ustaw\w*|zapamietaj|oto)\b.*\bkopalni\w*\b|\bkopalni\w*\b.*\b(tu|tutaj)\b/],
   // "tu jest dom", "ustaw dom tutaj", "zapomnij dom"; "prowadź do domu" and "wróć do domu" come first —
   // both name the home too, and "wróć" is also COME_HERE. Numbered homes: "dom 2", "do drugiego domu" (homeParams).
-  [ACTIONS.SET_HOME, /\b(zapomnij|usun|skasuj)\w*\b.*\bdom(u|ek|ku|em)?\b/, normalized => homeParams(normalized, { clear: true })],
+  [ACTIONS.SET_HOME, forgets('\\bdom(u|ek|ku|em)?\\b'), normalized => homeParams(normalized, { clear: true })],
   [ACTIONS.LEAD_HOME, /\b(prowadz|poprowadz|zaprowadz)\w*\b.*\bdo (\w+ )?dom(u|ku)\b/, homeParams],
   [ACTIONS.GO_HOME, /\b(idz|pojdz|chodz|wroc|wracaj|biegnij|ruszaj)\b.*\bdo (\w+ )?dom(u|ku)\b/, homeParams],
   // "idź tam", "chodź tam": where the owner looks — before COME_HERE / FOLLOW, which "chodź" would be
@@ -280,32 +283,39 @@ function parseCommand (text) {
   return null
 }
 
-// Parameters of an action chosen elsewhere (by Basal), extracted from the text the same way.
+const forgetParams = normalized => FORGET.test(normalized) ? { clear: true } : {}
+const craftOrNone = normalized => craftParams(normalized) ?? {}
+const homeOnly = normalized => homeParams(normalized)
+
+// How the parameters of an action chosen elsewhere (by Basal) are read from the text; an action
+// not here takes none.
+const PARAMS_OF = {
+  [ACTIONS.COLLECT]: collectParams,
+  [ACTIONS.GIVE]: giveParams,
+  [ACTIONS.CRAFT]: craftOrNone,
+  [ACTIONS.RECIPE]: craftOrNone,
+  [ACTIONS.SET_SPAWN]: normalized => /\b(tu|tutaj)\b/.test(normalized) ? { here: true } : {},
+  [ACTIONS.SET_MINE]: forgetParams,
+  [ACTIONS.SET_HOME]: normalized => homeParams(normalized, forgetParams(normalized)),
+  [ACTIONS.SET_CHEST]: forgetParams,
+  [ACTIONS.GO_HOME]: homeOnly,
+  [ACTIONS.LEAD_HOME]: homeOnly,
+  [ACTIONS.REPORT_INVENTORY]: inventoryQuestion,
+  [ACTIONS.ATTACK_NEAREST]: attackParams,
+  [ACTIONS.SHOOT_BOW]: attackParams,
+  [ACTIONS.SMELT]: smeltParams,
+  [ACTIONS.STORE]: storeParams,
+  [ACTIONS.TAKE_FROM_CHEST]: takeParams,
+  [ACTIONS.PLAN]: (normalized, text) => planParams(normalized, text) ?? {},
+  [ACTIONS.RESUME_PLAN]: planRef,
+  [ACTIONS.DROP_PLAN]: planRef
+}
+
+// Parameters of an action chosen elsewhere, extracted from the text the same way as the rules do.
 // null: the text is not that command after all (collectParams).
 function paramsFor (action, text) {
-  const normalized = normalize(text)
-  switch (action) {
-    case ACTIONS.COLLECT: return collectParams(normalized)
-    case ACTIONS.GIVE: return giveParams(normalized)
-    case ACTIONS.CRAFT: return craftParams(normalized) ?? {}
-    case ACTIONS.RECIPE: return craftParams(normalized) ?? {}
-    case ACTIONS.SET_SPAWN: return /\b(tu|tutaj)\b/.test(normalized) ? { here: true } : {}
-    case ACTIONS.SET_MINE: return /\b(zapomnij|usun|skasuj)\w*\b/.test(normalized) ? { clear: true } : {}
-    case ACTIONS.SET_HOME: return homeParams(normalized, /\b(zapomnij|usun|skasuj)\w*\b/.test(normalized) ? { clear: true } : {})
-    case ACTIONS.GO_HOME: return homeParams(normalized)
-    case ACTIONS.LEAD_HOME: return homeParams(normalized)
-    case ACTIONS.REPORT_INVENTORY: return inventoryQuestion(normalized)
-    case ACTIONS.ATTACK_NEAREST: return attackParams(normalized)
-    case ACTIONS.SHOOT_BOW: return attackParams(normalized)
-    case ACTIONS.SMELT: return smeltParams(normalized)
-    case ACTIONS.STORE: return storeParams(normalized)
-    case ACTIONS.TAKE_FROM_CHEST: return takeParams(normalized)
-    case ACTIONS.SET_CHEST: return /zapomnij|usun|skasuj/.test(normalized) ? { clear: true } : {}
-    case ACTIONS.PLAN: return planParams(normalized, text) ?? {}
-    case ACTIONS.RESUME_PLAN: return planRef(normalized)
-    case ACTIONS.DROP_PLAN: return planRef(normalized)
-    default: return {}
-  }
+  const read = PARAMS_OF[action]
+  return read ? read(normalize(text), text) : {}
 }
 
 function isNegated (text) {

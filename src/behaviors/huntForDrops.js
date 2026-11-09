@@ -1,6 +1,7 @@
 const { goals } = require('mineflayer-pathfinder')
 const { Vec3 } = require('vec3')
 const { Job } = require('./job')
+const { sleep } = require('../delay')
 const { Attack } = require('./attack')
 const { Give } = require('./give')
 const { nearestEntity, ownerEntity } = require('../world')
@@ -190,7 +191,7 @@ class HuntForDrops extends Job {
 }
 
 function pause () {
-  return new Promise(resolve => setTimeout(resolve, POLL_MS))
+  return sleep(POLL_MS)
 }
 
 function isDusk (bot) {

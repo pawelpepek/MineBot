@@ -1,4 +1,5 @@
 const { ContainerJob } = require('./job')
+const { CHESTS } = require('./surveyHome')
 const { itemsToGive } = require('../inventory')
 const { categoryOf } = require('../itemCategories')
 const { resolveResource } = require('../resources')
@@ -28,7 +29,7 @@ class Store extends ContainerJob {
     await this.goNear(place.position)
     if (this.stopped) return
     const chest = bot.blockAt(place.position)
-    if (!chest || !['chest', 'trapped_chest', 'barrel'].includes(chest.name)) return say('chestGone')
+    if (!chest || !CHESTS.includes(chest.name)) return say('chestGone')
 
     const window = this.window = await bot.openContainer(chest)
     let stored = 0

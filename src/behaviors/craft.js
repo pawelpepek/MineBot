@@ -91,10 +91,7 @@ class Craft extends Job {
     const { bot } = this.ctx
     const item = bot.inventory.items().find(i => i.name === 'crafting_table')
     const spot = item && tableSpot(bot)
-    if (!spot) return null
-    await bot.equip(item, 'hand')
-    await bot.placeBlock(bot.blockAt(spot.offset(0, -1, 0)), new Vec3(0, 1, 0))
-    return bot.blockAt(spot)
+    return spot ? placeAt(bot, item, spot) : null
   }
 }
 
@@ -128,6 +125,13 @@ function tableSpot (bot) {
   return null
 }
 
+// Puts a carried block down at `spot` (from tableSpot). → the block as it now stands there.
+async function placeAt (bot, item, spot) {
+  await bot.equip(item, 'hand')
+  await bot.placeBlock(bot.blockAt(spot.offset(0, -1, 0)), new Vec3(0, 1, 0))
+  return bot.blockAt(spot)
+}
+
 // "dębowy pień (2)" — but any wood will do, so logs and planks are just "drewno" / "deski".
 function describeMissing ({ name, count }) {
   if (name.endsWith('_log')) return `drewno (${count})`
@@ -135,4 +139,4 @@ function describeMissing ({ name, count }) {
   return `${(polishName(name) ?? name.replace(/_/g, ' ')).toLowerCase()} (${count})`
 }
 
-module.exports = { Craft, craftStep, tableSpot, describeMissing }
+module.exports = { Craft, craftStep, tableSpot, placeAt, describeMissing }

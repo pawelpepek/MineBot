@@ -4,6 +4,7 @@ const { makeSpace, tierOf, MIN_FREE_SLOTS } = require('../inventorySpace')
 const { botDimension } = require('../ownerLocator')
 const { isDeepWaterAt } = require('../water')
 const { lightUp, hasTorches, craftTorches, craftPlanks, torchMaterialsMissing } = require('../torches')
+const { nextTick } = require('../delay')
 const { Job } = require('./job')
 const { Smelt } = require('./smelt')
 
@@ -315,10 +316,6 @@ class Collect extends Job {
     this.ctx.bot.collectBlock.cancelTask().catch(() => {})
     this.cleanUp()
   }
-}
-
-function nextTick () {
-  return new Promise(resolve => setImmediate(resolve))
 }
 
 function countItems (bot, names) {

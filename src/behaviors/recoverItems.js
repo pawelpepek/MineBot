@@ -3,6 +3,7 @@ const { isDroppedItem } = require('../world')
 const { botDimension } = require('../ownerLocator')
 const { isSubmerged } = require('../water')
 const { Job, WALK_ATTEMPTS } = require('./job')
+const { sleep } = require('../delay')
 
 const ARRIVE_DISTANCE = 3
 const SEARCH_RADIUS = 24 // items drift: in water they float up and the current carries them away
@@ -97,7 +98,7 @@ class RecoverItems extends Job {
     bot.pathfinder.setGoal(new goals.GoalFollow(item, PICKUP_RANGE), true)
     const until = Date.now() + ITEM_TIMEOUT_MS
     while (!this.stopped && !this.giveUpItem && item.isValid && Date.now() < until) {
-      await new Promise(resolve => setTimeout(resolve, POLL_MS))
+      await sleep(POLL_MS)
     }
     if (this.giveUpItem) bot.pathfinder.setGoal(null) // the water handler gets it out; the next item is chosen after
   }
