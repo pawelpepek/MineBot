@@ -10,8 +10,7 @@ const { attachDigLog } = require('./digLog')
 const { attachDigTime } = require('./digTime')
 const { SituationShadow } = require('./decision/situationShadow')
 const { TaskManager } = require('./tasks/taskManager')
-const { logCommand } = require('./commandLog')
-const { FragmentJoiner } = require('./commands/fragments')
+const { CommandPipeline } = require('./commands/commandPipeline')
 const { isLocatorReply } = require('./ownerLocator')
 const { ACTIONS } = require('./actions')
 const collectBlock = require('mineflayer-collectblock').plugin
@@ -164,90 +163,24 @@ function createBot (config, voice = null) {
     }, PICKUP_SETTLE_MS)
   })
 
-  // logMisses: whether text that isn't a command is logged too (not for always-on listening,
-  // which hears everything said in the room).
-  // Speech is cut at short pauses ("Zbierz szesnaście" … "żelaza"): each source has a joiner that
-  // puts fragments back together, and holds back a command that can't run yet (src/commands/fragments.js).
-  const fragments = {}
-  let commandsRun = 0 // an LLM answer that arrives after a newer command ran (a "stój" meanwhile) is dropped
-
-  // → { kind: 'complete' | 'incomplete' | 'none', text (joined, if it was), actions, llm (its answer, if asked) }
-  // onAskingLlm(text): called just before the LLM is asked, which takes 1–3 s.
-  async function handleCommand (source, username, text, { onAskingLlm = () => {} } = {}) {
-    if (username !== config.owner) return { kind: 'none', text, actions: [] }
-    fragments[source] ??= new FragmentJoiner({ decide: joined => decider.decide({ source, username, text: joined }, {}) })
-    let result = await fragments[source].handle(text)
-    if (result.kind === 'complete') commandsRun++
-    if (result.kind === 'none' && llm) {
-      onAskingLlm(result.text)
-      result = await askLlm(source, result)
-    }
-    const [first = {}] = result.actions
-    logCommand({
-      source,
-      username,
-      text,
-      joined: result.text !== text ? result.text : undefined,
-      incomplete: result.kind === 'incomplete' || undefined,
-      actions: result.actions.map(a => a.action),
-      decidedBy: first.decidedBy,
-      basalChoice: first.basalChoice,
-      confidence: first.confidence,
-      llmCommand: first.llmCommand,
-      llm: result.llm && { forBot: result.llm.forBot, reply: result.llm.reply || undefined, ms: result.llm.ms }
-    })
-    // what was meant for the bot joins the conversation, before its answer; room talk doesn't
-    if (result.kind !== 'none' || result.llm?.forBot) dialogue.add('player', result.text)
-    if (result.kind === 'complete') tasks.handle(result.actions)
-    if (result.kind === 'incomplete') say(result.actions[0].action === ACTIONS.GIVE ? 'whatToGive' : 'whatToCollect')
-    if (result.llm?.reply) say('llmReply', result.llm.reply)
-    return result
-  }
-
-  async function askLlm (source, result) {
-    const before = commandsRun
-    const state = describeState({ activity: tasks.describe(), health: bot.health, food: bot.food, isDay: bot.time?.isDay })
-    const answer = await llm.decide(result.text, state, dialogue.recent())
-    if (!answer || commandsRun !== before) return result
-    if (answer.forBot) fragments[source].forget() // handled: the next fragment starts afresh
-    if (answer.actions.length === 0) return { ...result, llm: answer }
-    commandsRun++
-    return { ...result, kind: 'complete', actions: answer.actions, llm: answer }
-  }
-
-  bot.on('chat', (username, message) => {
-    if (username !== bot.username) handleCommand('chat', username, message).catch(err => console.log(`Command failed: ${err.message}`))
+  const commands = new CommandPipeline({
+    owner: config.owner,
+    decider,
+    llm,
+    dialogue,
+    tasks,
+    say,
+    describeGame: () => describeState({ activity: tasks.describe(), health: bot.health, food: bot.food, isDay: bot.time?.isDay }),
+    showHeard: (text, understood, decision) => tellHeard(bot, config.owner, text, understood, decision)
   })
 
-  // Speech counts as the owner's: the voice service runs on the owner's PC.
-  // With push-to-talk every utterance is meant for the bot, so it says when it didn't understand;
-  // when always listening it hears conversation too, and stays quiet about anything that isn't a command.
+  bot.on('chat', (username, message) => {
+    if (username !== bot.username) commands.handle('chat', username, message).catch(err => console.log(`Command failed: ${err.message}`))
+  })
+
   voice?.setUtteranceHandler(async (text, { mode, recognizeSeconds }) => {
     console.log(`[voice] ${text}${recognizeSeconds !== undefined ? ` (recognized in ${recognizeSeconds} s)` : ''}`)
-    if (!bot.entity) return
-    const pushToTalk = mode === 'push-to-talk'
-    // With push-to-talk every utterance is for the bot, so what it heard is shown before the LLM
-    // thinks it over, not 1–3 s later with the answer (Nov 4). Always listening, it waits: whether
-    // it was room talk, to keep out of the chat, is the LLM's to say.
-    let shown = false
-    const onAskingLlm = heard => {
-      if (!pushToTalk) return
-      tellHeard(bot, config.owner, heard, true, 'llm…')
-      shown = true
-    }
-    try {
-      const { kind, text: understood, actions, llm: answer } = await handleCommand('voice', config.owner, text, { onAskingLlm })
-      const handled = kind !== 'none' || Boolean(answer?.reply)
-      // Always-on listening hears the room; what the LLM (or, without it, a confident Basal UNKNOWN)
-      // takes for talk that isn't meant for the bot stays out of the chat.
-      const smallTalk = answer ? !answer.forBot : decider.wasSmallTalk()
-      if (!shown && (handled || pushToTalk || !smallTalk)) {
-        tellHeard(bot, config.owner, kind === 'none' ? text : understood, handled, describeDecision(actions[0] ?? (answer && { decidedBy: 'llm' })))
-      }
-      if (!handled && pushToTalk) say('didntUnderstand')
-    } catch (err) {
-      console.log(`Voice command failed: ${err.stack}`)
-    }
+    if (bot.entity) await commands.handleSpeech(text, mode)
   })
 
   bot.on('messagestr', (message, position) => {
@@ -262,13 +195,6 @@ function createBot (config, voice = null) {
   })
 
   return bot
-}
-
-// "basal 0.91" / "reguły" / "llm" — shown next to what was heard, so it's visible in game who decided.
-function describeDecision (action) {
-  if (!action?.decidedBy) return null
-  if (action.decidedBy === 'llm') return 'llm'
-  return action.decidedBy === 'basal' ? `basal ${action.confidence}` : 'reguły'
 }
 
 module.exports = { createBot }
