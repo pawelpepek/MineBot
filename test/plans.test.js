@@ -193,6 +193,21 @@ test('a goal the LLM can\'t plan is answered in words, and a command meanwhile d
   assert.deepStrictEqual(none.said, [['cantPlan']])
 })
 
+test('a newer plan wins over one still being thought up, whichever answer comes first', async () => {
+  const answers = []
+  const planner = { plan: () => new Promise(resolve => answers.push(resolve)) }
+  const { plans, store } = runner({ planner })
+  const first = plans.plan('zrób łuk')
+  const second = plans.plan('zrób łóżko') // the player changed their mind before the first answer
+  answers[0]({ name: 'łuk', steps: [WOOD], dropped: [], reply: '' })
+  await first
+  assert.strictEqual(plans.active, null, 'the first answer is dropped')
+  answers[1]({ name: 'łóżko', steps: [STONE], dropped: [], reply: '' })
+  await second
+  assert.strictEqual(plans.active?.name, 'łóżko')
+  assert.deepStrictEqual(store.all().map(plan => plan.name), ['łóżko'])
+})
+
 test('a suspended plan resumes where it was; a failed one starts over', async () => {
   const { plans, bot, said, store } = runner()
   await plans.plan('zrób kamienny kilof')

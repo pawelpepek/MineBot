@@ -281,6 +281,7 @@ function parseCommand (text) {
 }
 
 // Parameters of an action chosen elsewhere (by Basal), extracted from the text the same way.
+// null: the text is not that command after all (collectParams).
 function paramsFor (action, text) {
   const normalized = normalize(text)
   switch (action) {

@@ -24,7 +24,7 @@ class PlanRunner {
     this.ctx = ctx
     this.store = store
     this.activeId = null
-    this.thinking = 0 // a planner call in flight; anything that suspends bumps it, and its answer is dropped
+    this.thinking = 0 // number of the latest planner call; anything that suspends bumps it, so an older answer is dropped. Never goes back
     this.describeActivity = () => '' // set by the task manager: "co robisz?" for the planner
     // A plan that was running when the bot stopped waits to be resumed.
     for (const plan of store.all()) {
@@ -45,7 +45,6 @@ class PlanRunner {
     say('planning')
     const result = await planner.plan({ goal, state: this.state() })
     if (call !== this.thinking) return // another command came meanwhile
-    this.thinking = 0
     if (!result) return say('cantPlan')
     if (result.dropped.length > 0) console.log(`Plan for "${goal}": dropped ${JSON.stringify(result.dropped)}`)
     if (result.steps.length === 0) return result.reply ? say('llmReply', result.reply) : say('cantPlan')
@@ -114,7 +113,6 @@ class PlanRunner {
     const call = ++this.thinking
     planner.plan({ goal: plan.goal, state: this.state(), history: repairNote(plan, index) }).then(result => {
       if (call !== this.thinking || this.activeId !== plan.id) return
-      this.thinking = 0
       if (!result || result.steps.length === 0) return this.fail(plan, index)
       // the same steps again are no other way: twice "zetnij 4 drewna" with no tree near (Nov 4)
       const before = plan.steps.slice(index).map(old => old.goal)
@@ -152,7 +150,7 @@ class PlanRunner {
   // A command from the player replaces the plan's work: the plan waits, and a plan still being
   // thought up is dropped. → whether a plan was running.
   suspend () {
-    this.thinking = 0
+    this.thinking++
     const plan = this.active
     if (!plan) return false
     this.markSuspended(plan)
@@ -192,7 +190,7 @@ class PlanRunner {
     }
     if (plan.id === this.activeId) {
       this.activeId = null
-      this.thinking = 0
+      this.thinking++
     }
     this.store.remove(plan.id)
     say('planDropped', plan.id, plan.name)

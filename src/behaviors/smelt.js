@@ -26,6 +26,7 @@ class Smelt {
     this.done = false
     this.stopped = false
     this.window = null
+    this.crafting = null // the Craft making its furnace, while it runs: stop() must reach it
   }
 
   start () {
@@ -120,7 +121,7 @@ class Smelt {
   async placeFurnace () {
     const { bot, say } = this.ctx
     const carried = () => bot.inventory.items().find(i => i.name === 'furnace')
-    if (!carried()) await new Craft(this.ctx, { items: ['furnace'], label: 'piec', count: 1 }).run()
+    if (!carried()) await this.craftFurnace()
     if (!carried() || this.stopped) return null
     const spot = tableSpot(bot)
     if (!spot) {
@@ -132,6 +133,15 @@ class Smelt {
     return bot.blockAt(spot)
   }
 
+  async craftFurnace () {
+    this.crafting = new Craft(this.ctx, { items: ['furnace'], label: 'piec', count: 1 })
+    try {
+      await this.crafting.run()
+    } finally {
+      this.crafting = null
+    }
+  }
+
   close () {
     this.window?.close()
     this.window = null
@@ -139,6 +149,7 @@ class Smelt {
 
   stop () {
     this.stopped = true
+    this.crafting?.stop()
     this.close()
     this.ctx.bot.pathfinder.setGoal(null)
   }

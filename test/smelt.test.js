@@ -64,6 +64,31 @@ test('iron goes into the nearest furnace with coal, and the ingots come out', as
   assert.deepStrictEqual(said.at(-1).slice(0, 1).concat(said.at(-1).slice(2)), ['smelted', 5])
 })
 
+test('stopped while crafting a furnace, the craft stops too', async () => {
+  const table = { name: 'crafting_table', position: new Vec3(1, 64, 0) }
+  const inventory = [{ name: 'raw_iron', count: 5 }, { name: 'coal', count: 2 }, { name: 'cobblestone', count: 8 }]
+  const walk = { arrive: null }
+  let crafts = 0
+  const bot = new EventEmitter()
+  Object.assign(bot, {
+    registry,
+    inventory: { items: () => inventory },
+    findBlock: ({ matching }) => matching === registry.blocksByName.crafting_table.id ? table : null,
+    pathfinder: { goto: () => new Promise(resolve => { walk.arrive = resolve }), setGoal () {} },
+    recipesFor: () => [{}],
+    craft: async () => { crafts++ }
+  })
+  const smelt = new Smelt({ bot, say () {} }, { metal: 'iron', label: 'żelaza' })
+  smelt.start()
+  for (let i = 0; i < 20 && !walk.arrive; i++) await new Promise(resolve => setImmediate(resolve))
+  assert.ok(walk.arrive, 'on its way to the crafting table')
+  smelt.stop() // a fight pre-empts it
+  walk.arrive()
+  for (let i = 0; i < 20 && !smelt.done; i++) await new Promise(resolve => setImmediate(resolve))
+  assert.ok(smelt.done)
+  assert.strictEqual(crafts, 0, 'nothing is crafted after the stop')
+})
+
 test('nothing to smelt, or nothing to burn: it says so and does nothing', async () => {
   for (const [items, expected] of [[[['coal', 2]], 'nothingToSmelt'], [[['raw_iron', 5]], 'noFuel']]) {
     const { bot } = furnaceBot(items)

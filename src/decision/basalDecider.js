@@ -54,10 +54,13 @@ class BasalDecider {
     const { choice, confidence } = answer
     this.lastDecision = { choice, confidence }
     const basal = { basalChoice: choice, confidence: round(confidence) }
-    if (confidence < this.threshold) return ruled.map(a => ({ ...a, ...basal }))
-    if (!ACTIONS[choice]) return ruled.map(a => ({ ...a, ...basal })) // UNKNOWN: Basal can't tell either
+    const fromRules = ruled.map(a => ({ ...a, ...basal }))
+    if (confidence < this.threshold) return fromRules
+    if (!ACTIONS[choice]) return fromRules // UNKNOWN: Basal can't tell either
     if (isNegated(input.text)) return [] // "nie atakuj" — never act on a negated command
-    return [{ action: choice, params: paramsFor(choice, input.text), decidedBy: 'basal', ...basal }]
+    const params = paramsFor(choice, input.text)
+    if (params === null) return fromRules // "poszukaj w skrzyni kości" names no COLLECT, whatever Basal thinks
+    return [{ action: choice, params, decidedBy: 'basal', ...basal }]
   }
 }
 

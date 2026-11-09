@@ -40,6 +40,11 @@ test('below the threshold the rules decide', async () => {
   assert.strictEqual(action.basalChoice, 'FOLLOW', 'what Basal thought is kept for the log')
 })
 
+test('what the parsers say is not that command after all goes to the rules', async () => {
+  const { decider: d } = decider({ 'poszukaj w skrzyni kości': { choice: 'COLLECT', confidence: 0.9 } })
+  assert.deepStrictEqual(await d.decide(voice('poszukaj w skrzyni kości')), [])
+})
+
 test('stop never waits for the model', async () => {
   const { decider: d, asked } = decider({})
   assert.deepStrictEqual(strip(await d.decide(voice('Stój!'))), [{ action: ACTIONS.STOP, params: {}, decidedBy: 'rules' }])
