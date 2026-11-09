@@ -5,7 +5,7 @@ const os = require('node:os')
 const path = require('node:path')
 const { EventEmitter } = require('node:events')
 const { Vec3 } = require('vec3')
-const { attachWaterHandler, nearestBank, isDeepWaterAt, isSubmerged } = require('../src/water')
+const { attachWaterHandler, nearestBank, isDeepWaterAt, isSubmerged, routeToAir, rockAbove, breathLeftMs } = require('../src/water')
 
 // Tests must not write into the real logs/stuck.log: 98 of its entries came from this pool.
 const QUIET = { logPath: path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'water-')), 'stuck.log') }
@@ -253,4 +253,106 @@ test('deep water by a block, and items under a ceiling', () => {
   const pool = bot.blockAt
   bot.blockAt = pos => pos.x < 3 && pos.y === 64 ? { name: 'ice', boundingBox: 'block' } : pool(pos)
   assert.ok(isSubmerged(bot, new Vec3(1.5, 62.2, 0.5)), 'under ice it stays down')
+})
+
+// The spot the bot drowned in on Nov 9 (logs/stuck.log), at round numbers: the bot at feet (0, 54, 0)
+// in a corridor of water two high (y 54–55), stone over it at y 56, air over that at y 57 and in a
+// pocket at y 56 to the west, behind the wall. What is open to the east is set by `opening`.
+function floodedBot ({ opening = false, ceiling = 'stone' } = {}) {
+  const bot = new EventEmitter()
+  const block = (name, boundingBox, pos) => ({ name, boundingBox, position: pos })
+  const at = pos => {
+    const { x, y, z } = pos
+    if (z !== 0 || x < -3 || x > 8 || y < 53 || y > 60) return block('stone', 'block', pos)
+    if (x <= -1 && y === 56) return block('air', 'empty', pos) // the pocket with the ledge it went for
+    if (x <= -1 && y === 57) return block('air', 'empty', pos)
+    if (x < 0) return block('stone', 'block', pos)
+    if (y === 53) return block('stone', 'block', pos)
+    if (y <= 55) return block('water', 'empty', pos)
+    if (opening && x === 6) return y <= 57 ? block('water', 'empty', pos) : block('air', 'empty', pos)
+    if (y === 56) return block(ceiling, 'block', pos)
+    if (y === 57 && x === 0) return block('air', 'empty', pos)
+    return block('stone', 'block', pos)
+  }
+  Object.assign(bot, {
+    health: 20,
+    entity: { position: new Vec3(0.5, 54.2, 0.5), isInWater: true, metadata: [0, 5 * 15] },
+    controls: {},
+    looked: null,
+    dug: [],
+    pathfinder: { isMoving: () => true },
+    setControlState (control, state) { this.controls[control] = state },
+    lookAt (target) { this.looked = target },
+    blockAt: at,
+    dig (target) { this.dug.push(target); return new Promise(resolve => { this.finishDig = resolve }) }
+  })
+  return bot
+}
+
+test('the ledge it drowned going for is out of reach, and no route to air in the water', () => {
+  assert.strictEqual(routeToAir(floodedBot()), null)
+})
+
+test('a way through the water to air is found, with room for the whole body', () => {
+  const route = routeToAir(floodedBot({ opening: true }))
+  assert.ok(route, 'there is one')
+  const last = route[route.length - 1]
+  assert.deepStrictEqual([last.x, last.z], [6, 0])
+  assert.ok(route.every(cell => cell.y >= 54))
+  assert.strictEqual(last.y, 57, 'head in the air above the water')
+})
+
+test('it digs only natural rock, with air right above', () => {
+  assert.strictEqual(rockAbove(floodedBot()).name, 'stone')
+  assert.strictEqual(rockAbove(floodedBot({ ceiling: 'oak_planks' })), null, 'not a build')
+})
+
+test('breath counts air first, then what health will buy', () => {
+  const bot = floodedBot()
+  assert.strictEqual(breathLeftMs(bot), 5 * 750 + 19 * 500)
+  bot.entity.metadata = [0, -15]
+  bot.health = 1
+  assert.strictEqual(breathLeftMs(bot), 0)
+})
+
+test('out of air with no way through the water, it digs up once and bobs under the hole', async () => {
+  const bot = floodedBot()
+  attachWaterHandler(bot, QUIET)
+  bot.emit('physicsTick')
+  bot.emit('physicsTick')
+  bot.emit('physicsTick')
+  await new Promise(resolve => setImmediate(resolve))
+  assert.strictEqual(bot.dug.length, 1, 'one dig at a time')
+  assert.deepStrictEqual([bot.dug[0].position.x, bot.dug[0].position.y], [0, 56])
+  assert.strictEqual(bot.controls.jump, true)
+  assert.strictEqual(bot.controls.forward, false)
+})
+
+test('out of air with a way through the water, it swims it and digs nothing', () => {
+  const bot = floodedBot({ opening: true })
+  attachWaterHandler(bot, QUIET)
+  bot.emit('physicsTick')
+  assert.deepStrictEqual(bot.dug, [])
+  assert.strictEqual(bot.controls.forward, true)
+  assert.ok(bot.looked.x > 0.5, 'towards the opening')
+})
+
+test('getting nowhere along the way, it digs instead', async t => {
+  t.mock.timers.enable({ apis: ['Date'] })
+  const bot = floodedBot({ opening: true })
+  attachWaterHandler(bot, QUIET)
+  bot.emit('physicsTick')
+  t.mock.timers.tick(3000)
+  bot.emit('physicsTick')
+  bot.emit('physicsTick')
+  await new Promise(resolve => setImmediate(resolve))
+  assert.strictEqual(bot.dug.length, 1)
+})
+
+test('with a build overhead and no way out it still tries for the bank', () => {
+  const bot = floodedBot({ ceiling: 'oak_planks' })
+  attachWaterHandler(bot, QUIET)
+  bot.emit('physicsTick')
+  assert.deepStrictEqual(bot.dug, [])
+  assert.strictEqual(bot.controls.jump, true)
 })

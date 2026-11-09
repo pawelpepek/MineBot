@@ -9,6 +9,7 @@ const { recipesOf } = require('../recipes')
 const world = require('../world')
 const { isHuntable } = require('../mobs')
 const { nearestHome, describeContents } = require('../homeContents')
+const { dropSource } = require('../animalDrops')
 
 const TIMEOUT_MS = 30000
 const NUM_CTX = 4096
@@ -110,6 +111,7 @@ const PLAN_PROMPT = [
   '- branie ze skrzyni w domu: „weź 12 węgla ze skrzyni”, „weź 24 sztabki żelaza ze skrzyni”',
   '- „załóż zbroję”, „daj mi …”, „odłóż rzeczy do skrzyni”, „wróć do domu”, „chodź do mnie”, „idź spać”',
   'Bot sam robi deski, patyki i stół rzemieślniczy, gdy craftuje, sam stawia piec, gdy przetapia, i sam robi pochodnie, gdy kopie pod ziemią — nie rozpisuj tego.',
+  'Skórę bot zdobywa sam, idąc szukać krów i koni: „przynieś 8 skóry” (to jedyne polowanie na zwierzęta, których nie widać).',
   'Zbierać i kopać można tylko bloki ze świata (drewno, kamień, rudy, piasek, ziemię). Reszta jest z czegoś innego: wełna i baranina z owiec („zabij owcę”, 1 wełna z owcy), nici z pająków („zabij pająka”), skóra i wołowina z krów („zabij krowę”), deski i patyki robi sam z drewna.',
   'Wiedza o grze: drewniany kilof kopie kamień i węgiel, ale żelaza nie; żelazo wymaga kamiennego kilofa (3 kamienia), diamenty i złoto żelaznego. Żelazo i złoto po wykopaniu trzeba przetopić na sztabki; piec potrzebuje opału — weź 2 węgla. Łóżko: 3 wełny i 3 deski. Łuk: 3 patyki i 3 nici. Jedno narzędzie to 2 patyki i 1–3 sztuki materiału, zbroja żelazna to 24 sztabki.',
   'Zasady: sprawdź ekwipunek i nie rób tego, co bot już ma (narzędzi też); najpierw potrzebne narzędzia, potem materiały, na końcu sam cel; najwyżej 10 kroków.',
@@ -159,7 +161,7 @@ function canHunt (bot, { action, params }) {
 // Whether the bot can carry out a step the rules read: collecting named things only when one of
 // them is a natural block (Collect mines nothing else), crafting only what has a recipe.
 function stepDoable (registry, { action, params }) {
-  if (action === ACTIONS.COLLECT && params.items) return params.items.some(name => registry.blocksByName[name] && isNaturalTerrain(name))
+  if (action === ACTIONS.COLLECT && params.items) return Boolean(dropSource(params.items)) || params.items.some(name => registry.blocksByName[name] && isNaturalTerrain(name))
   if (action === ACTIONS.CRAFT && params.items) return params.items.some(name => recipesOf(registry, name).length > 0) // not "uncrafting" a block
   return true
 }

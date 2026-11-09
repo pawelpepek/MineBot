@@ -1,7 +1,7 @@
 const { goals } = require('mineflayer-pathfinder')
-const { ownerEntity } = require('../world')
+const { ownerEntity, isEdible } = require('../world')
 const { resolveResource } = require('../resources')
-const { itemsToGive, surplusFood } = require('../inventory')
+const { itemsToGive, surplusFood, summarize } = require('../inventory')
 const { categoryOf } = require('../itemCategories')
 
 const HAND_OVER_DISTANCE = 2
@@ -37,7 +37,12 @@ class Give {
     const food = category || wanted ? [] : surplusFood(bot.inventory.items(), bot.registry)
     if (items.length === 0 && food.length === 0) {
       if (category) return say('inventoryValuable', 0)
-      return named ? say('dontHave', label) : say('nothingToGive')
+      if (named) return say('dontHave', label)
+      // "Nie mam nic do oddania" with bread in its pack sounded like a bug: it says what it keeps (Nov 9)
+      const kept = wanted ? [] : summarize(bot.inventory.items().filter(item => isEdible(item.name, bot.registry)))
+      console.log(`Give: nothing above what it keeps; food: ${JSON.stringify(kept.map(({ name, count }) => [name, count]))}`)
+      const total = kept.reduce((sum, { count }) => sum + count, 0)
+      return total > 0 ? say('keepingFood', total) : say('nothingToGive')
     }
 
     const target = ownerEntity(bot, owner)

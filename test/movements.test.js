@@ -4,7 +4,7 @@ const { Vec3 } = require('vec3')
 const { Movements, goals } = require('mineflayer-pathfinder')
 const AStar = require('mineflayer-pathfinder/lib/astar')
 const Move = require('mineflayer-pathfinder/lib/move')
-const { CompanionMovements, MiningMovements, FleeMovements, isHandOpenable } = require('../src/movements')
+const { CompanionMovements, MiningMovements, FleeMovements, isHandOpenable, AVOID_RADIUS } = require('../src/movements')
 
 const VERSION = '1.21.11'
 const registry = require('prismarine-registry')(VERSION)
@@ -384,4 +384,67 @@ test('paths go round nether portals unless told to enter them', () => {
   assert.notStrictEqual(astar().status, 'success')
   movements.enterPortals = true
   assert.strictEqual(astar().status, 'success')
+})
+
+// A floor of dirt, solid from y 60 up to 63, and solid dirt up to y 66 when the corridor option is on:
+// then the only air is a corridor along z 0.
+function fieldBot ({ corridor = false } = {}) {
+  const blocks = new Map()
+  for (let x = -24; x <= 24; x++) {
+    for (let z = -24; z <= 24; z++) {
+      const top = corridor && z !== 0 ? 66 : 63
+      for (let y = 60; y <= top; y++) {
+        const block = Block.fromProperties('dirt', {}, 0)
+        block.position = new Vec3(x, y, z)
+        blocks.set(`${x},${y},${z}`, block)
+      }
+    }
+  }
+  return fakeBot(blocks, name => pos => {
+    const block = Block.fromProperties(name, {}, 0)
+    block.position = pos
+    return block
+  })
+}
+
+const pastCreeper = movements => complete(new AStar(new Move(-16, 64, 0, 0, 0), movements, new goals.GoalBlock(16, 64, 0), 8000))
+const clearOf = (path, creeper) => path.every(node => new Vec3(node.x, node.y, node.z).distanceTo(creeper.position) > AVOID_RADIUS - 1)
+
+test('with a creeper in the way the path walks round it, out of its reach', () => {
+  const creeper = { position: new Vec3(0, 64, 0) }
+  assert.ok(!clearOf(pastCreeper(new CompanionMovements(fieldBot())).path, creeper), 'the straight way goes past it')
+  const movements = new CompanionMovements(fieldBot())
+  movements.avoid(creeper)
+  const result = pastCreeper(movements)
+  assert.strictEqual(result.status, 'success')
+  assert.ok(clearOf(result.path, creeper))
+  assert.ok(result.path.every(node => node.toBreak.length === 0), 'open ground: nothing to dig')
+})
+
+test('in a corridor it digs past the creeper', () => {
+  const creeper = { position: new Vec3(0, 64, 0) }
+  const movements = new MiningMovements(fieldBot({ corridor: true }))
+  movements.avoid(creeper)
+  const result = pastCreeper(movements)
+  assert.strictEqual(result.status, 'success')
+  assert.ok(clearOf(result.path, creeper))
+  assert.ok(result.path.some(node => node.toBreak.length > 0), 'a tunnel round it')
+})
+
+test('with no way round at all there is still a path: the creeper may move', () => {
+  const creeper = { position: new Vec3(0, 64, 0) }
+  const bot = fieldBot({ corridor: true })
+  const movements = new CompanionMovements(bot)
+  movements.canDig = false
+  movements.allow1by1towers = false
+  movements.avoid(creeper)
+  assert.strictEqual(pastCreeper(movements).status, 'success')
+})
+
+test('avoiding stops, and the path shortcuts come back', () => {
+  const movements = new CompanionMovements(fieldBot())
+  movements.avoid({ position: new Vec3(0, 64, 0) })
+  assert.strictEqual(movements.exclusionAreasStep.length, 1)
+  movements.avoid(null)
+  assert.strictEqual(movements.exclusionAreasStep.length, 0)
 })

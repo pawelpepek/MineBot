@@ -134,14 +134,14 @@ test('giving everything throws the rest whole and only the surplus of the food',
   assert.deepStrictEqual(said, ['giving'])
 })
 
-test('with only surplus food it still gives; with 16 or less there is nothing to give', async () => {
+test('with only surplus food it still gives; with 16 or less it says it keeps them', async () => {
   const some = giveBot([item('bread', 20)])
   await new Give({ bot: some.bot, owner: 'Owner', say () {} }, { resource: null, all: true }).run()
   assert.deepStrictEqual(some.thrown, [['toss', 'bread', 4]])
   const none = giveBot([item('bread', 16)])
   const said = []
   await new Give({ bot: none.bot, owner: 'Owner', say: key => said.push(key) }, { resource: null, all: true }).run()
-  assert.deepStrictEqual(said, ['nothingToGive'])
+  assert.deepStrictEqual(said, ['keepingFood'])
 })
 
 test('asked for a thing by name, the food limit doesn\'t apply', async () => {

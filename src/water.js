@@ -2,6 +2,7 @@ const fs = require('fs')
 const path = require('path')
 
 const { Vec3 } = require('vec3')
+const { isNaturalTerrain } = require('./resources')
 
 const STUCK_MS = 2000 // in water this long without getting anywhere → swim to the shore ourselves
 const ESCAPE_MS = 5000
@@ -16,11 +17,23 @@ const LOG_EVERY_MS = 4000
 const SNAPSHOT_RADIUS = 3
 const EYE_HEIGHT = 1.62
 const AIR_SUPPLY_KEY = 1 // entity metadata index of air_supply (minecraft-data 1.21.11, every living entity)
+const ROUTE_RADIUS = 16
+const ROUTE_MAX_CELLS = 4000
+const REPLAN_MS = 500
+const SWIM_MS_PER_BLOCK = 600 // 2 blocks/s flat out; a route has corners
+const NO_PROGRESS_MS = 2500
+const REACHED = 0.5
+const DIG_UP_MAX = 3
+const MS_PER_AIR = 750 // air_supply / 15: a point lasts 15 ticks
+const MS_PER_HEALTH = 500 // drowning takes 2 health a second
 
 // Keeps the bot from drowning, burning or getting stuck in water. Pathfinder swims while it follows
 // a path, but often can't plan a way out of water onto a bank one block higher; then the bot just sinks.
 //  - in lava, or in water with the head under and running out of air: take over at once — straight
-//    up when there is open air above, else to the nearest bank — until it is out (or has its breath back)
+//    up when there is open air above; under a ceiling along a way through the water to where its head
+//    is in the air, or, with none it can make in time, digging up through natural rock — until it is
+//    out (or has its breath back). Nearest bank only as the last resort: on Nov 9 it pushed against a
+//    wall for 18 s towards a ledge it couldn't reach, one block of stone below air, and drowned.
 //  - in water and not pathing: hold jump to stay at the surface
 //  - in water for STUCK_MS without moving a block: steer to the nearest bank and jump out
 //  - no bank within a jump (a flooded shaft, the ground 2+ blocks above the water) or the swim there
@@ -41,6 +54,8 @@ function attachWaterHandler (bot, { logPath = LOG_PATH, scaffold = [] } = {}) {
   let holdingJump = false
   let emergency = false
   let lastLog = -Infinity
+  let rescue = null // { cells, planned, spot, since, blocked }: the way out of the water under a ceiling
+  let digging = false
 
   bot.on('physicsTick', () => {
     if (!bot.entity) return
@@ -52,11 +67,14 @@ function attachWaterHandler (bot, { logPath = LOG_PATH, scaffold = [] } = {}) {
       if (!emergency) bot.emit('waterEmergency', inLava ? 'lava' : 'air')
       emergency = true
       logStuck(inLava ? 'in lava' : 'out of air')
-      steer(inLava || !openAbove(bot) ? nearestBank(bot) : null)
+      if (inLava) steer(nearestBank(bot))
+      else if (openAbove(bot)) steer(null)
+      else rescueFromUnderCeiling()
       return
     }
     if (emergency) {
       emergency = false
+      rescue = null
       stopEscape()
     }
 
@@ -122,6 +140,45 @@ function attachWaterHandler (bot, { logPath = LOG_PATH, scaffold = [] } = {}) {
     if (now - lastLog < LOG_EVERY_MS) return
     lastLog = now
     record(logPath, bot, reason)
+  }
+
+  // Swims the way out while the air (and then its health) lasts; when there is none, or the bot
+  // doesn't get anywhere along it, it digs up.
+  function rescueFromUnderCeiling () {
+    if (digging) return steer(null) // bobbing against the rock it is breaking
+    const now = Date.now()
+    const position = bot.entity.position
+    if (!rescue || now - rescue.planned > REPLAN_MS) {
+      rescue = { spot: position.clone(), since: now, blocked: false, ...rescue, cells: routeToAir(bot), planned: now }
+    }
+    if (position.distanceTo(rescue.spot) > REACHED) {
+      rescue.spot = position.clone()
+      rescue.since = now
+      rescue.blocked = false
+    } else if (now - rescue.since > NO_PROGRESS_MS) rescue.blocked = true
+
+    const { cells } = rescue
+    if (cells && !rescue.blocked && cells.length * SWIM_MS_PER_BLOCK <= breathLeftMs(bot)) {
+      const next = cells.find(cell => cell.offset(0.5, 0, 0.5).distanceTo(position) > REACHED) ?? cells[cells.length - 1]
+      return steer(next.offset(0.5, 0.5, 0.5))
+    }
+    const block = rockAbove(bot)
+    if (!block) return steer(nearestBank(bot))
+    digUp(block)
+    steer(null)
+  }
+
+  function digUp (block) {
+    digging = true
+    console.log(`Water: digging up through ${block.name} at ${block.position}`)
+    const tool = bot.pathfinder?.bestHarvestTool?.(block)
+    Promise.resolve(tool ? bot.equip(tool, 'hand') : undefined)
+      .then(() => bot.dig(block, true))
+      .catch(err => console.log(`Water: digging up failed: ${err.message}`))
+      .finally(() => {
+        digging = false
+        rescue = null // there may be a way now
+      })
   }
 
   function steer (target) {
@@ -242,6 +299,60 @@ function headInWater (bot) {
   return block !== null && WET.has(block.name)
 }
 
+// How long it can go on before it drowns, one health left for the last moment.
+function breathLeftMs (bot) {
+  return Math.max(0, airLevel(bot)) * MS_PER_AIR + Math.max(0, (bot.health ?? 20) - 1) * MS_PER_HEALTH
+}
+
+// Nothing in the way of the bot's body, two blocks high (it doesn't crawl); not through lava.
+function bodyFits (bot, feet) {
+  return [0, 1].every(dy => {
+    const block = bot.blockAt(feet.offset(0, dy, 0))
+    return block !== null && block.boundingBox === 'empty' && block.name !== 'lava'
+  })
+}
+
+const AIR_ROUTE_STEPS = [new Vec3(0, 1, 0), new Vec3(1, 0, 0), new Vec3(-1, 0, 0), new Vec3(0, 0, 1), new Vec3(0, 0, -1), new Vec3(0, -1, 0)]
+
+// Breadth first through what the bot fits through, to the nearest place with its head in the air.
+// → the feet positions to go through, or null.
+function routeToAir (bot) {
+  const start = bot.entity.position.floored()
+  const cameFrom = new Map([[start.toString(), null]])
+  const queue = [start]
+  for (let i = 0; i < queue.length && queue.length < ROUTE_MAX_CELLS; i++) {
+    const cell = queue[i]
+    const head = bot.blockAt(cell.offset(0, 1, 0))
+    if (cell !== start && head && isFree(head)) {
+      const cells = []
+      for (let at = cell; at !== start; at = cameFrom.get(at.toString())) cells.unshift(at)
+      return cells
+    }
+    for (const step of AIR_ROUTE_STEPS) {
+      const next = cell.plus(step)
+      if (cameFrom.has(next.toString()) || next.distanceTo(start) > ROUTE_RADIUS || !bodyFits(bot, next)) continue
+      cameFrom.set(next.toString(), cell)
+      queue.push(next)
+    }
+  }
+  return null
+}
+
+// The block to break to get its head into the air straight above: natural rock only, as with any
+// digging, and only when air is a few blocks up. → a block, or null.
+function rockAbove (bot) {
+  const feet = bot.entity.position.floored()
+  let lowest = null
+  for (let dy = 2; dy < 2 + DIG_UP_MAX + 1; dy++) {
+    const block = bot.blockAt(feet.offset(0, dy, 0))
+    if (!block) return null
+    if (block.boundingBox === 'empty') return lowest && isFree(block) ? lowest : null
+    if (!isNaturalTerrain(block.name)) return null
+    lowest = lowest ?? block
+  }
+  return null
+}
+
 // Only water between the bot's head and open air: swimming straight up is the quickest way out.
 // Under ice or a cave ceiling it isn't.
 function openAbove (bot) {
@@ -334,4 +445,4 @@ function isFree (block) {
   return block.boundingBox === 'empty' && !WET.has(block.name)
 }
 
-module.exports = { attachWaterHandler, nearestBank, airLevel, isDeepWaterAt, isSubmerged, surroundings }
+module.exports = { attachWaterHandler, nearestBank, airLevel, isDeepWaterAt, isSubmerged, surroundings, routeToAir, rockAbove, breathLeftMs }

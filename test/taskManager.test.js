@@ -20,7 +20,7 @@ function fakeBot () {
     inventory: { items: () => [], slots: [] },
     getEquipmentDestSlot: () => 0,
     registry: { foodsByName: {} },
-    pathfinder: { setGoal () {}, goto: () => new Promise(() => {}) },
+    pathfinder: { setGoal () {}, setMovements () {}, goto: () => new Promise(() => {}) },
     pvp: {
       target: undefined,
       attack (target) { this.target = target },
@@ -194,7 +194,7 @@ test('a creeper is run from, even by an armed bot, and "atakuj creepera" is refu
   assert.strictEqual(bot.pvp.target, undefined)
 })
 
-test('running from the same creeper twice on the way makes it wait, saying so once', () => {
+test('from a creeper on the way it goes round, and waits only when that keeps failing, saying so once', () => {
   const bot = fakeBot()
   const said = []
   const tasks = new TaskManager({ bot, owner: 'Owner', movements: {}, say: key => said.push(key) })
@@ -210,12 +210,16 @@ test('running from the same creeper twice on the way makes it wait, saying so on
 
   runAway()
   assert.strictEqual(tasks.selection.kind, 'FOLLOW', 'the first time it goes back to following')
+  for (let way = 0; way < 2; way++) {
+    runAway()
+    assert.strictEqual(tasks.selection.kind, 'FOLLOW', 'then it tries to go round')
+  }
   runAway()
-  assert.strictEqual(tasks.selection.kind, 'WAIT', 'the second time it waits')
+  assert.strictEqual(tasks.selection.kind, 'WAIT', 'caught up with every time: it waits')
   assert.match(tasks.describe(), /^Czekam, aż creeper/)
   runAway() // the creeper comes closer while it waits
   assert.strictEqual(tasks.selection.kind, 'WAIT')
-  assert.deepStrictEqual(said.filter(key => key === 'fleeing' || key === 'creeperInTheWay'), ['fleeing', 'creeperInTheWay'])
+  assert.deepStrictEqual(said.filter(key => ['fleeing', 'goingAround', 'creeperInTheWay'].includes(key)), ['fleeing', 'goingAround', 'creeperInTheWay'])
 
   creeper.position = new Vec3(30, 64, 0) // wandered off
   tasks.tick()
@@ -301,4 +305,28 @@ test('home after "wróć do domu", it empties its pockets into the chest by the 
   Object.assign(tasks.running, { arrivedHome: true, done: true })
   tasks.tick()
   assert.deepStrictEqual(tasks.queue, [])
+})
+
+test('going round: paths avoid the creeper until it is far behind or a new order comes', () => {
+  const bot = fakeBot()
+  const avoided = []
+  const movements = { companion: { avoid: entity => avoided.push(entity) }, mining: { avoid () {} } }
+  const tasks = new TaskManager({ bot, owner: 'Owner', movements, say () {} })
+  const creeper = { id: 8, name: 'creeper', type: 'hostile', isValid: true, position: new Vec3(7, 64, 0) }
+  bot.entities[creeper.id] = creeper
+  tasks.tick()
+  assert.strictEqual(tasks.selection.kind, 'FLEE')
+  assert.deepStrictEqual(avoided, [creeper])
+  creeper.position = new Vec3(60, 64, 0) // left far behind
+  tasks.tick()
+  assert.deepStrictEqual(avoided, [creeper, null])
+
+  creeper.position = new Vec3(7, 64, 0)
+  tasks.stopRunning()
+  tasks.lastFlee = null
+  tasks.tick()
+  assert.strictEqual(avoided.at(-1), creeper)
+  tasks.handle([{ action: ACTIONS.STAY, params: {} }])
+  assert.strictEqual(avoided.at(-1), null, 'a new order starts afresh')
+  tasks.stop()
 })

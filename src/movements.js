@@ -5,6 +5,11 @@ const { isNaturalTerrain } = require('./resources')
 // Water and what grows or rises in it (no collision box, the bot swims there).
 const WATER = ['water', 'seagrass', 'tall_seagrass', 'kelp', 'kelp_plant', 'bubble_column']
 
+const AVOID_RADIUS = 10 // round a creeper in the way: past where it sends the bot running (8)
+// Per block stepped in the zone, counted up to three times a move. Dear enough to walk or dig round,
+// not so dear (over 100 a move) that a corridor with no way round has no path at all.
+const AVOID_COST = 20
+
 // Doors and fence gates a player opens by hand (iron doors need redstone).
 function isHandOpenable (name) {
   return (name.endsWith('_door') || name.endsWith('_fence_gate')) && name !== 'iron_door'
@@ -49,6 +54,14 @@ class CompanionMovements extends Movements {
     // went on under water, where the floating bot never got (logs/stuck.log, Nov 2).
     this.water = new Set(WATER.map(name => bot.registry.blocksByName[name].id))
     for (const id of this.water) this.liquids.add(id)
+  }
+
+  // Paths keep clear of this entity, wherever it walks; null to stop. Only while there is one:
+  // any exclusion area turns off pathfinder's path shortcuts.
+  avoid (entity) {
+    this.exclusionAreasStep = entity
+      ? [block => block.position.distanceTo(entity.position) <= AVOID_RADIUS ? AVOID_COST : 0]
+      : []
   }
 
   safeToBreak (block) {
@@ -163,4 +176,4 @@ class FarmMovements extends CompanionMovements {
   }
 }
 
-module.exports = { CompanionMovements, MiningMovements, FleeMovements, FarmMovements, isHandOpenable }
+module.exports = { CompanionMovements, MiningMovements, FleeMovements, FarmMovements, isHandOpenable, AVOID_RADIUS }

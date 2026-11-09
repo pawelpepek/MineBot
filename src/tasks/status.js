@@ -65,6 +65,7 @@ function describeTask (task, target) {
   switch (task.action) {
     case ACTIONS.COLLECT: {
       if (params.food) return target ? `Poluję na jedzenie: ${mobName(target)}.` : 'Szukam jedzenia.'
+      if (params.items?.includes('leather')) return 'Szukam krów i koni, potrzebuję skóry.'
       const resource = RESOURCES[params.resource] ?? (params.ores ? { ...ORE_GROUPS[params.ores], defaultCount: 8 } : null)
       if (!resource) return 'Zbieram surowce.'
       const goal = params.count ?? resource.defaultCount
