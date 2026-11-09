@@ -336,3 +336,18 @@ test('stopping the collect stops the nested one fetching torch materials', () =>
   behavior.stop()
   assert.ok(stopped)
 })
+
+test('a dig on the way that keeps failing gives the block up early', async () => {
+  // Nov 4: ~1800 dig_error resets in two minutes at one coal ore
+  const bot = woodBot()
+  const collect = bot.collectBlock.collect
+  bot.collectBlock.collect = target => {
+    if (target.position.x !== 0) return collect(target)
+    return new Promise((resolve, reject) => {
+      bot.collectBlock.cancelTask = async () => reject(new Error('Cancelled'))
+      for (let i = 0; i < 25; i++) bot.emit('path_reset', 'dig_error')
+    })
+  }
+  const { task } = await run(bot, { resource: 'wood', count: 2 })
+  assert.ok(task.failed.has('(0, 64, 0)'))
+})

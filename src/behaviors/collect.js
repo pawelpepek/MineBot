@@ -22,6 +22,7 @@ const STUCK_SPOT = 1 // "the same spot": within this many blocks of the last suc
 // One block may take this long, walking and digging to it included. In game the bot went for coal
 // 10 blocks below it and was still at it 6 minutes later, silently (Nov 1).
 const TARGET_TIMEOUT_MS = 120000
+const DIG_ERRORS = 20 // pathfinder failing to dig this often on the way to one block: the block is given up
 
 // Mines a resource with mineflayer-collectblock until the bot holds the requested amount more
 // than when the task began, then finishes. One block at a time, so it can be interrupted
@@ -49,6 +50,11 @@ class Collect {
     this.walking = false // on the way to the mine: no target yet, but it can get stuck all the same
     this.onPathReset = reason => {
       this.resets[reason] = (this.resets[reason] ?? 0) + 1
+      // a dig on the way that keeps failing won't stop failing: ~1800 times in 2 minutes at one coal
+      // ore, the bot standing in a doorway (Nov 4); src/digLog.js says why
+      if (reason === 'dig_error' && this.resets.dig_error === DIG_ERRORS && this.target) {
+        return this.giveUpTarget(`digging on the way failed ${DIG_ERRORS} times`)
+      }
       if (reason !== 'stuck' || (!this.target && !this.walking)) return
       const at = this.ctx.bot.entity.position.clone()
       const same = this.stuck && this.stuck.at.distanceTo(at) <= STUCK_SPOT
@@ -159,7 +165,12 @@ class Collect {
 
       const block = enough ? this.nextInVein(resource, failed, mined) : this.nextTarget(resource, failed, mine)
       if (!block && enough) return say('collected', collected)
-      if (!block) return say(collected > 0 ? 'collectedSome' : 'nothingToCollect', collected > 0 ? collected : resource.label)
+      if (!block) {
+        // in a plan, why the step isn't done goes to the repair: "zetnij 4 drewna" with no tree near
+        // was rewritten twice into the same steps (Nov 4)
+        if (collected === 0) this.failed = `nie widzę w pobliżu: ${resource.label}`
+        return say(collected > 0 ? 'collectedSome' : 'nothingToCollect', collected > 0 ? collected : resource.label)
+      }
       if (enough) veinExtra++
 
       movements.mining.allowedTargets = new Set([block.position.toString()])

@@ -10,7 +10,7 @@ const { ACTIONS } = require('../src/actions')
 const { holds } = require('../src/plans/conditions')
 const { PlanStore } = require('../src/plans/planStore')
 const { PlanRunner, MAX_ATTEMPTS, MAX_REPAIRS } = require('../src/plans/planRunner')
-const { Planner, readPlan, stepDoable, canHunt, describeForPlanning } = require('../src/plans/planner')
+const { Planner, readPlan, stepDoable, canHunt, huntProblem, describeForPlanning } = require('../src/plans/planner')
 const { TaskManager } = require('../src/tasks/taskManager')
 const { parseCommand } = require('../src/commands/chatParser')
 
@@ -168,7 +168,7 @@ test('repairs are limited, and an empty rewrite fails the plan', async () => {
   await plans.plan('wykop kamień')
   for (let i = 0; i <= MAX_ATTEMPTS; i++) plans.next()
   await settle()
-  assert.deepStrictEqual(said.at(-1), ['planFailed', 1, 'kamienny kilof', 'wykop 3 kamienia'])
+  assert.deepStrictEqual(said.at(-1), ['planFailed', 1, 'kamienny kilof', 'wykop 3 kamienia', ''])
   assert.strictEqual(store.get(1).status, 'failed')
   assert.ok(MAX_REPAIRS >= 1)
 })
@@ -408,7 +408,7 @@ test('a hunt with nothing to hunt is not a done step: it is tried again, then re
   assert.deepStrictEqual(said.at(-1), ['planRepairing', 1, 'zabij pająka'])
   await settle()
   assert.match(planner.asked[1].history, /bo: nie widzę w pobliżu: pająk/)
-  assert.deepStrictEqual(said.at(-1), ['planFailed', 1, 'kamienny kilof', 'zabij pająka'])
+  assert.deepStrictEqual(said.at(-1), ['planFailed', 1, 'kamienny kilof', 'zabij pająka', 'nie widzę w pobliżu: pająk'])
 })
 
 test('a hunt is planned only for a mob in sight', () => {
@@ -431,4 +431,28 @@ test('"jaki jest plan 1?" says that plan\'s steps', async () => {
   assert.deepStrictEqual(said.at(-1), ['noSuchPlan'])
   assert.deepStrictEqual(parseCommand('Jaki jest plan jeden?'), { action: ACTIONS.LIST_PLANS, params: { number: 1 } })
   assert.deepStrictEqual(parseCommand('Continuuj plan.'), { action: ACTIONS.RESUME_PLAN, params: {} })
+})
+
+test('a hunt for a mob not in sight: no plan, the bot says what is missing', async () => {
+  // Nov 4: "zabij owcę" ×3 dropped, then a bed plan without wool was accepted
+  const answer = { name: 'łóżko', steps: ['zabij owcę', 'zabij owcę', 'zetnij 2 drewna'], say: '' }
+  const chat = async () => raw(answer)
+  const bot = { entity: { position: new Vec3(0, 64, 0) }, entities: {} }
+  const doable = step => stepDoable(registry, step) && (huntProblem(bot, step) ?? true)
+  const result = await new Planner({ url: 'http://llm', model: 'bielik', chat, doable }).plan({ goal: 'zrób łóżko', state: '' })
+  assert.deepStrictEqual(result.steps, [])
+  assert.strictEqual(result.reply, 'Do tego potrzebuję: zabij owcę — a nie widzę w pobliżu: owca.')
+})
+
+test('a repair that gives the same steps ends the plan, saying why', async () => {
+  const planner = fakePlanner([WOOD, PICKAXE], [WOOD, PICKAXE])
+  const { plans, said } = runner({ planner })
+  await plans.plan('zrób drewniany kilof')
+  const wood = plans.next()
+  plans.noteFailure(wood, 'nie widzę w pobliżu: drewna', { failed: true })
+  plans.next()
+  plans.noteFailure(wood, 'nie widzę w pobliżu: drewna', { failed: true })
+  plans.next()
+  await settle()
+  assert.deepStrictEqual(said.at(-1), ['planFailed', 1, 'kamienny kilof', 'zetnij 6 drewna', 'nie widzę w pobliżu: drewna'])
 })

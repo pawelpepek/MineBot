@@ -7,7 +7,7 @@ const { describePosition, describeNearby, placeName } = require('../behaviors/in
 const { isNaturalTerrain } = require('../resources')
 const { recipesOf } = require('../recipes')
 const world = require('../world')
-const { isHuntable } = require('../mobs')
+const { isHuntable, MOBS } = require('../mobs')
 const { nearestHome, describeContents } = require('../homeContents')
 const { dropSource } = require('../animalDrops')
 
@@ -31,7 +31,9 @@ const STEP_ACTIONS = new Set([
 // dropped), and the parameters are the rules', never the model's. Code decides when a step is done
 // (src/plans/planRunner.js). After a failed step it is asked again, with what happened, for the rest.
 // doable(step) → false for a step the bot can't carry out although the rules read it ("zbierz 3
-// patyki": sticks are no block); those go back to the model once, with why.
+// patyki": sticks are no block); those go back to the model once, with why. A string instead of
+// false says what is missing in the world ("nie widzę w pobliżu: owca"): then there is no plan, the
+// bot says that — asked again, the model left the wool out of a bed and planned it anyway (Nov 4).
 class Planner {
   constructor ({ url, model, numCtx = NUM_CTX, timeoutMs = TIMEOUT_MS, chat = ollamaChat, doable = () => true }) {
     this.url = url
@@ -48,6 +50,11 @@ class Planner {
     try {
       const messages = [{ role: 'system', content: PLAN_PROMPT }, { role: 'user', content: planRequest(goal, state, history) }]
       let result = await this.ask(messages)
+      if (result.missing.length > 0) {
+        const commands = [...new Set(result.missing.map(m => m.command))].join(', ')
+        const why = [...new Set(result.missing.map(m => m.why))].join(', ')
+        return { ...result, steps: [], reply: `Do tego potrzebuję: ${commands} — a ${why}.` }
+      }
       if (result.dropped.length > 0) {
         // One more go, told what it can't do: in a trial it planned "zbierz 3 nici" and "zbierz 3 deski".
         messages.push({ role: 'assistant', content: result.raw }, { role: 'user', content: dropNote(result.dropped) })
@@ -79,7 +86,7 @@ class Planner {
 function withGoalStep (result, goal, doable) {
   const words = goal.split(';')[0].trim()
   const parsed = parseCommand(words)
-  if (result.steps.length === 0 || !parsed || !STEP_ACTIONS.has(parsed.action) || isIncomplete(parsed) || !doable(parsed)) return result
+  if (result.steps.length === 0 || !parsed || !STEP_ACTIONS.has(parsed.action) || isIncomplete(parsed) || doable(parsed) !== true) return result
   const last = result.steps[result.steps.length - 1]
   if (last.action === parsed.action && JSON.stringify(last.params) === JSON.stringify(parsed.params)) return result
   return { ...result, steps: [...result.steps, { goal: words.replace(/[.!]+$/, ''), action: parsed.action, params: parsed.params }] }
@@ -135,27 +142,36 @@ function readPlan (raw, doable = () => true) {
   try {
     answer = JSON.parse(content)
   } catch {
-    return { name: '', steps: [], dropped: [], reply: '', raw: content }
+    return { name: '', steps: [], dropped: [], missing: [], reply: '', raw: content }
   }
   const commands = Array.isArray(answer?.steps) ? answer.steps.filter(step => typeof step === 'string').slice(0, MAX_STEPS) : []
   const steps = []
   const dropped = []
+  const missing = [] // { command, why }: steps the world doesn't allow now ("zabij owcę" with no sheep in sight)
   for (const command of commands) {
     const parsed = parseCommand(command.trim())
-    if (parsed && STEP_ACTIONS.has(parsed.action) && !isIncomplete(parsed) && doable(parsed)) {
+    const verdict = parsed && STEP_ACTIONS.has(parsed.action) && !isIncomplete(parsed) ? doable(parsed) : false
+    if (verdict === true) {
       steps.push({ goal: command.trim().replace(/[.!]+$/, ''), action: parsed.action, params: parsed.params })
-    } else {
-      dropped.push(command)
+      continue
     }
+    dropped.push(command)
+    if (typeof verdict === 'string') missing.push({ command: command.trim().replace(/[.!]+$/, ''), why: verdict })
   }
   const text = value => typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().replace(/^[/\\\s]+/, '').slice(0, 200) : ''
-  return { name: text(answer?.name).slice(0, 40), steps, dropped, reply: text(answer?.say), raw: content }
+  return { name: text(answer?.name).slice(0, 40), steps, dropped, missing, reply: text(answer?.say), raw: content }
 }
 
 // A hunt only for a kind of mob in sight (48 blocks): the planner planned sheep and cows that weren't there.
-function canHunt (bot, { action, params }) {
-  if (action !== ACTIONS.ATTACK_NEAREST || !params.mob) return true
-  return world.nearestEntity(bot, entity => isHuntable(entity, params.mob), HUNT_SIGHT) !== null
+function canHunt (bot, step) {
+  return huntProblem(bot, step) === null
+}
+
+// → null, or what's wrong: "nie widzę w pobliżu: owca".
+function huntProblem (bot, { action, params }) {
+  if (action !== ACTIONS.ATTACK_NEAREST || !params.mob) return null
+  if (world.nearestEntity(bot, entity => isHuntable(entity, params.mob), HUNT_SIGHT) !== null) return null
+  return `nie widzę w pobliżu: ${MOBS[params.mob].label}`
 }
 
 // Whether the bot can carry out a step the rules read: collecting named things only when one of
@@ -199,4 +215,4 @@ function repairNote (plan, failedIndex) {
   ].join('\n')
 }
 
-module.exports = { Planner, readPlan, stepDoable, canHunt, describeForPlanning, repairNote, PLAN_SCHEMA, PLAN_PROMPT, STEP_ACTIONS }
+module.exports = { Planner, readPlan, stepDoable, canHunt, huntProblem, describeForPlanning, repairNote, PLAN_SCHEMA, PLAN_PROMPT, STEP_ACTIONS }

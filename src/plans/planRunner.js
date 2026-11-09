@@ -116,6 +116,9 @@ class PlanRunner {
       if (call !== this.thinking || this.activeId !== plan.id) return
       this.thinking = 0
       if (!result || result.steps.length === 0) return this.fail(plan, index)
+      // the same steps again are no other way: twice "zetnij 4 drewna" with no tree near (Nov 4)
+      const before = plan.steps.slice(index).map(old => old.goal)
+      if (JSON.stringify(result.steps.map(next => next.goal)) === JSON.stringify(before)) return this.fail(plan, index)
       plan.steps = [
         ...plan.steps.filter(done => done.status === 'done'),
         ...result.steps.map(next => ({ ...next, until: undefined, status: 'pending', attempts: 0 }))
@@ -133,7 +136,9 @@ class PlanRunner {
     plan.status = 'failed'
     this.store.save(plan)
     this.activeId = null
-    this.ctx.say('planFailed', plan.id, plan.name, plan.steps[index].goal)
+    // why, as the step's behavior said it: "nie widzę w pobliżu: drewna"; after ";" in a craft's or collect's note
+    const why = plan.steps[index].why?.split(';').pop().trim() ?? ''
+    this.ctx.say('planFailed', plan.id, plan.name, plan.steps[index].goal, why)
     return null
   }
 

@@ -15,7 +15,7 @@ module.exports = {
   planStarted: (id, name, total, steps) => `Plan ${id}: ${name}, ${total} ${polishPlural(total, ['krok', 'kroki', 'kroków'])}: ${steps.join('; ')}.`,
   planStep: (id, step, total, goal) => `Plan ${id}, krok ${step} z ${total}: ${goal}.`,
   planDone: (id, name) => `Plan ${id} gotowy: ${name}.`,
-  planFailed: (id, name, goal) => `Plan ${id} (${name}) stanął na kroku: ${goal}. Powiedz „kontynuuj plan”, a spróbuję jeszcze raz.`,
+  planFailed: (id, name, goal, why = '') => `Plan ${id} (${name}) stanął na kroku: ${goal}${why ? ` (${why})` : ''}. Powiedz „kontynuuj plan”, a spróbuję jeszcze raz.`,
   planRepairing: (id, goal) => `Nie wyszło: ${goal}. Zastanowię się nad planem ${id} jeszcze raz…`,
   planRepaired: (id, steps) => `Nowy plan ${id}: ${steps.join('; ')}.`,
   planSuspended: (id, name, done, total) => `Odkładam plan ${id} (${name}, zrobione ${done} z ${total}).`,

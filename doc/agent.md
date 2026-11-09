@@ -161,7 +161,11 @@ the LLM writes every plan.
   mob dropped (wool, string). A step whose behavior says it did nothing (a hunt with no mob in sight,
   `failed`) isn't done even without a target; hunts are planned only for mobs in sight (the prompt
   says so, and `canHunt` drops the others) — on Nov 4 a bow plan looped on hunts for sheep, spiders
-  and cows that weren't there, each "done" at once.
+  and cows that weren't there, each "done" at once. A plan that needs a hunt for a mob not in sight
+  isn't made at all: the bot says so ("Do tego potrzebuję: zabij owcę — a nie widzę w pobliżu: owca.")
+  — asked again, the model had left the wool out of a bed and planned it anyway. A collect that finds
+  nothing fails its step with why, a repair that returns the same steps ends the plan, and the bot
+  says why it stopped ("…stanął na kroku: zetnij 4 drewna (nie widzę w pobliżu: drewna)").
 - **Interruptions**: answers ("co robisz?", inventory questions), defending, and in-between commands
   (give, equip) leave the plan running; every other command, "stój" and death put it aside. After the
   player's own command finishes, a plan put aside is mentioned once. "co robisz?" starts with

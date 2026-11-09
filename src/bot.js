@@ -6,6 +6,7 @@ const { RuleDecider } = require('./decision/ruleDecider')
 const { BasalDecider } = require('./decision/basalDecider')
 const { LlmFallback, describeState } = require('./decision/llmFallback')
 const { Dialogue } = require('./decision/dialogue')
+const { attachDigLog } = require('./digLog')
 const { attachDigTime } = require('./digTime')
 const { SituationShadow } = require('./decision/situationShadow')
 const { TaskManager } = require('./tasks/taskManager')
@@ -28,7 +29,7 @@ const { Places } = require('./places')
 const { HomeContents } = require('./homeContents')
 const { ItemNames, useItemNames, itemNames } = require('./itemNames')
 const { PlanStore } = require('./plans/planStore')
-const { Planner, stepDoable, canHunt } = require('./plans/planner')
+const { Planner, stepDoable, huntProblem } = require('./plans/planner')
 
 const PICKUP_SETTLE_MS = 500
 const GIFT_RADIUS = 8 // a gift is handed over close by; a throw further off is not meant for the bot
@@ -71,7 +72,7 @@ function createBot (config, voice = null) {
   const movements = {} // companion (walking, no digging) and mining (Collect only), set on first spawn
   // The same LLM writes plans of several steps (src/plans/planner.js); without it there are none.
   const planner = llm
-    ? new Planner({ url: config.llm.url, model: config.llm.model, numCtx: config.llm.numCtx, doable: step => stepDoable(bot.registry, step) && canHunt(bot, step) })
+    ? new Planner({ url: config.llm.url, model: config.llm.model, numCtx: config.llm.numCtx, doable: step => stepDoable(bot.registry, step) && (huntProblem(bot, step) ?? true) })
     : null
   const ctx = { bot, owner: config.owner, say, movements, places, homes, deaths, plans, planner } // shared with every behavior
   const tasks = new TaskManager(ctx)
@@ -104,6 +105,7 @@ function createBot (config, voice = null) {
       attachWaterHandler(bot, { scaffold: movements.companion.scafoldingBlocks })
       attachDoorUnstick(bot) // same
       attachHazardLog(bot, { activity: () => tasks.running?.task?.action ?? tasks.running?.constructor.name ?? null })
+      attachDigLog(bot) // why digging fails: pathfinder swallows it
       attachDigTime(bot) // digging with an enchanted tool
       console.log(`Spawned on ${config.server.host}:${config.server.port} (${bot.version}) at ${bot.entity.position}`)
       say('greeting')
