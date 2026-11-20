@@ -71,7 +71,7 @@ The decision layer sits behind one interface (`decide(input, state) → actions[
 
 Behaviors are arbitrated in this order:
 
-1. **Bot safety** — flee, eat when starving, avoid lava/drowning.
+1. **Bot safety** — flee, eat when starving, avoid lava/drowning, sneak on magma.
 2. **Defending the player** — hostile mob near the player.
 3. **Current task** — the head of the task queue.
 4. **Following** — default when the queue is empty.

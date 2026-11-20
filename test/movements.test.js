@@ -448,3 +448,39 @@ test('avoiding stops, and the path shortcuts come back', () => {
   movements.avoid(null)
   assert.strictEqual(movements.exclusionAreasStep.length, 0)
 })
+
+// A dirt floor at y 63 with a strip of magma across x 0, z -magmaHalfWidth..magmaHalfWidth.
+function magmaStripBot (magmaHalfWidth) {
+  const blocks = new Map()
+  for (let x = -12; x <= 12; x++) {
+    for (let z = -12; z <= 12; z++) {
+      const magma = x === 0 && Math.abs(z) <= magmaHalfWidth
+      const block = Block.fromProperties(magma ? 'magma_block' : 'dirt', {}, 0)
+      block.position = new Vec3(x, 63, z)
+      blocks.set(`${x},63,${z}`, block)
+    }
+  }
+  return fakeBot(blocks, name => pos => {
+    const block = Block.fromProperties(name, {}, 0)
+    block.position = pos
+    return block
+  })
+}
+
+const acrossStrip = movements => complete(new AStar(new Move(-3, 64, 0, 0, 0), movements, new goals.GoalBlock(3, 64, 0), 4000))
+const onMagma = path => path.some(node => node.x === 0 && Math.abs(node.z) <= 1)
+
+test('paths walk round a patch of magma: it burns what stands on it', () => {
+  for (const movements of [new CompanionMovements(magmaStripBot(1)), new MiningMovements(magmaStripBot(1))]) {
+    const result = acrossStrip(movements)
+    assert.strictEqual(result.status, 'success')
+    assert.ok(!onMagma(result.path), 'path steps on the magma')
+  }
+  const stock = complete(new AStar(new Move(-3, 64, 0, 0, 0), new Movements(magmaStripBot(1)), new goals.GoalBlock(3, 64, 0), 4000))
+  assert.ok(onMagma(stock.path), 'stock movements walk straight over it')
+})
+
+test('with no way round, the path still crosses the magma', () => {
+  const result = acrossStrip(new CompanionMovements(magmaStripBot(12)))
+  assert.strictEqual(result.status, 'success')
+})

@@ -18,7 +18,9 @@ class Eat {
     bot.pathfinder.setGoal(null)
     bot.equip(food, 'hand')
       .then(() => { if (!this.stopped) return bot.consume() })
-      .catch(() => {}) // interrupted, or the food was gone — the selector decides again next tick
+      // the selector decides again next tick. Interrupted is fine; anything else is logged: on Nov 20
+      // the bot "ate" seven times on magma and its food bar never rose, with nothing in the logs.
+      .catch(err => { if (!this.stopped) console.log(`Eating ${food.name} failed: ${err.message}`) })
       .finally(() => { this.done = true })
   }
 

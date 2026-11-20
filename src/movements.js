@@ -10,6 +10,14 @@ const AVOID_RADIUS = 10 // round a creeper in the way: past where it sends the b
 // not so dear (over 100 a move) that a corridor with no way round has no path at all.
 const AVOID_COST = 20
 
+// Floors that burn what stands on them. Pathfinder only avoids blocks the bot stands in (fire, lava),
+// never the one under it: on Nov 20 the bot mined down onto magma in the Nether and died there.
+// src/hotFloor.js makes it sneak while it stands on one (sneaking takes no damage from magma).
+const HOT_FLOORS = ['magma_block']
+// Per move onto a hot floor: dear enough to walk round a patch, not so dear that a magma-floored
+// cave has no path at all — walking over it hurts only a little.
+const HOT_FLOOR_COST = 10
+
 // Doors and fence gates a player opens by hand (iron doors need redstone).
 function isHandOpenable (name) {
   return (name.endsWith('_door') || name.endsWith('_fence_gate')) && name !== 'iron_door'
@@ -54,6 +62,16 @@ class CompanionMovements extends Movements {
     // went on under water, where the floating bot never got (logs/stuck.log, Nov 2).
     this.water = new Set(WATER.map(name => bot.registry.blocksByName[name].id))
     for (const id of this.water) this.liquids.add(id)
+    this.hotFloors = new Set(HOT_FLOORS.map(name => bot.registry.blocksByName[name].id))
+  }
+
+  // Every move that ends standing on a hot floor costs more, so paths go round magma when they can.
+  getNeighbors (node) {
+    const moves = super.getNeighbors(node)
+    for (const move of moves) {
+      if (this.hotFloors.has(this.getBlock(move, 0, -1, 0).type)) move.cost += HOT_FLOOR_COST
+    }
+    return moves
   }
 
   // Paths keep clear of this entity, wherever it walks; null to stop. Only while there is one:
@@ -176,4 +194,4 @@ class FarmMovements extends CompanionMovements {
   }
 }
 
-module.exports = { CompanionMovements, MiningMovements, FleeMovements, FarmMovements, isHandOpenable, AVOID_RADIUS }
+module.exports = { CompanionMovements, MiningMovements, FleeMovements, FarmMovements, isHandOpenable, AVOID_RADIUS, HOT_FLOORS }

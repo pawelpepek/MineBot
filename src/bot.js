@@ -18,6 +18,7 @@ const { CompanionMovements, MiningMovements, FleeMovements } = require('./moveme
 const { fixPickaxeMaterials } = require('./blockData')
 const { attachDoorHandler } = require('./doors')
 const { attachWaterHandler } = require('./water')
+const { attachHotFloor } = require('./hotFloor')
 const { attachDoorUnstick } = require('./doorUnstick')
 const { equipBestArmor } = require('./equipment')
 const { makeSpace, tierOf, TIER } = require('./inventorySpace')
@@ -106,6 +107,7 @@ function createBot (config, voice = null) {
       // here, not earlier: its physicsTick handler must run after pathfinder's
       attachWaterHandler(bot, { scaffold: movements.companion.scafoldingBlocks })
       attachDoorUnstick(bot) // same
+      attachHotFloor(bot) // same: it sneaks only while pathfinder isn't moving the bot
       attachHazardLog(bot, { activity: () => tasks.running?.task?.action ?? tasks.running?.constructor.name ?? null })
       attachDigLog(bot) // why digging fails: pathfinder swallows it
       attachDigTime(bot) // digging with an enchanted tool
