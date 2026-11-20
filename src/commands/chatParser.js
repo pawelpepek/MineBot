@@ -2,6 +2,7 @@ const { ACTIONS } = require('../actions')
 const { RESOURCES, parseResource, parseOreGroup } = require('../resources')
 const { METALS } = require('../smelting')
 const { parseMob } = require('../mobs')
+const { smelterSlot } = require('../smelter')
 const { normalize } = require('./normalize')
 const { itemNames } = require('../itemNames')
 
@@ -11,6 +12,7 @@ const CROP_WORDS = '(plon\\w*|grzad\\w*|zboz\\w*|pszenic\\w*|marchew\\w*|marchw\
 // "zapomnij kopalnię", "usuń skrzynię": taking back a place it was shown.
 const FORGET = /\b(zapomnij|usun|skasuj)\w*\b/
 const forgets = place => new RegExp(`${FORGET.source}.*${place}`)
+const SMELTER = '\\b(hut[aeyo]|hucie|hutami)\\b' // "huta", not "piec hutniczy"
 
 // Polish keywords, matched on normalized text (lowercase, no diacritics), with optional parameters
 // (an object, or a function of the normalized text). Order matters: more specific phrases first
@@ -40,6 +42,12 @@ const PATTERNS = [
   // before COLLECT ("zbierz swoje rzeczy") and COME_HERE ("wróć po rzeczy")
   // "swoje rzeczy" alone isn't enough: "daj mi wszystkie swoje rzeczy" is GIVE
   [ACTIONS.RECOVER_ITEMS, /\b(po (swoje |moje )?rzeczy|(zbierz|podnies|wez)\w* (swoje|moje) rzeczy|odzyskaj\w*)\b/],
+  // The metal smelter (src/smelter.js): "to skrzynia na żelazo", "zapomnij skrzynię na węgiel",
+  // "zapomnij hutę"; "obsługuj hutę", "zanieś rudy do huty" — before SET_CHEST and STORE, whose
+  // words these have too.
+  [ACTIONS.SET_SMELTER, forgets(SMELTER), { clear: true }],
+  [ACTIONS.SET_SMELTER, /\b(skrzyn\w*|beczk\w*)\b.*\bna\b/, smelterChestParams],
+  [ACTIONS.SERVE_SMELTER, new RegExp(`\\b(obsluz|obsluguj|zaladuj|nakarm|uzupelnij|zanies|zawiez|dostarcz|wloz|wrzuc|odloz|zasil|napelnij)\\w*\\b.*${SMELTER}|${SMELTER}.*\\b(obsluz|obsluguj)\\w*\\b`)],
   // "tu jest twoja skrzynia", "zapomnij skrzynię"; "odłóż rzeczy do skrzyni", "schowaj wszystko"
   [ACTIONS.SET_CHEST, forgets('\\bskrzyn\\w*\\b'), { clear: true }],
   [ACTIONS.STORE, /\b(odloz|odkladaj|schowaj|wloz|wrzuc)\w*\b/, storeParams],
@@ -95,6 +103,15 @@ const PATTERNS = [
 
 const QUESTION = /\b(ile|czy|gdzie|jak\w*|ktor\w*)\b/
 const IN_CHEST = /\b(w|we|z|ze)\b( \w+)? (skrzyn\w*|beczk\w*)\b/
+
+// "To skrzynia na żelazo": which smelter chest; "zapomnij skrzynię na węgiel" forgets it. Not a
+// question ("ile masz skrzyń na żelazo?"), nor putting things into one ("włóż to do skrzyni na
+// żelazo" is STORE), nor a chest for anything else ("skrzynia na dole").
+function smelterChestParams (normalized) {
+  const slot = smelterSlot(normalized)
+  if (!slot || QUESTION.test(normalized) || /\b(odloz|odkladaj|schowaj|wloz|wrzuc)\w*\b/.test(normalized)) return null
+  return FORGET.test(normalized) ? { slot, clear: true } : { slot }
+}
 
 // What to put in the chest: everything gathered (blocks too with "wszystko"), or what it names.
 function storeParams (normalized) {

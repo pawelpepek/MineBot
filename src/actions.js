@@ -21,6 +21,9 @@ const ACTIONS = Object.freeze({
   // from the chests of a home it knows (src/homeContents.js); only the rules pick it, and plans
   TAKE_FROM_CHEST: 'TAKE_FROM_CHEST',
   SET_CHEST: 'SET_CHEST',
+  // the metal smelter the player built (src/smelter.js): showing its chests, and filling them
+  SET_SMELTER: 'SET_SMELTER',
+  SERVE_SMELTER: 'SERVE_SMELTER',
   GO_TO: 'GO_TO',
   SHOOT_BOW: 'SHOOT_BOW',
   RECOVER_ITEMS: 'RECOVER_ITEMS',

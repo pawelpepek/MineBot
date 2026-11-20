@@ -26,4 +26,4 @@ function containerIds (bot) {
   return CHESTS.map(name => bot.registry.blocksByName[name]?.id).filter(id => id !== undefined)
 }
 
-module.exports = { SetChest }
+module.exports = { SetChest, containerIds, CHEST_REACH }

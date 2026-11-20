@@ -61,6 +61,7 @@ class LlmFallback {
 const LLM_OPTIONS = {
   ...Object.fromEntries(Object.values(ACTIONS).filter(action => OPTIONS[action]).map(action => [action, OPTIONS[action]])),
   [ACTIONS.RECIPE]: 'Pytanie, jak zrobić jakiś przedmiot albo z czego się go robi; bot poda przepis z gry, command: „jak zrobić <przedmiot>”',
+  [ACTIONS.SERVE_SMELTER]: 'Zanieś rudy żelaza, miedzi i złota oraz węgiel do skrzyń huty, którą zbudował gracz (np. "obsługuj hutę", "zanieś rudy do huty"), command: „obsługuj hutę”',
   [ACTIONS.PLAN]: 'Cel, który wymaga kilku poleceń po kolei, a nie jednego (np. "zrób sobie żelazną zbroję" bez żelaza, "przygotuj się na noc", "zdobądź łuk", "zrób łóżko"); bot ułoży plan sam, command: cel słowami gracza'
 }
 const ACTION_NAMES = [...Object.keys(LLM_OPTIONS), NONE]

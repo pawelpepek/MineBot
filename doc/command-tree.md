@@ -56,7 +56,7 @@ What Basal is asked today (`src/decision/basalOptions.js`): one main question wi
 └─ UNKNOWN
 ```
 
-`RECIPE` ("jak zrobić kompostownik?") is not among Basal's options: the rules decide it before Basal is asked, and the LLM may pick it ([architecture.md](architecture.md#llm)).
+`RECIPE` ("jak zrobić kompostownik?") is not among Basal's options: the rules decide it before Basal is asked, and the LLM may pick it ([architecture.md](architecture.md#llm)). Neither are the [metal smelter](#metal-smelter)'s `SET_SMELTER` and `SERVE_SMELTER`: the rules decide them first, and the LLM may pick `SERVE_SMELTER`. Basal would read "to skrzynia na żelazo" as `SET_CHEST`, and everything the bot brings home would then go into a furnace. Adding them to Basal's question would need measuring first.
 
 A new command gets its own option in the main question. It joins a group only if Basal keeps confusing it with that group's commands — measure that on the logged utterances first, as the measurements in [Rules](#rules) were.
 
@@ -93,9 +93,15 @@ The original plan of categories and leaves (what is built and asked today is in 
 | `FOOD` | `EAT`, `GIVE_FOOD`, `FIND_FOOD`, `HARVEST` (ripe crops on farmland, replanted) |
 | `MINING` | `COLLECT(resource, count)`, `MINE_DOWN` |
 | `INVENTORY` | `PICK_UP`, `GIVE(resource)`, `REPORT_INVENTORY`, `EQUIP_BEST`, `DROP_ITEMS`, `LOOT_CHESTS` |
-| `CRAFTING` | `CRAFT(item, count)`, `SMELT`, `PLACE` |
+| `CRAFTING` | `CRAFT(item, count)`, `SMELT`, `PLACE`, `SET_SMELTER(slot)`, `SERVE_SMELTER` ([metal smelter](#metal-smelter)) |
 | `TALK` | `JOKE`, `STATUS`, `GREETING` |
 | `UNKNOWN` | → LLM |
+
+### Metal smelter
+
+A smelter the player builds and the bot only feeds (`src/smelter.js`). There is a chest over each of three blast furnaces, one for iron, copper and gold. A hopper under each chest feeds its furnace from the top. Behind the furnaces, one coal chest feeds a row of hoppers, which pass the coal along to hoppers in the furnaces' backs. Hoppers under the furnaces carry the ingots to a double chest. The player shows each chest once, standing at it: "to skrzynia na żelazo" (na miedź, na złoto, na węgiel) → `SET_SMELTER(slot)`, kept in `data/places.json` as `smelter_<slot>`. "Zapomnij skrzynię na węgiel" forgets one chest, "zapomnij hutę" forgets all of them. A chest that was the bot's own chest stops being its own: it would empty its pockets into a furnace.
+
+"Obsługuj hutę" → `SERVE_SMELTER`. The bot first takes what it lacks from the chests of the home it is near, never from the smelter's own chests: raw ores up to four stacks, and coal for them. Then it puts raw ores and ore blocks into their chests. Into the coal chest it puts only what the ores waiting in the chests still need (8 per coal, less what is already there), and says how much coal is missing. It never opens a furnace. A hopper takes the ingots out, and the furnace keeps the experience until a player takes an ingot from it or breaks it (Java). This is how the player gets the experience: with a lever on the hopper under a furnace, the ingots stay in the furnace for the player to take. Blast furnaces smelt twice as fast for the same coal per item.
 
 ## Parameters
 

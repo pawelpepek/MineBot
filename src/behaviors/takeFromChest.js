@@ -35,23 +35,8 @@ class TakeFromChest extends ContainerJob {
     say('tookFromChest', taken, this.what())
   }
 
-  async takeFrom (chest, names, wanted) {
-    const { bot, homes } = this.ctx
-    await this.goNear(chest)
-    if (this.stopped) return 0
-    const block = bot.blockAt(new Vec3(chest.x, chest.y, chest.z))
-    if (!block || !CHESTS.includes(block.name)) return 0
-    const window = this.window = await bot.openContainer(block)
-    let taken = 0
-    for (const { name, count } of stacksOf(window.containerItems())) {
-      if (!names.has(name) || taken >= wanted) continue
-      const amount = Math.min(count, wanted - taken)
-      await window.withdraw(bot.registry.itemsByName[name].id, null, amount)
-      taken += amount
-    }
-    homes.noteChest(chest, stacksOf(window.containerItems()))
-    this.close()
-    return taken
+  takeFrom (chest, names, wanted) {
+    return withdrawFrom(this, chest, names, wanted)
   }
 
   names () {
@@ -70,4 +55,25 @@ class TakeFromChest extends ContainerJob {
   }
 }
 
-module.exports = { TakeFromChest }
+// For a ContainerJob: walks to a chest of a home (an entry of homes.json), takes up to `wanted` of
+// the items named in `names` (a Set) and notes what is left in it. → how many it took.
+async function withdrawFrom (job, chest, names, wanted) {
+  const { bot, homes } = job.ctx
+  await job.goNear(chest)
+  if (job.stopped) return 0
+  const block = bot.blockAt(new Vec3(chest.x, chest.y, chest.z))
+  if (!block || !CHESTS.includes(block.name)) return 0
+  const window = job.window = await bot.openContainer(block)
+  let taken = 0
+  for (const { name, count } of stacksOf(window.containerItems())) {
+    if (!names.has(name) || taken >= wanted) continue
+    const amount = Math.min(count, wanted - taken)
+    await window.withdraw(bot.registry.itemsByName[name].id, null, amount)
+    taken += amount
+  }
+  homes.noteChest(chest, stacksOf(window.containerItems()))
+  job.close()
+  return taken
+}
+
+module.exports = { TakeFromChest, withdrawFrom }

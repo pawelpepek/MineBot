@@ -75,6 +75,8 @@ function describeTask (task, target) {
     case ACTIONS.GO_TO: return 'Idę tam, gdzie pokazałeś.'
     case ACTIONS.SHOOT_BOW: return target ? `Strzelam z łuku: ${mobName(target)}.` : 'Strzelam z łuku.'
     case ACTIONS.SET_CHEST: return 'Zapamiętuję skrzynię.'
+    case ACTIONS.SET_SMELTER: return 'Zapamiętuję skrzynię huty.'
+    case ACTIONS.SERVE_SMELTER: return 'Zanoszę rudy i węgiel do huty.'
     case ACTIONS.RECOVER_ITEMS: return 'Wracam po swoje rzeczy.'
     case ACTIONS.LOOT_CHESTS: {
       if (task.loot?.returning) return 'Wracam z wyprawy po skarby.'
