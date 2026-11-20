@@ -79,3 +79,12 @@ test('dying, or respawning without standing in a portal, remembers nothing', () 
   moveTo('minecraft:the_nether', new Vec3(12.5, 70, 0.5))
   assert.deepStrictEqual(pairs.pairs, [])
 })
+
+test('with a target on the far side, the portal with the shortest walk in all wins', () => {
+  const pairs = new PortalPairs(null)
+  pairs.add({ dimension: 'overworld', position: new Vec3(10, 64, 0) }, { dimension: 'the_nether', position: new Vec3(400, 70, 400) })
+  pairs.add({ dimension: 'overworld', position: new Vec3(-500, 70, 200) }, { dimension: 'the_nether', position: new Vec3(-60, 50, 40) })
+  const from = new Vec3(0, 64, 0)
+  assert.deepStrictEqual(pairs.nearest('overworld', from, 'the_nether').position, new Vec3(10, 64, 0))
+  assert.deepStrictEqual(pairs.nearest('overworld', from, 'the_nether', new Vec3(-80, 37, 50)).position, new Vec3(-500, 70, 200))
+})

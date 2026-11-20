@@ -33,13 +33,16 @@ class PortalPairs {
   }
 
   // The remembered portal nearest to `position` in `dimension` that leads to `to`:
-  // { position, exit: { position, dimension } } or null.
-  nearest (dimension, position, to) {
+  // { position, exit: { position, dimension } } or null. With `target` (a place in `to`), the one
+  // with the shortest walk in all — to the portal, then from its exit to the target: portals a few
+  // hundred blocks apart in the overworld come out close together in the Nether, and the wrong one
+  // leaves a long walk on the dangerous side.
+  nearest (dimension, position, to, target = null) {
     let best = null
     for (const pair of this.pairs) {
       if (!pair[dimension] || !pair[to]) continue
       const entry = toVec(pair[dimension])
-      const distance = entry.distanceTo(position)
+      const distance = entry.distanceTo(position) + (target ? toVec(pair[to]).distanceTo(target) : 0)
       if (!best || distance < best.distance) best = { distance, position: entry, exit: { position: toVec(pair[to]), dimension: to } }
     }
     return best && { position: best.position, exit: best.exit }

@@ -1,6 +1,7 @@
 const { goals } = require('mineflayer-pathfinder')
 const { isDroppedItem } = require('../world')
 const { botDimension } = require('../ownerLocator')
+const { portalJoins, findPortal } = require('../portals')
 const { isSubmerged } = require('../water')
 const { Job, WALK_ATTEMPTS } = require('./job')
 const { sleep } = require('../delay')
@@ -21,6 +22,9 @@ const POLL_MS = 200
 // Fleeing or eating on the way stops it and the task manager starts it again later: that is a
 // pause, not a failure. In game every flee made it say "Nie mogę dojść…", then "Idę po swoje
 // rzeczy" again, a dozen times in two minutes (Oct 31). Spots done and items picked live on the task.
+// A death in the other dimension (overworld ↔ Nether) is reached through a nether portal: the
+// remembered one with the shortest walk in all (src/portalMemory.js), else one in sight. On Nov 20
+// it died in the Nether right after crossing a portal it remembered, and said "tam nie dojdę".
 class RecoverItems extends Job {
   constructor (ctx) {
     super(ctx)
@@ -44,10 +48,11 @@ class RecoverItems extends Job {
     const { bot, say, deaths } = this.ctx
     const spots = deaths?.all() ?? []
     if (spots.length === 0) return say(this.ctx.lastDeath?.lost ? 'itemsLost' : 'noDeathSpot')
-    const here = spots.filter(spot => spot.dimension === botDimension(bot))
-    if (here.length === 0) return say('deathElsewhere')
-
     const task = this.task ?? {}
+    const inThisDimension = () => spots.filter(spot => spot.dimension === botDimension(bot))
+    if (inThisDimension().length === 0 && !await this.crossToDeaths(spots, task)) return
+    const here = inThisDimension()
+
     this.picked = task.picked ?? 0
     if (!task.announced) say('goingForItems')
     task.announced = true
@@ -64,6 +69,24 @@ class RecoverItems extends Job {
     }
     bot.pathfinder.setGoal(null)
     say(this.picked > 0 ? 'recovered' : 'recoveredNothing', this.picked)
+  }
+
+  // Through a portal to the dimension of the newest death a nether portal leads to. → true there.
+  async crossToDeaths (spots, task) {
+    const { bot, portals, say } = this.ctx
+    const here = botDimension(bot)
+    const spot = spots.find(s => portalJoins(here, s.dimension))
+    const remembered = spot ? portals?.nearest(here, bot.entity.position, spot.dimension, spot.position)?.position : null
+    const portal = remembered ?? (spot ? findPortal(bot)?.position : null)
+    if (!portal) {
+      say('deathElsewhere')
+      return false
+    }
+    if (!task.announced) say('itemsThroughPortal', portal)
+    task.announced = true
+    if (await this.throughPortal(portal, spot.dimension)) return true
+    if (!this.stopped) say('cantReachPortal', portal) // the spot is kept: another portal may do later
+    return false
   }
 
   async sweep (center) {

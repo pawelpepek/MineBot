@@ -7,6 +7,7 @@ const path = require('node:path')
 const { Vec3 } = require('vec3')
 const { RecoverItems } = require('../src/behaviors/recoverItems')
 const { recordDeath, DeathSpots } = require('../src/deathSpot')
+const { PortalPairs } = require('../src/portalMemory')
 
 const DEATH_SPOT = new Vec3(100, 40, 100)
 
@@ -14,23 +15,34 @@ function item (id, x, y, z) {
   return { id, name: 'item', position: new Vec3(x, y, z), isValid: true }
 }
 
-// The pathfinder walks anywhere it's asked to; following an item picks it up.
-function fakeBot ({ items = [], reachable = true, dimension = 'minecraft:overworld' } = {}) {
+// The pathfinder walks anywhere it's asked to; following an item picks it up. Standing in one of
+// `portals` (lit nether portal blocks) moves the bot to the other dimension at once.
+function fakeBot ({ items = [], reachable = true, dimension = 'minecraft:overworld', portals = [] } = {}) {
   const bot = new EventEmitter()
   const entity = { position: new Vec3(0, 64, 0) }
+  const isPortal = pos => portals.some(p => p.equals(new Vec3(pos.x, pos.y, pos.z).floored()))
   Object.assign(bot, {
     entity,
     game: { dimension, minY: -64 },
+    registry: { blocksByName: { nether_portal: { id: 1 } } },
     entities: Object.fromEntries(items.map(i => [i.id, i])),
     // a flooded cave: water at y 30–34 under a stone ceiling, for x ≥ 200
-    blockAt: pos => pos.x >= 200 && pos.y >= 30 && pos.y <= 35
-      ? (pos.y === 35 ? { name: 'stone', boundingBox: 'block' } : { name: 'water', boundingBox: 'empty' })
-      : { name: 'air', boundingBox: 'empty' },
+    blockAt: pos => isPortal(pos)
+      ? { name: 'nether_portal', boundingBox: 'empty' }
+      : pos.x >= 200 && pos.y >= 30 && pos.y <= 35
+        ? (pos.y === 35 ? { name: 'stone', boundingBox: 'block' } : { name: 'water', boundingBox: 'empty' })
+        : { name: 'air', boundingBox: 'empty' },
+    // the nearest portal block in sight
+    findBlock: () => portals.length ? { position: portals[0] } : null,
     goals: [],
     pathfinder: {
       async goto (goal) {
         if (!reachable) throw new Error('No path')
         entity.position = new Vec3(goal.x, goal.y, goal.z)
+        if (isPortal(entity.position)) {
+          bot.game.dimension = bot.game.dimension === 'minecraft:overworld' ? 'minecraft:the_nether' : 'minecraft:overworld'
+          entity.position = new Vec3(0, 64, 0)
+        }
       },
       setGoal (goal) {
         bot.goals.push(goal)
@@ -48,11 +60,12 @@ function fakeBot ({ items = [], reachable = true, dimension = 'minecraft:overwor
 }
 
 // spots: the deaths it remembers, oldest first (each one added on top, as when it dies).
-function run (bot, spots = [], { lastDeath = null, task = null, stopAfter = null } = {}) {
+function run (bot, spots = [], { lastDeath = null, task = null, stopAfter = null, portals = new PortalPairs(null) } = {}) {
   const said = []
   const deaths = new DeathSpots(null)
   for (const spot of spots) deaths.add(spot)
-  const ctx = { bot, deaths, lastDeath, say: (key, ...args) => said.push([key, ...args]) }
+  const movements = { companion: { enterPortals: false } }
+  const ctx = { bot, deaths, lastDeath, portals, movements, say: (key, ...args) => said.push([key, ...args]) }
   const behavior = new RecoverItems(ctx)
   behavior.task = task
   behavior.start()
@@ -61,7 +74,7 @@ function run (bot, spots = [], { lastDeath = null, task = null, stopAfter = null
     const check = setInterval(() => {
       if (!behavior.done) return
       clearInterval(check)
-      resolve({ said, ctx, bot, deaths })
+      resolve({ said, ctx, bot, deaths, portals, movements })
     }, 5)
   })
 }
@@ -186,4 +199,53 @@ test('death spots survive a restart, at most three, and a lost death adds none',
   } finally {
     fs.rmSync(file, { force: true })
   }
+})
+
+// Both ends of a portal pair, as src/portalMemory.js keeps them.
+function rememberPortal (portals, overworld, nether) {
+  portals.add({ dimension: 'overworld', position: overworld }, { dimension: 'the_nether', position: nether })
+}
+
+const netherDeath = { position: new Vec3(-82, 37, 53), dimension: 'the_nether', lost: false }
+
+test('a death in the Nether: it goes through a portal it remembers and picks up its things there', async () => {
+  // Nov 20: it died in the Nether right after crossing this portal, and said it could not get there.
+  const overworldEnd = new Vec3(-525, 72, 228)
+  const portals = new PortalPairs(null)
+  rememberPortal(portals, overworldEnd, new Vec3(-62, 50, 39))
+  const bot = fakeBot({ portals: [overworldEnd], items: [item(1, -81, 37, 53)] })
+  const { said, deaths, movements } = await run(bot, [netherDeath], { portals })
+  assert.deepStrictEqual(said, [['itemsThroughPortal', overworldEnd], ['recovered', 1]])
+  assert.strictEqual(bot.game.dimension, 'minecraft:the_nether')
+  assert.deepStrictEqual(deaths.all(), [])
+  assert.strictEqual(movements.companion.enterPortals, false, 'paths go round portals again')
+})
+
+test('of the portals it remembers, it takes the one with the shortest walk in all', async () => {
+  const near = new Vec3(10, 64, 0) // close to the bot, but comes out far from the death spot
+  const right = new Vec3(-525, 72, 228)
+  const portals = new PortalPairs(null)
+  rememberPortal(portals, right, new Vec3(-62, 50, 39))
+  rememberPortal(portals, near, new Vec3(400, 70, 400))
+  const bot = fakeBot({ portals: [near, right] })
+  const { said } = await run(bot, [netherDeath], { portals })
+  assert.deepStrictEqual(said[0], ['itemsThroughPortal', right])
+})
+
+test('with none remembered, it takes a portal in sight', async () => {
+  const portal = new Vec3(5, 64, 5)
+  const { said, bot } = await run(fakeBot({ portals: [portal] }), [netherDeath])
+  assert.deepStrictEqual(said, [['itemsThroughPortal', portal], ['recoveredNothing', 0]])
+  assert.strictEqual(bot.game.dimension, 'minecraft:the_nether')
+})
+
+test('a remembered portal that is gone is forgotten, and the spot kept for another time', async () => {
+  const at = new Vec3(-525, 72, 228)
+  const portals = new PortalPairs(null)
+  rememberPortal(portals, at, new Vec3(-62, 50, 39)) // broken: no portal block there now
+  const { said, deaths, movements } = await run(fakeBot({ reachable: false }), [netherDeath], { portals })
+  assert.deepStrictEqual(said, [['itemsThroughPortal', at], ['cantReachPortal', at]])
+  assert.strictEqual(portals.pairs.length, 0)
+  assert.strictEqual(deaths.all().length, 1)
+  assert.strictEqual(movements.companion.enterPortals, false)
 })
