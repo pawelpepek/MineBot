@@ -1,6 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert')
 const { once } = require('node:events')
+const net = require('node:net')
 const WebSocket = require('ws')
 const { createVoiceLink } = require('../src/voiceLink')
 
@@ -81,6 +82,34 @@ test('the start and drop of speech go to the recognizer, so it can warm its GPU'
   player.close()
   link.close()
 })
+
+// What a client that isn't a browser can send: "//" is no URL at all, and `new URL` throws on it.
+async function sendMalformedUpgrade (port) {
+  const socket = net.connect(port, '127.0.0.1')
+  await once(socket, 'connect')
+  socket.write('GET // HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n' +
+    'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n')
+  await new Promise(resolve => setTimeout(resolve, 30))
+  socket.destroy()
+}
+
+for (const [name, options, query] of [
+  ['with a token', { remote: true, token: 'secret' }, '/?token=secret'],
+  ['without one', {}, '']
+]) {
+  test(`a malformed request doesn't bring the link down, ${name}`, async () => {
+    const link = createVoiceLink({ port: 0, ...options })
+    await once(link.server, 'listening')
+    const { port } = link.server.address()
+
+    await sendMalformedUpgrade(port)
+
+    const friend = new WebSocket(`ws://127.0.0.1:${port}${query}`)
+    await once(friend, 'open')
+    friend.close()
+    link.close()
+  })
+}
 
 test('on the LAN the token is required', async () => {
   assert.throws(() => createVoiceLink({ port: 0, remote: true }), /voice.token/)

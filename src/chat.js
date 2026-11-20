@@ -3,6 +3,18 @@ const { categoryOf } = require('./itemCategories')
 const { polishName } = require('./itemNames')
 
 const REPEAT_MS = 5000
+const CHAT_LIMIT = 256
+
+// What the bot says is plain chat, however it was put together. mineflayer sends every line of a
+// text, and every CHAT_LIMIT characters of a line, as a message of its own, and one starting with
+// "/" goes out as a command: the bot is op, and the text can hold what an LLM wrote (a plan's steps).
+function chatLine (text) {
+  let line = text.replace(/\s+/g, ' ').trim()
+  for (let i = 0; i < line.length; i += CHAT_LIMIT) {
+    if (line[i] === '/') line = `${line.slice(0, i)} ${line.slice(i)}`
+  }
+  return line
+}
 
 // Returns say(key, ...args): sends messages[key] to game chat (and to onSay, e.g. the voice link),
 // at most once per REPEAT_MS per key, so repeated situations (an owner out of sight, a stream of mobs)
@@ -12,7 +24,7 @@ function createSay (bot, onSay = () => {}) {
   return function say (key, ...args) {
     const message = messages[key]
     if (message === undefined) throw new Error(`Unknown message ${key}`)
-    const text = typeof message === 'function' ? message(...args) : message
+    const text = chatLine(typeof message === 'function' ? message(...args) : message)
     // only the same words are held back: "Mam 9 sztuk żelaza." and then "Nie mam złota." both get said
     const now = Date.now()
     if (now - (lastSent.get(text) ?? 0) < REPEAT_MS) return
@@ -37,7 +49,6 @@ function tellHeard (bot, owner, text, understood, decision = null) {
   bot.chat(`/tellraw ${owner} ${JSON.stringify(message)}`)
 }
 
-const CHAT_LIMIT = 256
 const CATEGORY_COLORS = { gear: 'aqua', valuable: 'gold', food: 'green', common: 'gray', junk: 'dark_gray', other: 'white' }
 const LEGEND = [['sprzęt', 'gear'], ['cenne', 'valuable'], ['jedzenie', 'food'], ['bloki', 'common']]
 

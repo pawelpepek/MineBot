@@ -156,7 +156,7 @@ class HuntForDrops extends Job {
       }
       await pause()
     }
-    bot.pathfinder.setGoal(null)
+    if (!this.stopped) bot.pathfinder.setGoal(null) // once stopped, the goal is the next behavior's
   }
 
   // Dearer water for the walking movements while it searches; back to normal in cleanUp.

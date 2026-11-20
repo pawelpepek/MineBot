@@ -100,7 +100,7 @@ class RecoverItems extends Job {
     while (!this.stopped && !this.giveUpItem && item.isValid && Date.now() < until) {
       await sleep(POLL_MS)
     }
-    if (this.giveUpItem) bot.pathfinder.setGoal(null) // the water handler gets it out; the next item is chosen after
+    if (this.giveUpItem && !this.stopped) bot.pathfinder.setGoal(null) // the water handler gets it out; the next item is chosen after
   }
 
   cleanUp () {

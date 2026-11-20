@@ -71,6 +71,38 @@ test('stop lets go of the goal and cleans up', () => {
   assert.deepStrictEqual(ctx.goals, [null])
 })
 
+test('a stopped job doesn\'t clean up again when its run ends: the next behavior has started by then', async () => {
+  let finish
+  let cleaned = 0
+  class Slow extends Job {
+    run () { return new Promise(resolve => { finish = resolve }) }
+    cleanUp () { cleaned++ }
+  }
+  const job = new Slow(context())
+  job.start()
+  job.stop()
+  assert.strictEqual(cleaned, 1)
+  finish()
+  await settle(job)
+  assert.ok(job.done)
+  assert.strictEqual(cleaned, 1)
+})
+
+test('a window a stopped container job was still opening gets closed', async () => {
+  let finish
+  class Opening extends ContainerJob {
+    run () { return new Promise(resolve => { finish = resolve }) }
+  }
+  const job = new Opening(context())
+  job.start()
+  job.stop()
+  const late = job.window = { close () { this.closed = true } }
+  finish()
+  await settle(job)
+  assert.ok(late.closed)
+  assert.strictEqual(job.window, null)
+})
+
 test('goNear throws when the walk fails; walkTo answers false and says why', async () => {
   const at = { x: 1, y: 64, z: 2 }
   await assert.rejects(new Job(context(1)).goNear(at), /no path/)

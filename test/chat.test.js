@@ -64,6 +64,31 @@ test('the legend names the colours', () => {
   assert.match(legendCommand('Owner'), /sprzęt.*cenne.*jedzenie.*bloki/)
 })
 
+// As mineflayer sends a text: each line, and each 256 characters of a line, as a message of its own.
+function chatPackets (text) {
+  return text.split('\n').flatMap(line => line.match(/[\s\S]{1,256}/g) ?? [])
+}
+
+test('a line break in an LLM\'s plan step cannot send a command of its own', () => {
+  const bot = fakeBot()
+  createSay(bot)('planStep', 1, 1, 1, 'zbierz 16 drewna\n/op Mallory')
+  assert.deepStrictEqual(bot.sent, ['Plan 1, krok 1 z 1: zbierz 16 drewna /op Mallory.'])
+  assert.ok(chatPackets(bot.sent[0]).every(packet => !packet.startsWith('/')))
+})
+
+test('a long message cannot be split so that a piece starts with a slash', () => {
+  const bot = fakeBot()
+  createSay(bot)('llmReply', `${'a'.repeat(256)}/op Mallory ${'b'.repeat(243)}/op Mallory`)
+  assert.ok(chatPackets(bot.sent[0]).length >= 2)
+  assert.ok(chatPackets(bot.sent[0]).every(packet => !packet.startsWith('/')), bot.sent[0])
+})
+
+test('a message starting with a slash is not sent as a command', () => {
+  const bot = fakeBot()
+  createSay(bot)('status', '/op Mallory')
+  assert.ok(!bot.sent[0].startsWith('/'))
+})
+
 test('the same words are not repeated within seconds, different answers are', () => {
   const bot = fakeBot()
   const say = createSay(bot)

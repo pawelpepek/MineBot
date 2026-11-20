@@ -5,8 +5,11 @@ const WALK_ATTEMPTS = 3 // long walks can fail half-way; plan again from where i
 
 // The common shape of a behavior that does one piece of work and finishes: start() runs the async
 // run() of the subclass, reports what went wrong (onFailure), and sets `done`; stop() sets `stopped`,
-// which run() checks between its steps, and lets go of the pathfinder goal. cleanUp() runs on both
-// ways out, so after a stop it runs twice.
+// which run() checks between its steps, and lets go of the pathfinder goal. cleanUp() runs once, at
+// stop() or when run() ends by itself. After a stop run() is still on its way out while the next
+// behavior has started: it must not touch what that one uses (pathfinder, movements, ctx), and what
+// it took on the way out goes in cleanUpLate(). A second cleanUp() there turned a flight back into
+// a walk that digs, and wiped the next collect's target.
 class Job {
   constructor (ctx, params = {}) {
     this.ctx = ctx
@@ -19,7 +22,8 @@ class Job {
     this.run()
       .catch(err => this.onFailure(err))
       .finally(() => {
-        this.cleanUp()
+        if (this.stopped) this.cleanUpLate()
+        else this.cleanUp()
         this.done = true
       })
   }
@@ -27,6 +31,8 @@ class Job {
   async run () {}
 
   cleanUp () {}
+
+  cleanUpLate () {}
 
   onFailure (err) {
     console.log(`${this.constructor.name} failed: ${err.message}`)
@@ -73,6 +79,11 @@ class ContainerJob extends Job {
   }
 
   cleanUp () {
+    this.close()
+  }
+
+  // A window that was still opening when the job was stopped.
+  cleanUpLate () {
     this.close()
   }
 }

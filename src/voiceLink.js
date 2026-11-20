@@ -1,4 +1,5 @@
 const { WebSocketServer } = require('ws')
+const { queryOf } = require('./wsQuery')
 
 // WebSocket link to the voice service (voice/voice_service.py), see doc/voice.md.
 //   voice → bot: { type: 'utterance', text, mode } recognized speech; mode 'always' or 'push-to-talk'
@@ -14,12 +15,11 @@ const { WebSocketServer } = require('ws')
 function createVoiceLink ({ port, remote = false, token = null }) {
   if (remote && !token) throw new Error('config.json: voice.token is required when voice.remote is true.')
   const host = remote ? '0.0.0.0' : '127.0.0.1'
-  const params = req => new URL(req.url, 'ws://link').searchParams
   const server = new WebSocketServer({
     host,
     port,
     maxPayload: 4 * 1024 * 1024, // ~60 s of 16 kHz speech in base64
-    verifyClient: ({ req }) => !token || params(req).get('token') === token
+    verifyClient: ({ req }) => !token || queryOf(req).get('token') === token
   })
   let onUtterance = () => {}
   let recognizer = null
@@ -27,7 +27,7 @@ function createVoiceLink ({ port, remote = false, token = null }) {
   server.on('listening', () => console.log(`Voice link listening on ws://${host}:${server.address().port}`))
   server.on('error', err => console.log(`Voice link error: ${err.message}`))
   server.on('connection', (socket, req) => {
-    const role = params(req).get('role') === 'recognizer' ? 'recognizer' : 'voice service'
+    const role = queryOf(req).get('role') === 'recognizer' ? 'recognizer' : 'voice service'
     if (role === 'recognizer') recognizer = socket
     socket.role = role
     console.log(`${role === 'recognizer' ? 'Recognizer' : 'Voice service'} connected from ${req.socket.remoteAddress}`)

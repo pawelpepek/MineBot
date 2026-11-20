@@ -137,6 +137,7 @@ class Collect extends Job {
         this.walking = false
       }
     }
+    if (this.stopped) return
     this.ctx.collecting = resource.drops // making space never drops what is being collected
     const forTier = Math.max(...[...resource.drops].map(tierOf))
 
@@ -153,6 +154,7 @@ class Collect extends Job {
         // room for stone may cost junk, not blocks or gear; room for ore or logs may cost more
         const dropped = await makeSpace(bot, { owner: this.ctx.owner, keep: resource.drops, forTier })
         if (dropped.length > 0) say('droppingJunk')
+        if (this.stopped) return
       }
       if (bot.inventory.emptySlotCount() === 0) return say('noRoomFor', resource.label)
 
@@ -270,7 +272,7 @@ class Collect extends Job {
     } finally {
       nested.removeListeners()
       this.nested = null
-      this.ctx.bot.pathfinder.setMovements(this.ctx.movements.mining)
+      if (!this.stopped) this.ctx.bot.pathfinder.setMovements(this.ctx.movements.mining)
     }
   }
 

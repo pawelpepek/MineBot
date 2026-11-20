@@ -77,6 +77,34 @@ test('collects the requested amount, then switches back to no-dig movements', as
   assert.strictEqual(bot.movementsSet.at(-1), 'companion')
 })
 
+test('a collect stopped mid-block leaves alone what the behavior after it has set up', { timeout: 3000 }, async () => {
+  const bot = woodBot()
+  let blockDone
+  const onItsWay = new Promise(resolve => {
+    bot.collectBlock.collect = () => {
+      resolve()
+      return new Promise(resolve => { blockDone = resolve })
+    }
+  })
+  const movements = { companion: 'companion', flee: 'flee', mining: { allowedTargets: new Set() } }
+  const ctx = { bot, say () {}, movements }
+  const interrupted = new Collect(ctx, { params: { resource: 'wood', count: 3 } })
+  interrupted.start()
+  await onItsWay
+
+  // what the task manager does in one tick: stops it and starts what comes next
+  interrupted.stop()
+  bot.pathfinder.setMovements(movements.flee)
+  ctx.collecting = new Set(['the next collect\'s item'])
+  movements.mining.allowedTargets = new Set(['the next collect\'s block'])
+
+  blockDone()
+  while (!interrupted.done) await new Promise(resolve => setImmediate(resolve))
+  assert.strictEqual(bot.movementsSet.at(-1), 'flee')
+  assert.deepStrictEqual([...ctx.collecting], ['the next collect\'s item'])
+  assert.deepStrictEqual([...movements.mining.allowedTargets], ['the next collect\'s block'])
+})
+
 test('a block collectblock quietly leaves alone is skipped, not retried forever', { timeout: 3000 }, async () => {
   // The first in-game "kop kamień" spun on one such block until Node ran out of memory.
   const bot = woodBot()

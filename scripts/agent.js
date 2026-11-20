@@ -16,6 +16,7 @@ const path = require('path')
 const { WebSocketServer } = require('ws')
 const { readRawConfig, DEFAULTS } = require('../src/config')
 const { findMachine, portOf, DEFAULT_BASAL_PORT, DEFAULT_LLM_PORT } = require('../src/topology')
+const { queryOf } = require('../src/wsQuery')
 
 const ROOT = path.join(__dirname, '..')
 const DEFAULT_AGENT_PORT = 8766
@@ -53,7 +54,7 @@ function serve () {
   const { port, token } = agentSettings()
   const server = new WebSocketServer({
     port,
-    verifyClient: ({ req }) => new URL(req.url, 'ws://agent').searchParams.get('token') === token
+    verifyClient: ({ req }) => queryOf(req).get('token') === token
   })
   let busy = false
 
