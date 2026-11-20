@@ -10,9 +10,11 @@ const { applyTopology, servicesFor, findMachine, machineName } = require('../src
 const { withoutSecrets } = require('./agentAuth')
 const { AgentClient } = require('./agentClient')
 const { ServiceHost } = require('./serviceHost')
+const { watchGpu } = require('./gpuMonitor')
 const { SERVICES, machineOf, withTopology, applyChanges, settingsOf, relevantConfig, formatConfig } = require('./panelSettings')
 
 const RETRY_MS = 15000
+const GPU_HISTORY_MS = 5 * 60 * 1000
 const MAX_LOG = 2000
 // Changing these restarts a running voice service at once: switching the microphone should just work.
 const VOICE_LIVE = ['voice.inputDevice', 'voice.mode', 'voice.pushToTalkKey', 'voice.vadThreshold', 'voice.headphones']
@@ -24,12 +26,15 @@ function localAddresses () {
 }
 
 class PanelController {
-  // onChange() after any state change; onLog(entry) for every output line.
-  constructor ({ configPath, logPath, onChange = () => {}, onLog = () => {} }) {
+  // onChange() after any state change; onLog(entry) for every output line; onGpu(machine, gpu) for
+  // every GPU reading (gpu: { index, name, memoryTotal, time, load, memoryUsed, temperature } or { error }).
+  constructor ({ configPath, logPath, onChange = () => {}, onLog = () => {}, onGpu = () => {} }) {
     this.configPath = configPath
     this.onChange = onChange
     this.onLog = onLog
+    this.onGpu = onGpu
     this.logs = []
+    this.gpu = {} // machine id → { error, gpus: { index → { name, memoryTotal, samples } } }
     this.states = {} // machine id → service → { state, detail }
     this.startedWith = {} // service → the relevant config it was started with
     this.remotes = {} // machine id → { client, status, error, settings, pending, retry }
@@ -42,7 +47,31 @@ class PanelController {
       onLine: (name, line) => this.log(`${this.machineLabel(this.here)}/${name}`, line),
       onState: (name, state, detail) => this.setState(this.here, name, state, detail)
     })
+    this.stopGpu = watchGpu(sample => this.recordGpu(this.here, sample), { onError: error => this.recordGpu(this.here, { error }) })
     this.syncMachines()
+  }
+
+  // --- GPU ------------------------------------------------------------------------------
+
+  // A reading from this PC or an agent: kept for the last GPU_HISTORY_MS, for the page's chart.
+  recordGpu (machine, sample) {
+    const entry = this.gpu[machine] || (this.gpu[machine] = { error: null, gpus: {} })
+    if (sample.error) {
+      entry.error = sample.error
+      return this.onGpu(machine, { error: sample.error })
+    }
+    entry.error = null
+    const { index, name, memoryTotal, time, load, memoryUsed, temperature } = sample
+    const gpu = entry.gpus[index] || (entry.gpus[index] = { name, memoryTotal, samples: [] })
+    Object.assign(gpu, { name, memoryTotal })
+    gpu.samples.push({ time, load, memoryUsed, temperature })
+    while (gpu.samples.length && gpu.samples[0].time < time - GPU_HISTORY_MS) gpu.samples.shift()
+    this.onGpu(machine, { index, name, memoryTotal, time, load, memoryUsed, temperature })
+  }
+
+  // Everything kept, for a page that just opened.
+  gpuHistory () {
+    return Object.fromEntries(Object.entries(this.gpu).map(([id, entry]) => [id, { name: this.machineLabel(id), ...entry }]))
   }
 
   // --- config.json ------------------------------------------------------------------
@@ -151,6 +180,7 @@ class PanelController {
     const remote = this.remotes[id]
     if (message.type === 'log') this.log(`${this.machineLabel(id)}/${message.name}`, message.line)
     else if (message.type === 'state') this.setState(id, message.name, message.state, message.detail)
+    else if (message.type === 'gpu') this.recordGpu(id, message.error ? { error: message.error } : message.sample)
     else if (message.type === 'done' || message.type === 'failed') {
       const pending = remote.pending.get(message.id)
       if (!pending) return
@@ -322,6 +352,7 @@ class PanelController {
   // Stops this PC's services and disconnects the agents, which stop theirs.
   shutdown () {
     this.closing = true
+    this.stopGpu()
     this.host.close()
     for (const remote of Object.values(this.remotes)) {
       clearTimeout(remote.retry)

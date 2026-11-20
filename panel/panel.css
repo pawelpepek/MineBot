@@ -20,6 +20,9 @@
   --stale-bg: #efe7fa;
   --log-bg: #1b1f1d;
   --log-text: #d7ddd8;
+  --series-1: #2a78d6; /* GPU load; validated with series-2 (dataviz validate_palette.js) */
+  --series-2: #eb6834; /* VRAM */
+  --grid: #e8e5de;
   --radius: 10px;
   font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   font-size: 14px;
@@ -46,6 +49,9 @@
     --stale: #c3a4f0;
     --stale-bg: #30254a;
     --log-bg: #101211;
+    --series-1: #3987e5;
+    --series-2: #d95926;
+    --grid: #2c322f;
   }
 }
 
@@ -135,13 +141,14 @@ main {
   margin: 0 auto;
 }
 .services-card { grid-column: 1; grid-row: 1; }
-.mic-card { grid-column: 2; grid-row: 1 / span 2; }
+.mic-card { grid-column: 2; grid-row: 1; }
 .models-card { grid-column: 1; grid-row: 2; }
+.gpu-card { grid-column: 2; grid-row: 2; }
 .logs-card { grid-column: 1 / -1; }
 
 @media (max-width: 860px) {
   main { grid-template-columns: minmax(0, 1fr); padding: 12px 16px; }
-  .services-card, .mic-card, .models-card, .logs-card { grid-column: 1; grid-row: auto; }
+  .services-card, .mic-card, .models-card, .gpu-card, .logs-card { grid-column: 1; grid-row: auto; }
 }
 
 .card {
@@ -267,3 +274,38 @@ main {
 .toast { padding: 10px 14px; border-radius: 8px; background: var(--fail-bg); color: var(--fail); border: 1px solid var(--line); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15); font-size: 13px; }
 .toast.ok { background: var(--run-bg); color: var(--run); }
 .offline { position: fixed; inset: auto 0 0 0; padding: 10px 20px; background: var(--fail); color: #fff; text-align: center; z-index: 6; }
+
+.gpus { display: flex; flex-direction: column; gap: 18px; }
+.gpu-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.gpu-head .model { color: var(--muted); font-size: 12.5px; }
+.gpu-stats { display: flex; gap: 4px 14px; flex-wrap: wrap; margin: 4px 0 6px; font-size: 12.5px; color: var(--muted); }
+.gpu-stats b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.swatch { display: inline-block; width: 10px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+.swatch.load { background: var(--series-1); }
+.swatch.vram { background: var(--series-2); }
+.gpu-chart { position: relative; }
+.gpu-chart svg { display: block; width: 100%; height: 120px; overflow: visible; touch-action: none; }
+.gpu-chart .grid { stroke: var(--grid); stroke-width: 1; }
+.gpu-chart .axis { fill: var(--muted); font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.gpu-chart .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.gpu-chart .line.load { stroke: var(--series-1); }
+.gpu-chart .line.vram { stroke: var(--series-2); }
+.gpu-chart .cross { stroke: var(--muted); stroke-width: 1; }
+.gpu-chart .dot { stroke: var(--card); stroke-width: 2; }
+.gpu-chart .dot.load { fill: var(--series-1); }
+.gpu-chart .dot.vram { fill: var(--series-2); }
+.gpu-tip {
+  position: absolute;
+  top: 0;
+  pointer-events: none;
+  padding: 6px 9px;
+  border-radius: 7px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
+  font-size: 12px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.gpu-tip div { display: flex; align-items: center; }
+.gpu-tip .time { color: var(--muted); margin-bottom: 2px; }

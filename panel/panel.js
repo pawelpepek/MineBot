@@ -302,6 +302,176 @@ function wireModels () {
   }
 }
 
+// --- GPU ---------------------------------------------------------------------------------------
+// One chart per GPU: load and VRAM, both in % of the whole on one 0-100 axis, the last 5 minutes.
+
+const GPU_WINDOW_MS = 5 * 60 * 1000
+const GPU_GAP_MS = 8000 // no reading for longer (agent disconnected): the lines break
+const SVG = 'http://www.w3.org/2000/svg'
+const gpus = {} // `${machine}:${index}` → { machine, machineName, index, name, memoryTotal, samples, error, view }
+const gpuErrors = {} // machine → error
+
+function svg (tag, attributes = {}) {
+  const node = document.createElementNS(SVG, tag)
+  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value)
+  return node
+}
+
+const gb = mib => (mib / 1024).toLocaleString('pl-PL', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+const vramPercent = (sample, gpu) => sample.memoryUsed == null || !gpu.memoryTotal ? null : sample.memoryUsed / gpu.memoryTotal * 100
+const shortName = name => String(name).replace(/^NVIDIA\s+/, '').replace(/^GeForce\s+/, '')
+
+function gpuView (gpu) {
+  const title = element('div', { className: 'gpu-head' }, [
+    element('b', { textContent: gpu.machineName }),
+    element('span', { className: 'model', textContent: shortName(gpu.name) })
+  ])
+  const stats = element('div', { className: 'gpu-stats' })
+  const chart = svg('svg', { role: 'img' })
+  const tip = element('div', { className: 'gpu-tip', hidden: true })
+  const box = element('div', { className: 'gpu-chart' }, [chart, tip])
+  const node = element('div', { className: 'gpu' }, [title, stats, box])
+  chart.addEventListener('pointermove', event => showGpuTip(gpu, event))
+  chart.addEventListener('pointerleave', () => { gpu.hover = null; drawGpu(gpu) })
+  return { node, stats, chart, tip }
+}
+
+function statsLine (gpu) {
+  const last = gpu.samples[gpu.samples.length - 1]
+  if (!last) return []
+  const item = (swatch, label, value) => element('span', {}, [
+    ...(swatch ? [element('span', { className: `swatch ${swatch}` })] : []), `${label} `, element('b', { textContent: value })
+  ])
+  return [
+    item('load', 'Obciążenie', last.load == null ? '–' : `${last.load}%`),
+    item('vram', 'VRAM', last.memoryUsed == null ? '–' : `${gb(last.memoryUsed)} / ${gb(gpu.memoryTotal)} GB`),
+    ...(last.temperature == null ? [] : [item(null, 'Temp.', `${last.temperature} °C`)])
+  ]
+}
+
+// Segments of [x, y] without the gaps, as an SVG path.
+function linePath (points) {
+  let path = ''
+  let previous = null
+  for (const point of points) {
+    if (point.y == null) { previous = null; continue }
+    path += `${previous && point.time - previous.time <= GPU_GAP_MS ? 'L' : 'M'}${point.x.toFixed(1)},${point.y.toFixed(1)}`
+    previous = point
+  }
+  return path
+}
+
+function drawGpu (gpu) {
+  const { chart, stats } = gpu.view
+  stats.replaceChildren(...statsLine(gpu))
+  const width = chart.clientWidth || 300
+  const height = 120
+  const left = 34
+  const right = 6
+  const top = 6
+  const bottom = 18
+  const now = gpu.samples.length ? gpu.samples[gpu.samples.length - 1].time : Date.now()
+  const x = time => left + (time - (now - GPU_WINDOW_MS)) / GPU_WINDOW_MS * (width - left - right)
+  const y = percent => top + (1 - percent / 100) * (height - top - bottom)
+  chart.setAttribute('viewBox', `0 0 ${width} ${height}`)
+  const last = gpu.samples[gpu.samples.length - 1]
+  chart.setAttribute('aria-label', last
+    ? `${gpu.machineName}: obciążenie GPU ${last.load}%, VRAM ${gb(last.memoryUsed)} z ${gb(gpu.memoryTotal)} GB`
+    : `${gpu.machineName}: brak danych`)
+
+  const nodes = []
+  for (const percent of [0, 50, 100]) {
+    nodes.push(svg('line', { class: 'grid', x1: left, x2: width - right, y1: y(percent), y2: y(percent) }))
+    const label = svg('text', { class: 'axis', x: left - 6, y: y(percent) + 3.5, 'text-anchor': 'end' })
+    label.textContent = `${percent}%`
+    nodes.push(label)
+  }
+  for (const [time, text, anchor] of [[now - GPU_WINDOW_MS, '−5 min', 'start'], [now, 'teraz', 'end']]) {
+    const label = svg('text', { class: 'axis', x: x(time), y: height - 4, 'text-anchor': anchor })
+    label.textContent = text
+    nodes.push(label)
+  }
+  const points = valueOf => gpu.samples.map(sample => {
+    const value = valueOf(sample)
+    return { time: sample.time, x: x(sample.time), y: value == null ? null : y(value) }
+  })
+  nodes.push(svg('path', { class: 'line vram', d: linePath(points(sample => vramPercent(sample, gpu))) }))
+  nodes.push(svg('path', { class: 'line load', d: linePath(points(sample => sample.load)) }))
+
+  if (gpu.hover) {
+    const sample = gpu.hover
+    nodes.push(svg('line', { class: 'cross', x1: x(sample.time), x2: x(sample.time), y1: top, y2: height - bottom }))
+    const vram = vramPercent(sample, gpu)
+    if (vram != null) nodes.push(svg('circle', { class: 'dot vram', cx: x(sample.time), cy: y(vram), r: 4 }))
+    if (sample.load != null) nodes.push(svg('circle', { class: 'dot load', cx: x(sample.time), cy: y(sample.load), r: 4 }))
+  }
+  chart.replaceChildren(...nodes)
+  gpu.view.tip.hidden = !gpu.hover
+  gpu.scale = { x, left, right, width }
+}
+
+function showGpuTip (gpu, event) {
+  if (!gpu.samples.length || !gpu.scale) return
+  const rect = gpu.view.chart.getBoundingClientRect()
+  const pointer = (event.clientX - rect.left) * (gpu.scale.width / rect.width)
+  let nearest = gpu.samples[0]
+  for (const sample of gpu.samples) {
+    if (Math.abs(gpu.scale.x(sample.time) - pointer) < Math.abs(gpu.scale.x(nearest.time) - pointer)) nearest = sample
+  }
+  gpu.hover = nearest
+  drawGpu(gpu)
+  const tip = gpu.view.tip
+  const row = (swatch, text) => element('div', {}, [element('span', { className: `swatch ${swatch}` }), text])
+  tip.replaceChildren(
+    element('div', { className: 'time', textContent: new Date(nearest.time).toLocaleTimeString('pl-PL') }),
+    row('load', `Obciążenie ${nearest.load ?? '–'}%`),
+    row('vram', `VRAM ${nearest.memoryUsed == null ? '–' : `${gb(nearest.memoryUsed)} / ${gb(gpu.memoryTotal)} GB`}`)
+  )
+  const at = gpu.scale.x(nearest.time) / gpu.scale.width * rect.width
+  const flip = at > rect.width / 2
+  tip.style.left = flip ? '' : `${at + 10}px`
+  tip.style.right = flip ? `${rect.width - at + 10}px` : ''
+}
+
+function addGpuSample (reading) {
+  if (reading.error) {
+    gpuErrors[reading.machine] = `${reading.machineName}: ${reading.error}`
+    return renderGpus()
+  }
+  delete gpuErrors[reading.machine]
+  const key = `${reading.machine}:${reading.index}`
+  const gpu = gpus[key] || (gpus[key] = { machine: reading.machine, index: reading.index, samples: [] })
+  Object.assign(gpu, { machineName: reading.machineName, name: reading.name, memoryTotal: reading.memoryTotal })
+  if (reading.time !== undefined) gpu.samples.push({ time: reading.time, load: reading.load, memoryUsed: reading.memoryUsed, temperature: reading.temperature })
+  while (gpu.samples.length && gpu.samples[0].time < reading.time - GPU_WINDOW_MS) gpu.samples.shift()
+  renderGpus()
+}
+
+function renderGpus () {
+  const box = $('#gpus')
+  const list = Object.values(gpus).sort((a, b) => a.machineName.localeCompare(b.machineName) || a.index - b.index)
+  for (const gpu of list) {
+    if (!gpu.view) gpu.view = gpuView(gpu)
+  }
+  const errors = Object.values(gpuErrors).map(text => element('p', { className: 'hint', textContent: `Brak danych o GPU – ${text}` }))
+  const wanted = [...list.map(gpu => gpu.view.node), ...errors]
+  if (!wanted.length) return
+  if (wanted.some((node, i) => box.children[i] !== node) || box.children.length !== wanted.length) box.replaceChildren(...wanted)
+  for (const gpu of list) drawGpu(gpu)
+}
+
+async function loadGpuHistory () {
+  const history = await api('/api/gpu').catch(() => ({}))
+  for (const [machine, entry] of Object.entries(history)) {
+    if (entry.error) addGpuSample({ machine, machineName: entry.name, error: entry.error })
+    for (const [index, gpu] of Object.entries(entry.gpus || {})) {
+      for (const sample of gpu.samples) {
+        addGpuSample({ machine, machineName: entry.name, index: Number(index), name: gpu.name, memoryTotal: gpu.memoryTotal, ...sample })
+      }
+    }
+  }
+}
+
 // --- logs --------------------------------------------------------------------------------------
 
 function logLine (entry) {
@@ -368,6 +538,7 @@ function listen () {
   })
   events.addEventListener('log', event => addLogs([JSON.parse(event.data)]))
   events.addEventListener('notice', event => toast(JSON.parse(event.data).message))
+  events.addEventListener('gpu', event => addGpuSample(JSON.parse(event.data)))
 }
 
 async function main () {
@@ -381,7 +552,9 @@ async function main () {
     window.close()
   })
   addLogs(await api('/api/logs').catch(() => []))
+  await loadGpuHistory()
   listen()
+  window.addEventListener('resize', renderGpus)
 }
 
 main()

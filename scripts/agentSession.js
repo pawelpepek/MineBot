@@ -5,7 +5,8 @@
 //   ← {type: 'watch', machine, config}, {type: 'startService', id, service, machine, config, token},
 //     {type: 'stopService', id, service}, {type: 'mics', id, seconds}                     (the panel)
 //   → {type: 'log', name, line}, {type: 'exit', name, code, critical}, {type: 'state', name, state, detail},
-//     {type: 'done' | 'failed', step, id, message}, {type: 'mics', id, devices}
+//     {type: 'done' | 'failed', step, id, message}, {type: 'mics', id, devices},
+//     {type: 'gpu', sample} | {type: 'gpu', error} every 2 s once watched (scripts/gpuMonitor.js)
 // Only the services the roles give this PC ever start (src/topology.js servicesFor). The roles and the
 // game settings come from the sender's config; paths and models from this PC's config.json
 // (LOCAL_SETTINGS in scripts/agentAuth.js).
@@ -14,6 +15,7 @@ const { readRawConfig } = require('../src/config')
 const { applyTopology, servicesFor, findMachine } = require('../src/topology')
 const { withLocalSettings } = require('./agentAuth')
 const { ServiceHost } = require('./serviceHost')
+const { watchGpu } = require('./gpuMonitor')
 const { setup } = require('./setup')
 
 const send = message => { if (process.connected) process.send(message) }
@@ -69,7 +71,13 @@ async function answer (id, work) {
   }
 }
 
-function watch (message) {
+let stopGpu = null
+
+// The panel watches: report the states of this PC's services, and its GPU for the panel's chart.
+async function watch (message) {
+  if (!stopGpu) {
+    stopGpu = watchGpu(sample => send({ type: 'gpu', sample }), { onError: error => send({ type: 'gpu', error }) })
+  }
   const { services, config } = prepare(message, line => send({ type: 'log', name: 'agent', line }))
   return host.watch(services, config)
 }
@@ -86,6 +94,7 @@ function startOne (message) {
 }
 
 function stop () {
+  stopGpu?.()
   host.close()
   setTimeout(() => process.exit(0), 1500)
 }

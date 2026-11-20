@@ -4,6 +4,7 @@
 //   npm run panel            open it; a second start only opens the window of the running one
 //   npm run panel:install    a desktop and Start menu shortcut that opens it without a console
 //   npm run panel -- --no-window   only print its address (to open it in another browser)
+//   npm run panel -- --port=8768   another port than panel.port (a second panel while testing)
 // A small HTTP server on 127.0.0.1 serves panel/ and the panel's API; the window is Edge in app mode
 // with its own profile. Closing the window stops MineBot on every PC (the Minecraft server keeps
 // running in its own window), like Ctrl+C in npm run play. Output also goes to logs/panel.log.
@@ -39,6 +40,8 @@ function fatal (message) {
 }
 
 function panelPort () {
+  const flag = process.argv.find(arg => arg.startsWith('--port='))
+  if (flag) return Number(flag.slice('--port='.length))
   try {
     return JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8')).panel?.port || DEFAULT_PORT
   } catch {
@@ -175,6 +178,7 @@ function serve (port) {
         if (pathname === '/api/ping') return sendJson(res, 200, { app: 'minebot-panel' })
         if (pathname === '/api/state') return sendJson(res, 200, controller.snapshot())
         if (pathname === '/api/logs') return sendJson(res, 200, controller.logs.slice(-1000))
+        if (pathname === '/api/gpu') return sendJson(res, 200, controller.gpuHistory())
         if (pathname === '/api/events') {
           res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' })
           res.write(`event: state\ndata: ${JSON.stringify(controller.snapshot())}\n\n`)
@@ -223,7 +227,8 @@ function serve (port) {
         onLog: entry => {
           console.log(`[${entry.source}] ${entry.line}`)
           broadcast('log', entry)
-        }
+        },
+        onGpu: (machine, gpu) => broadcast('gpu', { machine, machineName: controller?.machineLabel(machine) ?? machine, ...gpu })
       })
     } catch (err) {
       return fatal(`MineBot panel: ${err.message}`)
