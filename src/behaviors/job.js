@@ -1,6 +1,7 @@
 const { goals } = require('mineflayer-pathfinder')
 const { botDimension } = require('../ownerLocator')
 const { sleep } = require('../delay')
+const { walkFar } = require('../longWalk')
 
 const REACH = 2 // close enough to open or use a block
 const WALK_ATTEMPTS = 3 // long walks can fail half-way; plan again from where it got to
@@ -72,15 +73,11 @@ class Job {
     if (this.portalMovements) this.portalMovements.enterPortals = true
     const arrived = () => botDimension(bot) === dimension
     try {
-      let inPortal = false
-      for (let attempt = 0; attempt < WALK_ATTEMPTS && !this.stopped && !arrived() && !inPortal; attempt++) {
-        try {
-          await bot.pathfinder.goto(new goals.GoalBlock(portal.x, portal.y, portal.z))
-          inPortal = true
-        } catch (err) {
-          if (!this.stopped && !arrived()) console.log(`${this.constructor.name}: walking into the portal: ${err.message}`)
-        }
-      }
+      // the whole way found first, then walked (src/longWalk.js): portals are often far, or high above
+      const inPortal = await walkFar(bot, new goals.GoalBlock(portal.x, portal.y, portal.z), {
+        stopped: () => this.stopped || arrived(),
+        label: `${this.constructor.name} to the portal`
+      }) || arrived()
       const until = inPortal ? Date.now() + PORTAL_WAIT_MS : 0 // the walk failed: nothing to wait for
       while (!this.stopped && !arrived() && Date.now() < until) await sleep(PORTAL_POLL_MS)
       if (this.stopped) return false

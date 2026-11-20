@@ -58,7 +58,19 @@ function portalBot () {
   const bot = fakeBot()
   const goals = []
   const searches = []
-  bot.pathfinder.setGoal = goal => goals.push(goal)
+  // A walk (goto) lasts until another goal replaces it, as in pathfinder; the whole way is found at once.
+  let walking = null
+  const endWalk = () => { walking?.(new Error('goal changed')); walking = null }
+  bot.pathfinder.setGoal = goal => { endWalk(); goals.push(goal) }
+  bot.pathfinder.goto = goal => {
+    endWalk()
+    goals.push(goal)
+    return new Promise((resolve, reject) => { walking = reject })
+  }
+  bot.pathfinder.movements = {}
+  bot.pathfinder.getPathFromTo = function * (movements, start, goal) {
+    yield { result: { status: 'success', path: [goal], time: 0, visitedNodes: 1 } }
+  }
   bot.chat = message => {
     const owner = 'Owner has the following entity data: '
     if (message.endsWith('Pos')) bot.emit('messagestr', owner + '[80.5d, 70.0d, 4.5d]')

@@ -36,6 +36,11 @@ function fakeBot ({ items = [], reachable = true, dimension = 'minecraft:overwor
     findBlock: () => portals.length ? { position: portals[0] } : null,
     goals: [],
     pathfinder: {
+      movements: {},
+      // the whole way at once (src/longWalk.js): straight to the goal, or none
+      * getPathFromTo (movements, start, goal) {
+        yield { result: reachable ? { status: 'success', path: [goal], time: 0, visitedNodes: 1 } : { status: 'noPath', path: [], time: 0, visitedNodes: 0 } }
+      },
       async goto (goal) {
         if (!reachable) throw new Error('No path')
         entity.position = new Vec3(goal.x, goal.y, goal.z)
