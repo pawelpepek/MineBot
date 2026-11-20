@@ -1,6 +1,6 @@
 // Starts MineBot's services on this PC and watches them: used by scripts/play.js for this PC and
 // by scripts/agent.js when play.js runs on another PC. What runs where: src/topology.js.
-const { spawn } = require('child_process')
+const { execFileSync, spawn } = require('child_process')
 const fs = require('fs')
 const net = require('net')
 const path = require('path')
@@ -49,21 +49,57 @@ class Supervisor {
   // critical: when it exits, everything stops (the bot); the others just report it.
   spawn (name, command, args, { critical = false, env = {} } = {}) {
     const child = spawn(command, args, { cwd: ROOT, env: { ...process.env, PYTHONIOENCODING: 'utf-8', ...env } })
+    child.serviceName = name
+    child.closed = new Promise(resolve => child.on('close', resolve))
     eachLine(child.stdout, line => this.onLine(name, line))
     eachLine(child.stderr, line => this.onLine(name, line))
     child.on('error', err => this.onLine(name, `could not start: ${err.message}`))
-    child.on('close', code => this.onExit(name, code, critical))
+    child.on('close', code => {
+      this.children = this.children.filter(other => other !== child)
+      this.onExit(name, code, critical)
+    })
     this.children.push(child)
     return child
   }
 
   stopAll () {
-    for (const child of this.children) if (child.exitCode === null && !child.killed) child.kill()
+    for (const child of this.children) if (isAlive(child)) killTree(child)
+  }
+
+  // Stops one service (with its helpers, like llm-pull for llm) and resolves once they have exited.
+  stop (name) {
+    const children = this.children.filter(child => belongsTo(child, name) && isAlive(child))
+    for (const child of children) killTree(child)
+    const timeout = new Promise(resolve => setTimeout(resolve, 5000))
+    return Promise.race([Promise.all(children.map(child => child.closed)), timeout])
+  }
+
+  isRunning (name) {
+    return this.children.some(child => child.serviceName === name && isAlive(child))
   }
 
   get running () {
-    return this.children.some(child => child.exitCode === null && !child.killed)
+    return this.children.some(isAlive)
   }
+}
+
+function isAlive (child) {
+  return child.exitCode === null && child.signalCode === null && !child.killed
+}
+
+function belongsTo (child, name) {
+  return child.serviceName === name || child.serviceName.startsWith(`${name}-`)
+}
+
+// With its own children: ollama serve leaves its model runners behind otherwise.
+function killTree (child) {
+  if (process.platform === 'win32' && child.pid) {
+    try {
+      execFileSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' })
+      return
+    } catch {} // already gone, or taskkill missing: fall back
+  }
+  child.kill()
 }
 
 function isListening (host, port, timeoutMs = 500) {
@@ -146,4 +182,4 @@ async function startLlm (llm, lan, supervisor, log) {
   if (llm.model) supervisor.spawn('llm-pull', ollama, ['pull', llm.model], { env: { OLLAMA_HOST: `127.0.0.1:${port}` } })
 }
 
-module.exports = { ROOT, VOICE_PYTHON, BASAL_SERVE, Supervisor, startService, eachLine, finalText, findOllama }
+module.exports = { ROOT, VOICE_PYTHON, BASAL_SERVE, Supervisor, startService, eachLine, finalText, findOllama, isListening }

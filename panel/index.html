@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MineBot</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%23845a3a'/%3E%3Crect width='16' height='5' fill='%235aa13c'/%3E%3Crect y='5' width='3' height='2' fill='%235aa13c'/%3E%3Crect x='7' y='5' width='2' height='3' fill='%235aa13c'/%3E%3Crect x='12' y='5' width='4' height='2' fill='%235aa13c'/%3E%3Crect x='4' y='10' width='2' height='2' fill='%236b4429'/%3E%3Crect x='10' y='12' width='2' height='2' fill='%236b4429'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/panel.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="logo" aria-hidden="true"></span>
+      <h1>MineBot</h1>
+    </div>
+    <div id="machines" class="machines"></div>
+    <div class="top-actions">
+      <button id="start-all" class="primary">Uruchom wszystko</button>
+      <button id="stop-all">Zatrzymaj wszystko</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="card services-card">
+      <div class="card-head">
+        <h2>Usługi</h2>
+        <p class="hint">Komputer w każdym wierszu to jego rola w config.json. Zmienisz ją, gdy usługa nie działa.</p>
+      </div>
+      <div id="assumed" class="banner" hidden>config.json nie ma jeszcze ról. Panel zakłada, że wszystko działa na tym komputerze. Pierwsza zmiana komputera zapisze role.</div>
+      <div id="services" class="services"></div>
+    </section>
+
+    <section class="card mic-card">
+      <div class="card-head">
+        <h2>Mikrofon</h2>
+        <p id="mic-where" class="hint"></p>
+      </div>
+      <label class="field">
+        <span>Urządzenie</span>
+        <div class="row">
+          <select id="mic-device"></select>
+          <button id="mic-refresh" title="Odśwież listę mikrofonów" aria-label="Odśwież listę mikrofonów">⟳</button>
+        </div>
+      </label>
+      <div class="levels-head">
+        <button id="mic-test">Sprawdź poziom (4 s)</button>
+        <span id="mic-test-hint" class="hint">Mów normalnie podczas testu, np. „chodź za mną, stój”.</span>
+      </div>
+      <ul id="mic-levels" class="levels"></ul>
+
+      <div class="field">
+        <span>Słuchanie</span>
+        <div class="segmented" role="radiogroup" aria-label="Tryb słuchania">
+          <label><input type="radio" name="mode" value="always"><span>Zawsze słucha</span></label>
+          <label><input type="radio" name="mode" value="push-to-talk"><span>Wciśnij i mów</span></label>
+        </div>
+      </div>
+      <label class="field" id="ptt-field">
+        <span>Przycisk do mówienia</span>
+        <div class="row">
+          <select id="ptt-key">
+            <option value="mouse">Dowolny boczny przycisk myszy</option>
+            <option value="mouse4">Tylny boczny przycisk (mouse4)</option>
+            <option value="mouse5">Przedni boczny przycisk (mouse5)</option>
+            <option value="other">Klawisz klawiatury…</option>
+          </select>
+          <input id="ptt-other" type="text" maxlength="20" placeholder="np. v" hidden>
+        </div>
+      </label>
+      <label class="field">
+        <span>Próg głośności <small>(voice.vadThreshold)</small></span>
+        <input id="vad" type="number" min="0.0001" max="0.5" step="0.0005">
+      </label>
+      <label class="check">
+        <input id="headphones" type="checkbox">
+        <span>Słuchawki: bot nie słyszy sam siebie, więc mikrofon zostaje włączony, gdy bot mówi</span>
+      </label>
+      <p class="hint">Zmiany w tej sekcji od razu restartują działający mikrofon.</p>
+    </section>
+
+    <section class="card models-card">
+      <div class="card-head">
+        <h2>Modele</h2>
+        <p class="hint">Model ustawia config.json komputera, na którym działa usługa. Wartości z drugiego komputera są tylko do odczytu.</p>
+      </div>
+      <div class="models">
+        <label class="field"><span>LLM <small>(llm.model)</small></span><input data-model="llm.model" type="text" spellcheck="false"><small class="remote"></small></label>
+        <label class="field"><span>Whisper <small>(voice.whisperModel)</small></span><input data-model="voice.whisperModel" type="text" list="whisper-models" spellcheck="false"><small class="remote"></small></label>
+        <label class="field"><span>Basal <small>(decision.basalModel)</small></span><input data-model="decision.basalModel" type="text" spellcheck="false"><small class="remote"></small></label>
+        <label class="field"><span>Głos Piper <small>(voice.piperVoice)</small></span><input data-model="voice.piperVoice" type="text" spellcheck="false"><small class="remote"></small></label>
+      </div>
+      <datalist id="whisper-models">
+        <option value="large-v3-turbo"><option value="large-v3"><option value="medium"><option value="small"><option value="base">
+      </datalist>
+    </section>
+
+    <section class="card logs-card">
+      <div class="card-head">
+        <h2>Logi</h2>
+        <div class="row">
+          <select id="log-filter" aria-label="Pokaż logi z"><option value="">Wszystkie</option></select>
+          <label class="check small"><input id="log-follow" type="checkbox" checked><span>Przewijaj</span></label>
+        </div>
+      </div>
+      <pre id="logs" class="logs" tabindex="0"></pre>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span>Zamknięcie okna zatrzymuje MineBota na wszystkich komputerach. Serwer Minecraft działa dalej w swoim oknie.</span>
+    <button id="quit">Zakończ</button>
+  </footer>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+  <div id="offline" class="offline" hidden>Utracono połączenie z panelem. Czy MineBot panel nadal działa?</div>
+  <script src="/panel.js"></script>
+</body>
+</html>

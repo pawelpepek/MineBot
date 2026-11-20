@@ -105,6 +105,14 @@ npm run play
 ```
 The first start installs Python 3.12 environments, PyTorch, the CUDA libraries and the models (several GB). `npm run setup` only installs, `npm run play -- --no-setup` skips the check. The other PC must be on and logged in.
 
+### Panel
+
+Instead of `npm run play`, a window to start and stop each part on its own:
+```bash
+npm run panel
+```
+`npm run panel:install` adds a "MineBot" shortcut to the desktop and the Start menu that opens it without a console. The panel shows every service (Minecraft server, Basal, LLM, bot, Whisper, microphone) with its state and the PC that runs it. You can change that PC there (`roles`), start and stop the services one by one or all at once, pick the microphone from the list of the microphone PC's devices (with a 4-second level test), and set the listening mode, the push-to-talk button, the threshold, headphones and the models. Changes go to `config.json`. A running microphone restarts at once with the new settings; other services show "zmiany po restarcie". Closing the window stops MineBot on every PC, like Ctrl+C in `npm run play`; the Minecraft server keeps running. The other PC is reached through its agent, as with `npm run play`, and only one of the two can use it at a time. Output also goes to `logs/panel.log`. The window is Edge in app mode with its own profile; `npm run panel -- --no-window` only prints the address. `"panel": { "port": 8767 }` in `config.json` changes the port (127.0.0.1 only).
+
 ### Voice
 
 The voice service runs on the PC where you play — it needs your microphone and speakers. That can be the bot's PC or another one on the LAN (see [Bot and player on different PCs](#bot-and-player-on-different-pcs)). It needs Python 3.12 — faster-whisper and Piper have no packages for newer versions yet.

@@ -1,4 +1,4 @@
-// The MineBot agent: lets `npm run play` on another PC install and start this PC's part of MineBot
+// The MineBot agent: lets `npm run play` or the MineBot panel on another PC install and start this PC's part of MineBot
 // (config.json "roles", src/topology.js) and sends the output back there. It only ever runs MineBot's
 // own services and setup steps, never commands sent over the network; paths and models come from this
 // PC's config.json. Every connection must prove it knows agent.token, which never crosses the network
@@ -19,7 +19,7 @@ const { readRawConfig, DEFAULTS } = require('../src/config')
 const { findMachine, portOf, DEFAULT_BASAL_PORT, DEFAULT_LLM_PORT } = require('../src/topology')
 const { queryOf } = require('../src/wsQuery')
 const { serverHandshake, sessionKey, unseal } = require('../src/handshake')
-const { tokenError } = require('./agentAuth')
+const { tokenError, LOCAL_SETTINGS } = require('./agentAuth')
 
 const ROOT = path.join(__dirname, '..')
 const DEFAULT_AGENT_PORT = 8766
@@ -44,6 +44,21 @@ function log (line) {
     fs.mkdirSync(path.dirname(LOG_FILE), { recursive: true })
     fs.appendFileSync(LOG_FILE, `${new Date().toISOString()} ${line}\n`)
   } catch {}
+}
+
+// The models in this PC's config.json (LOCAL_SETTINGS without server.path): the panel on the other
+// PC shows them, since they are what runs here.
+function localModels () {
+  try {
+    const raw = readRawConfig()
+    const models = {}
+    for (const [section, name] of LOCAL_SETTINGS) {
+      if (section !== 'server' && raw[section]?.[name] !== undefined) models[`${section}.${name}`] = raw[section][name]
+    }
+    return models
+  } catch {
+    return {}
+  }
 }
 
 function agentSettings () {
@@ -76,7 +91,7 @@ function serve () {
       onRefused: reason => log(`Refused a connection from ${from}: ${reason}`),
       onAuthenticated: ({ clientNonce, serverNonce }) => {
         if (busy) {
-          socket.close(4000, 'another npm run play is connected')
+          socket.close(4000, 'another npm run play or MineBot panel is connected')
           return
         }
         busy = true
@@ -86,7 +101,7 @@ function serve () {
   })
 
   function startSession (socket, from, key) {
-    log(`npm run play connected from ${from}`)
+    log(`npm run play or the panel connected from ${from}`)
     const session = fork(path.join(__dirname, 'agentSession.js'), { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] })
     session.stdout.on('data', data => log(`[session] ${String(data).trimEnd()}`))
     session.stderr.on('data', data => log(`[session] ${String(data).trimEnd()}`))
@@ -100,7 +115,9 @@ function serve () {
       busy = false
       if (socket.readyState === socket.OPEN) socket.close()
     })
-    socket.send(JSON.stringify({ type: 'hello', commit: gitCommit() }))
+    // features: what this agent understands beyond `run` (the panel needs 'services'); settings: the
+    // models this PC uses whatever the sender's config.json says, for the panel to show.
+    socket.send(JSON.stringify({ type: 'hello', commit: gitCommit(), features: ['services'], settings: localModels() }))
 
     socket.on('message', data => {
       let message
@@ -109,22 +126,28 @@ function serve () {
       } catch {
         return
       }
-      if (message.type === 'run') {
-        const { step, machine, config } = message
+      if (message.type === 'run' || message.type === 'startService') {
+        const { step, id, service, machine, config } = message
         let token
         try {
           token = unseal(key, message.token)
         } catch {
-          socket.send(JSON.stringify({ type: 'failed', step, message: 'the voice-link token arrived damaged' }))
+          socket.send(JSON.stringify({ type: 'failed', step, id, message: 'the voice-link token arrived damaged' }))
           return
         }
-        session.send({ type: 'run', step, machine, config, token })
+        session.send({ type: message.type, step, id, service, machine, config, token })
+      } else if (message.type === 'watch') {
+        session.send({ type: 'watch', machine: message.machine, config: message.config })
+      } else if (message.type === 'stopService') {
+        session.send({ type: 'stopService', id: message.id, service: message.service })
+      } else if (message.type === 'mics') {
+        session.send({ type: 'mics', id: message.id, seconds: message.seconds })
       } else if (message.type === 'stop') {
         session.send({ type: 'stop' })
       }
     })
     socket.on('close', () => {
-      log(`npm run play from ${from} disconnected - stopping this PC's services`)
+      log(`${from} disconnected - stopping this PC's services`)
       if (session.connected) session.send({ type: 'stop' })
     })
   }

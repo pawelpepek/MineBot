@@ -1,0 +1,387 @@
+/* eslint-env browser */
+// The MineBot panel's page (scripts/panel.js serves it): follows the state through server-sent events
+// and asks the panel's API to start, stop and change things.
+'use strict'
+
+const STATES = { stopped: 'zatrzymany', setup: 'instalacja', starting: 'uruchamianie', running: 'działa', failed: 'błąd' }
+const DETAILS = {
+  'in its own window': 'w osobnym oknie',
+  'loading the model': 'ładuje model',
+  'downloading the model': 'pobiera model',
+  'started outside MineBot': 'uruchomiony poza MineBotem',
+  'checking the installation': 'sprawdza instalację'
+}
+const DESCRIPTIONS = {
+  server: 'Minecraft Java, osobne okno',
+  basal: 'rozpoznaje polecenia',
+  llm: 'rozmowa i trudniejsze polecenia',
+  bot: 'gracz MineBot na serwerze',
+  recognizer: 'mowa na tekst',
+  voice: 'nagrywa i odtwarza odpowiedzi'
+}
+const PTT_PRESETS = ['mouse', 'mouse4', 'mouse5']
+const MAX_LOG_LINES = 1500
+
+const $ = selector => document.querySelector(selector)
+let state = null
+let devices = null
+const rows = {}
+const logSources = new Set()
+
+// --- talking to the panel ---------------------------------------------------------------
+
+async function api (path, body) {
+  const response = await fetch(path, body === undefined
+    ? {}
+    : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(data.error || response.statusText)
+  return data
+}
+
+function toast (message, ok = false) {
+  const element = document.createElement('div')
+  element.className = ok ? 'toast ok' : 'toast'
+  element.textContent = message
+  $('#toasts').append(element)
+  setTimeout(() => element.remove(), ok ? 3000 : 8000)
+}
+
+function act (path, body) {
+  return api(path, body).catch(err => { toast(err.message) })
+}
+
+function save (changes) {
+  return api('/api/settings', { changes }).catch(err => {
+    toast(`Nie zapisano: ${err.message}`)
+    render()
+  })
+}
+
+function element (tag, props = {}, children = []) {
+  const node = document.createElement(tag)
+  Object.assign(node, props)
+  node.append(...children)
+  return node
+}
+
+function idle (node) {
+  return document.activeElement !== node
+}
+
+// --- machines and services ----------------------------------------------------------------
+
+function machineName (id) {
+  return state.machines.find(machine => machine.id === id)?.name || id
+}
+
+// The agent's errors (scripts/agentClient.js) in a few words; the whole message is in the tooltip and the logs.
+function offlineReason (error = '') {
+  if (/busy/.test(error)) return 'zajęty przez inne npm run play lub panel'
+  if (/older MineBot|refused the connection: it runs/.test(error)) return 'stary MineBot – git pull i restart agenta'
+  if (/agent\.token|doesn't know/.test(error)) return 'inny agent.token'
+  if (/Can't reach/.test(error)) return 'agent nie odpowiada'
+  return 'brak połączenia'
+}
+
+function renderMachines () {
+  const box = $('#machines')
+  box.replaceChildren(...state.machines.filter(machine => machine.used || machine.here).map(machine => {
+    const labels = { here: 'ten komputer', connected: 'połączono', connecting: 'łączenie…', unused: 'nieużywany' }
+    const status = machine.status === 'offline' ? offlineReason(machine.error) : labels[machine.status]
+    const chip = element('span', { className: 'machine', title: machine.error || machine.host }, [
+      element('span', { className: `pill ${machine.status === 'offline' ? 'failed' : machine.status === 'connecting' ? 'starting' : 'running'}`, textContent: machine.name }),
+      status
+    ])
+    if (machine.status === 'offline') {
+      chip.append(element('button', { textContent: 'Połącz', onclick: () => act('/api/reconnect', { machine: machine.id }) }))
+    }
+    return chip
+  }))
+  const offline = state.machines.find(machine => machine.status === 'offline')
+  if (offline && offline.error !== renderMachines.lastError) {
+    renderMachines.lastError = offline.error
+    toast(`${offline.name}: ${offline.error}`)
+  }
+}
+
+function serviceRow (service) {
+  const name = element('div', { className: 'name' })
+  const detail = element('div', { className: 'detail' })
+  const select = element('select', { 'aria-label': 'Komputer' })
+  select.addEventListener('change', () => save({ [`roles.${rows[service].role}`]: select.value || null }))
+  const pill = element('span', { className: 'pill' })
+  const start = element('button', { className: 'primary', textContent: 'Uruchom', onclick: () => act('/api/start', { service }) })
+  const stop = element('button', { textContent: 'Zatrzymaj', onclick: () => act('/api/stop', { service }) })
+  const restart = element('button', { textContent: 'Restart', title: 'Zatrzymaj i uruchom z nowymi ustawieniami', onclick: () => act('/api/restart', { service }) })
+  const node = element('div', { className: 'service' }, [
+    element('div', {}, [name, detail]), select, pill, element('div', { className: 'buttons' }, [start, stop, restart])
+  ])
+  return { node, name, detail, select, pill, start, stop, restart }
+}
+
+function renderServices () {
+  const box = $('#services')
+  for (const service of state.services) {
+    if (!rows[service.service]) {
+      rows[service.service] = serviceRow(service.service)
+      box.append(rows[service.service].node)
+    }
+    const row = rows[service.service]
+    row.role = service.role
+    const active = ['setup', 'starting', 'running'].includes(service.state)
+
+    row.name.textContent = service.label
+    if (service.stale) row.name.append(element('span', { className: 'stale', textContent: 'zmiany po restarcie' }))
+    const detail = DETAILS[service.detail] || service.detail
+    row.detail.textContent = detail || DESCRIPTIONS[service.service]
+    row.detail.title = detail || ''
+
+    const options = state.machines.map(machine => [machine.id, machine.name])
+    if (service.optional) options.push(['', 'wyłączone'])
+    const wanted = options.map(([value, label]) => `${value}:${label}`).join('|')
+    if (row.select.dataset.options !== wanted) {
+      row.select.replaceChildren(...options.map(([value, label]) => element('option', { value, textContent: label })))
+      row.select.dataset.options = wanted
+    }
+    if (idle(row.select)) row.select.value = service.assigned || ''
+    row.select.disabled = active
+
+    if (service.inVoice) {
+      row.pill.className = 'pill none'
+      row.pill.textContent = 'w usłudze mikrofonu'
+    } else if (!service.machine) {
+      row.pill.className = 'pill none'
+      row.pill.textContent = 'wyłączone'
+    } else {
+      row.pill.className = `pill ${service.state}`
+      row.pill.textContent = STATES[service.state] || service.state
+    }
+
+    const usable = Boolean(service.machine)
+    const remote = state.machines.find(machine => machine.id === service.machine)
+    const reachable = remote && (remote.here || remote.status === 'connected')
+    row.start.hidden = active
+    row.start.disabled = !usable || !reachable
+    row.start.title = !usable ? '' : reachable ? `Uruchom na: ${machineName(service.machine)}` : `${machineName(service.machine)} nie jest połączony`
+    // The panel can't stop what it didn't start: the server's window, Ollama from the tray.
+    const own = service.service !== 'server' && service.detail !== 'started outside MineBot'
+    row.stop.hidden = !active || !own
+    row.restart.hidden = !(service.state === 'running' && own)
+    row.restart.className = service.stale ? 'primary' : ''
+  }
+  const anyActive = state.services.some(service => service.service !== 'server' && ['setup', 'starting', 'running'].includes(service.state))
+  $('#stop-all').disabled = !anyActive
+  $('#assumed').hidden = !state.assumed
+}
+
+// --- microphone ------------------------------------------------------------------------------
+
+function micMachine () {
+  return state.services.find(service => service.service === 'voice')?.assigned || null
+}
+
+function renderMic () {
+  const settings = state.settings
+  const machine = micMachine()
+  $('#mic-where').textContent = machine ? `Na komputerze: ${machineName(machine)}` : 'Mikrofon jest wyłączony w rolach.'
+  for (const control of ['#mic-device', '#mic-refresh', '#mic-test']) $(control).disabled = !machine
+
+  const select = $('#mic-device')
+  const current = settings['voice.inputDevice']
+  const options = [['', 'Domyślny mikrofon systemu']]
+  for (const device of devices || []) options.push([device.query, device.name + (device.default ? ' (domyślny)' : '')])
+  if (current && !options.some(([value]) => value === current)) options.push([current, `${current} (z config.json)`])
+  const wanted = options.map(([value]) => value).join('|')
+  if (select.dataset.options !== wanted) {
+    select.replaceChildren(...options.map(([value, label]) => element('option', { value, textContent: label })))
+    select.dataset.options = wanted
+  }
+  if (idle(select)) select.value = current || ''
+
+  for (const radio of document.querySelectorAll('input[name="mode"]')) radio.checked = radio.value === settings['voice.mode']
+  $('#ptt-field').hidden = settings['voice.mode'] !== 'push-to-talk'
+  const key = settings['voice.pushToTalkKey']
+  const preset = PTT_PRESETS.includes(key)
+  if (idle($('#ptt-key'))) $('#ptt-key').value = preset ? key : 'other'
+  $('#ptt-other').hidden = preset && $('#ptt-key').value !== 'other'
+  if (idle($('#ptt-other')) && !preset) $('#ptt-other').value = key
+  if (idle($('#vad'))) $('#vad').value = settings['voice.vadThreshold']
+  $('#headphones').checked = settings['voice.headphones']
+  renderLevels()
+}
+
+function renderLevels () {
+  const list = $('#mic-levels')
+  if (!devices?.some(device => device.loudest !== undefined || device.error)) return list.replaceChildren()
+  const current = state.settings['voice.inputDevice']
+  list.replaceChildren(...devices.map(device => {
+    const loud = device.loudest || 0
+    const width = Math.min(100, Math.round(Math.sqrt(loud / 0.2) * 100))
+    const value = device.error ? 'nie działa' : loud < 0.001 ? 'cisza' : loud.toFixed(3)
+    const item = element('li', { className: device.query === current ? 'chosen' : '', title: device.error || `Wybierz: ${device.name}` }, [
+      element('span', { className: 'label', textContent: device.name }),
+      element('span', { className: 'value', textContent: value }),
+      element('span', { className: 'bar' }, [element('i', { style: `width: ${width}%` })])
+    ])
+    item.addEventListener('click', () => save({ 'voice.inputDevice': device.query }))
+    return item
+  }))
+}
+
+async function loadDevices (seconds = 0) {
+  if (!micMachine()) return
+  const button = seconds ? $('#mic-test') : $('#mic-refresh')
+  const label = button.textContent
+  button.disabled = true
+  if (seconds) button.textContent = 'Mów teraz…'
+  try {
+    devices = (await api('/api/mics', { seconds })).devices
+    renderMic()
+  } catch (err) {
+    toast(`Mikrofony: ${err.message}`)
+  } finally {
+    button.disabled = false
+    button.textContent = label
+  }
+}
+
+function wireMic () {
+  $('#mic-device').addEventListener('change', event => save({ 'voice.inputDevice': event.target.value || null }))
+  $('#mic-refresh').addEventListener('click', () => loadDevices())
+  $('#mic-test').addEventListener('click', () => loadDevices(4))
+  for (const radio of document.querySelectorAll('input[name="mode"]')) {
+    radio.addEventListener('change', () => save({ 'voice.mode': radio.value }))
+  }
+  $('#ptt-key').addEventListener('change', event => {
+    if (event.target.value === 'other') {
+      $('#ptt-other').hidden = false
+      $('#ptt-other').focus()
+    } else {
+      save({ 'voice.pushToTalkKey': event.target.value })
+    }
+  })
+  $('#ptt-other').addEventListener('change', event => {
+    const key = event.target.value.trim()
+    if (key) save({ 'voice.pushToTalkKey': key })
+  })
+  $('#vad').addEventListener('change', event => {
+    const value = Number(event.target.value)
+    if (value > 0 && value < 1) save({ 'voice.vadThreshold': value })
+    else toast('Próg musi być między 0 a 1, zwykle około 0.0015.')
+  })
+  $('#headphones').addEventListener('change', event => save({ 'voice.headphones': event.target.checked }))
+}
+
+// --- models ----------------------------------------------------------------------------------
+
+function renderModels () {
+  for (const input of document.querySelectorAll('[data-model]')) {
+    const key = input.dataset.model
+    const remote = state.models[key]
+    const note = input.parentElement.querySelector('.remote')
+    input.readOnly = Boolean(remote)
+    if (remote) {
+      input.value = remote.value ?? ''
+      input.placeholder = remote.value === null ? 'nieznany (brak połączenia)' : ''
+      note.textContent = `Ustawiany w config.json na: ${remote.machine}`
+    } else {
+      if (idle(input)) input.value = state.settings[key] ?? ''
+      input.placeholder = ''
+      note.textContent = ''
+    }
+  }
+}
+
+function wireModels () {
+  for (const input of document.querySelectorAll('[data-model]')) {
+    input.addEventListener('change', () => {
+      const value = input.value.trim()
+      if (!input.readOnly && value) save({ [input.dataset.model]: value })
+    })
+  }
+}
+
+// --- logs --------------------------------------------------------------------------------------
+
+function logLine (entry) {
+  const time = new Date(entry.time).toLocaleTimeString('pl-PL')
+  const line = element('div', {}, [
+    element('span', { className: 'time', textContent: `${time} ` }),
+    element('span', { className: 'src', textContent: `[${entry.source}] ` }),
+    entry.line
+  ])
+  line.dataset.source = entry.source
+  return line
+}
+
+function addLogs (entries) {
+  const box = $('#logs')
+  const filter = $('#log-filter').value
+  for (const entry of entries) {
+    const line = logLine(entry)
+    line.hidden = Boolean(filter) && entry.source !== filter
+    box.append(line)
+    if (!logSources.has(entry.source)) {
+      logSources.add(entry.source)
+      $('#log-filter').append(element('option', { value: entry.source, textContent: entry.source }))
+    }
+  }
+  while (box.childElementCount > MAX_LOG_LINES) box.firstElementChild.remove()
+  if ($('#log-follow').checked) box.scrollTop = box.scrollHeight
+}
+
+function wireLogs () {
+  $('#log-filter').addEventListener('change', event => {
+    for (const line of $('#logs').children) line.hidden = Boolean(event.target.value) && line.dataset.source !== event.target.value
+    $('#logs').scrollTop = $('#logs').scrollHeight
+  })
+}
+
+// --- start -------------------------------------------------------------------------------------
+
+function render () {
+  if (!state) return
+  renderMachines()
+  renderServices()
+  renderMic()
+  renderModels()
+}
+
+function listen () {
+  const events = new EventSource('/api/events')
+  let hadMic = null
+  events.addEventListener('open', () => { $('#offline').hidden = true })
+  events.addEventListener('error', () => { $('#offline').hidden = false })
+  events.addEventListener('state', event => {
+    state = JSON.parse(event.data)
+    render()
+    // The microphone's PC changed or became reachable: list its devices.
+    const machine = micMachine()
+    const reachable = machine && state.machines.some(entry => entry.id === machine && (entry.here || entry.status === 'connected'))
+    const key = reachable ? machine : null
+    if (key !== hadMic) {
+      hadMic = key
+      devices = null
+      if (key) loadDevices()
+    }
+  })
+  events.addEventListener('log', event => addLogs([JSON.parse(event.data)]))
+  events.addEventListener('notice', event => toast(JSON.parse(event.data).message))
+}
+
+async function main () {
+  wireMic()
+  wireModels()
+  wireLogs()
+  $('#start-all').addEventListener('click', () => act('/api/start-all', {}))
+  $('#stop-all').addEventListener('click', () => act('/api/stop-all', {}))
+  $('#quit').addEventListener('click', async () => {
+    await act('/api/quit', {})
+    window.close()
+  })
+  addLogs(await api('/api/logs').catch(() => []))
+  listen()
+}
+
+main()
