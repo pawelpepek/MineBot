@@ -33,6 +33,7 @@ const { PlanStore } = require('./plans/planStore')
 const { Planner, stepDoable, huntProblem } = require('./plans/planner')
 
 const PICKUP_SETTLE_MS = 500
+const PATH_THINK_MS = 20000 // pathfinder's default is 5000
 const GIFT_RADIUS = 8 // a gift is handed over close by; a throw further off is not meant for the bot
 const { ownerEntity, isThrownBy, distanceTo } = require('./world')
 
@@ -102,6 +103,12 @@ function createBot (config, voice = null) {
       movements.mining = new MiningMovements(bot)
       movements.flee = new FleeMovements(bot)
       bot.pathfinder.setMovements(movements.companion)
+      // Out of time, pathfinder walks to the node nearest the goal as the crow flies, and a dead end
+      // can be that: 29 blocks under a Nether portal, with a lava lake between, the bot stood still
+      // for minutes, and Collect gave up ores ("Took to long to decide path to goal"). Measured there
+      // (Nov 20): the way up took 9 s to find (16k nodes), 13.5 s with mining movements; at 5 s it
+      // timed out. While it thinks it already walks the best path so far, so this delays nothing.
+      bot.pathfinder.thinkTimeout = PATH_THINK_MS
       bot.pvp.movements = movements.companion // pvp otherwise chases with its own movements, which may dig
       bot.collectBlock.movements = null // collectblock would switch pathfinder to its own digging movements for good
       // here, not earlier: its physicsTick handler must run after pathfinder's
