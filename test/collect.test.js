@@ -256,11 +256,11 @@ test('stuck now and then while getting somewhere, it keeps going', async () => {
   assert.ok(!task.failed.has('(0, 64, 0)'))
 })
 
-// Diamond ore: a vein of three at x 10–11, one more far away at x 20. The bot has a pickaxe.
+// Diamond ore just under the bot: a vein of three at x 10–11, one more far away at x 20. The bot has a pickaxe.
 function oreBot () {
   const bot = woodBot({ logs: 0 })
   const world = new Map()
-  for (const [x, y] of [[10, 20], [11, 20], [11, 21], [20, 20]]) world.set(`${x},${y},0`, block('diamond_ore', new Vec3(x, y, 0)))
+  for (const [x, y] of [[10, 60], [11, 60], [11, 61], [20, 60]]) world.set(`${x},${y},0`, block('diamond_ore', new Vec3(x, y, 0)))
   const inventory = [{ name: 'iron_pickaxe', count: 1 }]
   bot.inventory.items = () => inventory
   bot.blockAt = pos => world.get(`${pos.x},${pos.y},${pos.z}`) ?? block('air', pos.clone())
@@ -279,7 +279,7 @@ test('two diamonds asked for: it finishes the vein it is in, but leaves ore else
   const { said, task } = await run(bot, { resource: 'diamond', count: 2 })
   assert.deepStrictEqual(said, ['collecting:diamentów', 'noTorches', 'collected:3'], 'no tree near to make torches from')
   assert.strictEqual(task.progress, 3)
-  assert.ok(world.has('20,20,0'), 'the far one stays')
+  assert.ok(world.has('20,60,0'), 'the far one stays')
 })
 
 test('"szukaj wszystkich rud" mines any ore', async () => {
@@ -314,6 +314,59 @@ test('no torches before mining: it fetches wood from a tree nearby, makes torche
   } finally {
     Collect.prototype.fetch = original
   }
+})
+
+// Diamond ore at y -58, the bot at 63 with a pickaxe and torches; pathfinder finds every stretch of
+// the way at once (or never, with `noWay`) and goto takes the bot there.
+function deepBot ({ ores = [[6, -58], [7, -58]], noWay = false } = {}) {
+  const bot = woodBot({ logs: 0 })
+  bot.entity.position = new Vec3(0, 63, 0)
+  const world = new Map()
+  for (const [x, y] of ores) world.set(`${x},${y},0`, block('diamond_ore', new Vec3(x, y, 0)))
+  const inventory = [{ name: 'diamond_pickaxe', count: 1 }, { name: 'torch', count: 16 }]
+  const legs = []
+  bot.inventory.items = () => inventory
+  bot.blockAt = pos => world.get(`${pos.x},${pos.y},${pos.z}`) ?? block('air', pos.clone())
+  bot.findBlocks = ({ matching, maxDistance, point }) => {
+    const from = point ?? bot.entity.position
+    return [...world.values()].filter(b => matching.includes(b.type) && b.position.distanceTo(from) <= maxDistance)
+      .map(b => b.position).sort((a, b) => a.distanceTo(from) - b.distanceTo(from))
+  }
+  bot.pathfinder.getPathFromTo = function * (movements, from, goal) {
+    yield { result: { status: noWay ? 'noPath' : 'success', path: noWay ? [] : [new Vec3(goal.x, goal.y, goal.z)], time: 1, visitedNodes: 1 } }
+  }
+  bot.pathfinder.goto = async goal => {
+    legs.push(new Vec3(goal.x, goal.y, goal.z))
+    bot.entity.position = new Vec3(goal.x, goal.y, goal.z)
+  }
+  bot.collectBlock.collect = async target => {
+    world.delete(`${target.position.x},${target.position.y},${target.position.z}`)
+    bot.entity.position = target.position.clone()
+    inventory.push({ name: 'diamond', count: 1 })
+  }
+  return { bot, legs }
+}
+
+test('diamonds far below: found where they lie, dug down to in short stretches, then mined', async () => {
+  // Nov 20: from y 63 a search 64 blocks round never reached them — "Nie widzę tu diamentów."
+  const { bot, legs } = deepBot()
+  const { said } = await run(bot, { resource: 'diamond', count: 2 })
+  assert.deepStrictEqual(said, ['collecting:diamentów', 'diggingDown:diamentów', 'collected:2'])
+  assert.ok(legs.length >= 9, `${legs.length} stretches for 113 blocks down`)
+  let from = new Vec3(0, 63, 0)
+  for (const leg of legs) {
+    assert.ok(leg.distanceTo(from) <= 13, `a stretch from ${from} to ${leg}`)
+    from = leg
+  }
+  assert.ok(legs.at(-1).y - -58 <= 8, 'the last stretch ends close above the ore')
+})
+
+test('with no way down to deep ore, it gives up after three and says so', async () => {
+  const { bot, legs } = deepBot({ ores: [[6, -58], [20, -58], [30, -58], [40, -58]], noWay: true })
+  const { said, task } = await run(bot, { resource: 'diamond', count: 2 })
+  assert.deepStrictEqual(said, ['collecting:diamentów', 'diggingDown:diamentów', 'cantDigDown:diamentów'])
+  assert.strictEqual(task.failed.size, 3)
+  assert.deepStrictEqual(legs, [])
 })
 
 test('a block that takes too long is given up', async () => {

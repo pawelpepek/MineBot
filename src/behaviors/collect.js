@@ -6,6 +6,8 @@ const { portalJoins, findPortal } = require('../portals')
 const { isDeepWaterAt } = require('../water')
 const { lightUp, hasTorches, craftTorches, craftPlanks, torchMaterialsMissing } = require('../torches')
 const { nextTick } = require('../delay')
+const { walkFar } = require('../longWalk')
+const { goals } = require('mineflayer-pathfinder')
 const { Job } = require('./job')
 const { Smelt } = require('./smelt')
 
@@ -25,6 +27,13 @@ const STUCK_SPOT = 1 // "the same spot": within this many blocks of the last suc
 // 10 blocks below it and was still at it 6 minutes later, silently (Nov 1).
 const TARGET_TIMEOUT_MS = 120000
 const DIG_ERRORS = 20 // pathfinder failing to dig this often on the way to one block: the block is given up
+// Ore further below the bot than FAR_BELOW is dug down to in stretches of DESCENT_LEG blocks
+// (descendTo), until it is no more than CLOSE_BELOW under the bot.
+const FAR_BELOW = 16
+const CLOSE_BELOW = 8
+const DESCENT_LEG = 12
+const DESCENT_ARRIVE = 2 // a stretch ends this close to its end point
+const DESCENT_FAILS = 3 // this many ores it couldn't dig down to: it stops trying
 
 // Mines a resource with mineflayer-collectblock until the bot holds the requested amount more
 // than when the task began, then finishes. One block at a time, so it can be interrupted
@@ -147,6 +156,7 @@ class Collect extends Job {
 
     const mined = [] // where it took blocks: the vein it is in
     let veinExtra = 0
+    let descentFails = 0
     while (!this.stopped) {
       const collected = progressAtStart + countItems(bot, resource.drops) - itemsAtStart
       this.task.progress = collected
@@ -162,7 +172,7 @@ class Collect extends Job {
       }
       if (bot.inventory.emptySlotCount() === 0) return say('noRoomFor', resource.label)
 
-      const block = enough ? this.nextInVein(resource, failed, mined) : this.nextTarget(resource, failed, mine)
+      let block = enough ? this.nextInVein(resource, failed, mined) : this.nextTarget(resource, failed, mine)
       if (!block && enough) return this.announce('collected', collected)
       if (!block) {
         // in a plan, why the step isn't done goes to the repair: "zetnij 4 drewna" with no tree near
@@ -171,6 +181,20 @@ class Collect extends Job {
         return collected > 0 ? this.announce('collectedSome', collected) : say('nothingToCollect', resource.label)
       }
       if (enough) veinExtra++
+
+      if (isFarBelow(bot, block)) {
+        if (!this.task.descending) say('diggingDown', resource.label)
+        this.task.descending = true
+        const reached = await this.descendTo(block, resource, failed)
+        if (this.stopped) return
+        if (!reached) {
+          failed.add(block.position.toString())
+          if (++descentFails < DESCENT_FAILS) continue
+          if (collected === 0) this.failed = `nie mogę się dokopać do: ${resource.label}`
+          return collected > 0 ? this.announce('collectedSome', collected) : say('cantDigDown', resource.label)
+        }
+        block = reached
+      }
 
       movements.mining.allowedTargets = new Set([block.position.toString()])
       this.target = block
@@ -207,12 +231,55 @@ class Collect extends Job {
   // SEARCH_RADIUS from its entrance, so when nothing is left there the search widens, and then
   // continues around the bot, which by now stands far from the entrance. Ore right by the bot
   // comes before the mine.
+  // Ore that lies deep (resource.richY: diamonds around y -58) is searched for there too, under the
+  // mine entrance and under the bot: from y 63 a search 64 blocks round barely reaches y 0, and the
+  // bot said "Nie widzę tu diamentów." every time (Nov 20). Nearer ore still comes first.
   nextTarget (resource, failed, mine = null) {
     const searches = mine
       ? [{ point: mine, maxDistance: MINE_RADIUS }, { point: undefined, maxDistance: MINE_RADIUS }]
       : [{ point: undefined, maxDistance: SEARCH_RADIUS }, { point: undefined, maxDistance: MINE_RADIUS }]
     if (mine && resource.ore) searches.unshift({ point: undefined, maxDistance: ORE_NEARBY })
+    if (resource.richY !== undefined) {
+      const at = this.ctx.bot.entity.position
+      if (mine) searches.push({ point: new Vec3(mine.x, resource.richY, mine.z), maxDistance: MINE_RADIUS })
+      searches.push({ point: new Vec3(Math.floor(at.x), resource.richY, Math.floor(at.z)), maxDistance: MINE_RADIUS })
+    }
     return this.firstUsable(resource, failed, searches)
+  }
+
+  // Ore far below the bot (diamonds at y -58, the bot at 63) is too far for one path: collectblock
+  // gives pathfinder 20 s, and a way through 120 blocks of rock takes far longer to find — every
+  // block dug costs more than the distance promises, so A* spreads through the rock. So the bot digs
+  // down towards it in stretches of DESCENT_LEG blocks, each found whole before a step is taken
+  // (src/longWalk.js): a staircase (straight down it never digs, src/movements.js), lit as it goes.
+  // Ore of the kind it passes on the way is mined first. → the block to mine, or null when a
+  // stretch has no way.
+  async descendTo (block, resource, failed) {
+    const { bot } = this.ctx
+    this.walking = true // stuck on the way: pathfinder lets go and the stretch fails (onPathReset)
+    this.stuck = null
+    try {
+      while (!this.stopped && isFarBelow(bot, block, CLOSE_BELOW)) {
+        const from = bot.entity.position.floored()
+        const way = block.position.minus(from)
+        const end = from.plus(way.scaled(Math.min(1, DESCENT_LEG / way.norm()))).floored()
+        const arrived = await walkFar(bot, new goals.GoalNear(end.x, end.y, end.z, DESCENT_ARRIVE), {
+          stopped: () => this.stopped,
+          label: `Collect down to ${block.name} at ${block.position}`
+        })
+        if (this.stopped) return null
+        if (!arrived) {
+          console.log(`Collect: no way down to ${block.name} at ${block.position} from ${bot.entity.position.floored()}`)
+          return null
+        }
+        await lightUp(bot).catch(err => console.log(`Collect: no torch placed (${err.message})`))
+        const passed = this.firstUsable(resource, failed, [{ point: undefined, maxDistance: ORE_NEARBY }])
+        if (passed) return passed
+      }
+      return this.stopped ? null : block
+    } finally {
+      this.walking = false
+    }
   }
 
   oreNearby (resource, failed) {
@@ -362,6 +429,11 @@ class Collect extends Job {
     this.ctx.bot.collectBlock.cancelTask().catch(() => {})
     this.cleanUp()
   }
+}
+
+// The block lies more than `depth` blocks below the bot's feet.
+function isFarBelow (bot, block, depth = FAR_BELOW) {
+  return block.position.y < bot.entity.position.y - depth
 }
 
 function countItems (bot, names) {

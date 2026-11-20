@@ -19,14 +19,14 @@ function placesFile () {
   return path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'minebot-places-')), 'places.json')
 }
 
-// Stone by the bot's flooded hole (x 0–4) and in the mine (x 100–104); the bot has a pickaxe.
+// Stone by the bot's flooded hole (x 0–4, 4 below it) and in the mine (x 100–104); the bot has a pickaxe.
 function stoneBot () {
   const bot = new EventEmitter()
   const world = new Map()
   for (const x0 of [0, 100]) {
     for (let x = x0; x < x0 + 5; x++) {
       const b = Block.fromProperties('stone', {}, 0)
-      b.position = new Vec3(x, 40, 1)
+      b.position = new Vec3(x, x0 === 0 ? 60 : 40, 1) // by the bot: within reach, no digging down
       world.set(b.position.toString(), b)
     }
   }
@@ -50,6 +50,10 @@ function stoneBot () {
     pathfinder: {
       setMovements () {},
       setGoal () {},
+      // the way to anywhere is found at once, one step long (src/longWalk.js)
+      * getPathFromTo (movements, from, goal) {
+        yield { result: { status: 'success', path: [new Vec3(goal.x, goal.y, goal.z)], time: 1, visitedNodes: 1 } }
+      },
       goto: async goal => {
         walked.push([goal.x, goal.y, goal.z])
         bot.entity.position = new Vec3(goal.x, goal.y, goal.z)
@@ -173,7 +177,8 @@ test('with a mine shown, iron right by the bot is mined where it is; the rest co
     bot.inventory.items().push({ name: 'raw_iron', count: 1 })
   }
   const said = await collect(bot, places, { resource: 'iron', count: 3 })
-  assert.deepStrictEqual(walked, [], 'no walk to the mine first')
+  // the ore in the mine lies 31 below: it digs down towards it in stretches, never via the entrance
+  assert.ok(!walked.some(([x, y, z]) => x === MINE.x && y === MINE.y && z === MINE.z), 'no walk to the mine first')
   assert.deepStrictEqual(mined, [2, 3, 101])
   assert.ok(!said.includes('goingToMine'))
   assert.strictEqual(said.at(-1), 'collected')

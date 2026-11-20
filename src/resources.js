@@ -2,6 +2,9 @@
 // no diacritics). Blocks are what it mines; what they drop is counted from the game data.
 // Only natural blocks: cobblestone, planks, bricks… are what players build with, so they're never mined.
 // underground: mined from the mine entrance, when the player has shown one ("tu jest kopalnia").
+// richY: the height where the ore is most common, for ores that lie mostly far below the surface
+// (Minecraft 1.21 ore placement). A search around a bot standing at y 63 doesn't reach there
+// (src/behaviors/collect.js); iron (peak 16), copper, coal and emerald do lie within reach.
 const RESOURCES = {
   wood: {
     label: 'drewna',
@@ -42,28 +45,32 @@ const RESOURCES = {
     underground: true,
     words: /\b(zlot\w*|zl)\b/, // "Wykop 16 zł." — Whisper wrote "złota" as currency
     blocks: name => name === 'gold_ore' || name === 'deepslate_gold_ore',
-    defaultCount: 8
+    defaultCount: 8,
+    richY: -16
   },
   diamond: {
     label: 'diamentów',
     underground: true,
     words: /\b(diament\w*)\b/,
     blocks: name => name === 'diamond_ore' || name === 'deepslate_diamond_ore',
-    defaultCount: 4
+    defaultCount: 4,
+    richY: -58
   },
   redstone: {
     label: 'redstone',
     underground: true,
     words: /\b(red ?ston\w*|czerwon\w* (pyl\w*|kamien\w*))\b/, // "red stone": spelled apart in chat and by Whisper
     blocks: name => name === 'redstone_ore' || name === 'deepslate_redstone_ore',
-    defaultCount: 8
+    defaultCount: 8,
+    richY: -58
   },
   lapis: {
     label: 'lazurytu',
     underground: true,
     words: /\b(lapis\w*|lazuryt\w*)\b/,
     blocks: name => name === 'lapis_ore' || name === 'deepslate_lapis_ore',
-    defaultCount: 8
+    defaultCount: 8,
+    richY: 0
   },
   emerald: {
     label: 'szmaragdów',
@@ -176,6 +183,15 @@ function resolveResource (registry, key) {
   return { key, ...resource, blockIds: blocks.map(b => b.id), drops, ore: isOre(blocks), dimension: dimensionOf(blocks) }
 }
 
+// The deepest richY among the resources these blocks belong to, or undefined when none lies deep.
+// "wykop cenne rudy" and "wykop złoże diamentu" search as deep as diamonds lie.
+function richYOf (blocks) {
+  const ys = Object.values(RESOURCES)
+    .filter(resource => resource.richY !== undefined && blocks.some(block => resource.blocks(block.name)))
+    .map(resource => resource.richY)
+  return ys.length > 0 ? Math.min(...ys) : undefined
+}
+
 // Blocks found only in the Nether. Asked for in the overworld, the bot goes there through a portal
 // it knows; before, ancient debris sent it to the mine it was shown in the overworld (Nov 20).
 const NETHER_ONLY = new Set(['ancient_debris', 'nether_quartz_ore', 'nether_gold_ore'])
@@ -200,6 +216,7 @@ function parseOreGroup (normalized) {
 // An ore group shaped like resolveResource: the blocks and drops of all its ores together.
 function resolveOreGroup (registry, group) {
   const parts = ORE_GROUPS[group].keys.map(key => resolveResource(registry, key))
+  const blockIds = parts.flatMap(part => part.blockIds)
   return {
     key: null,
     label: ORE_GROUPS[group].label,
@@ -207,7 +224,8 @@ function resolveOreGroup (registry, group) {
     ore: true,
     dimension: null, // overworld ores
     defaultCount: 8,
-    blockIds: parts.flatMap(part => part.blockIds),
+    blockIds,
+    richY: richYOf(blockIds.map(id => registry.blocks[id])),
     drops: new Set(parts.flatMap(part => [...part.drops]))
   }
 }
@@ -225,7 +243,17 @@ function resolveItems (registry, names, label) {
     .filter(block => block && (isNaturalTerrain(block.name) || isTreeLog(block.name)))
   const drops = new Set(blocks.flatMap(b => (b.drops ?? []).map(id => registry.items[id]?.name).filter(Boolean)))
   const underground = blocks.length > 0 && blocks.every(block => isUnderground(block.name))
-  return { key: null, label: `bloków: ${label}`, defaultCount: 16, blockIds: blocks.map(b => b.id), drops, underground, ore: isOre(blocks), dimension: dimensionOf(blocks) }
+  return {
+    key: null,
+    label: `bloków: ${label}`,
+    defaultCount: 16,
+    blockIds: blocks.map(b => b.id),
+    drops,
+    underground,
+    ore: isOre(blocks),
+    richY: richYOf(blocks),
+    dimension: dimensionOf(blocks)
+  }
 }
 
 // Ores and the stone they sit in: what a mine is for (a mine belongs to one dimension: in the

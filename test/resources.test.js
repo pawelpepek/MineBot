@@ -107,3 +107,13 @@ test('valuable ores are all but coal and copper', () => {
   assert.ok(valuable.drops.has('diamond') && valuable.drops.has('raw_iron') && !valuable.drops.has('coal'))
   assert.ok(valuable.ore && valuable.underground)
 })
+
+test('ores that lie deep say how deep; iron and coal lie within reach of the surface', () => {
+  const { resolveOreGroup, resolveItems } = require('../src/resources')
+  assert.strictEqual(resolveResource(registry, 'diamond').richY, -58)
+  assert.strictEqual(resolveResource(registry, 'iron').richY, undefined)
+  assert.strictEqual(resolveOreGroup(registry, 'valuable').richY, -58, 'as deep as its deepest ore')
+  assert.strictEqual(resolveOreGroup(registry, 'all').richY, -58)
+  assert.strictEqual(resolveItems(registry, ['deepslate_diamond_ore'], 'złoże diamentu').richY, -58)
+  assert.strictEqual(resolveItems(registry, ['andesite'], 'andezyt').richY, undefined)
+})
