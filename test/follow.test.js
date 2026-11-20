@@ -135,3 +135,35 @@ test('with no portal nearby it says the owner is out of reach', async () => {
   assert.strictEqual(goals.at(-1), null)
   assert.deepStrictEqual(said, ['otherDimension'])
 })
+
+test('a portal it gets no closer to: planned again once, then given up until the owner comes', async () => {
+  const { bot, goals } = portalBot()
+  const said = []
+  const companion = { enterPortals: false }
+  const follow = new Follow({ bot, owner: 'Owner', say: (key, at) => said.push(at ? [key, at] : key), movements: { companion } })
+  bot.players.Owner = { entity: { id: 1, position: new Vec3(10, 64, 0) } }
+  follow.start()
+  bot.players.Owner = {}
+  follow.update()
+  await settle()
+  const walks = goals.length
+
+  follow.portalBestAt = 0 // half a minute, not a block closer
+  await locateAgain(follow)
+  assert.strictEqual(goals.length, walks + 2, 'the path is planned again')
+  assert.deepStrictEqual([goals.at(-1).x, goals.at(-1).z], [11, 0])
+
+  follow.portalBestAt = 0
+  await locateAgain(follow)
+  assert.strictEqual(goals.at(-1), null)
+  assert.strictEqual(companion.enterPortals, false)
+  assert.deepStrictEqual(said.at(-1), ['cantReachPortalToYou', new Vec3(11, 64, 0)])
+
+  await locateAgain(follow)
+  assert.strictEqual(goals.at(-1), null, 'waits for the owner instead of trying again')
+
+  bot.players.Owner = { entity: { id: 1, position: new Vec3(3, 64, 0) } }
+  follow.update()
+  assert.strictEqual(follow.unreachablePortal, null)
+  assert.strictEqual(goals.at(-1).constructor.name, 'GoalFollow')
+})

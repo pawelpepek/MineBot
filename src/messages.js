@@ -59,6 +59,7 @@ module.exports = {
   walkingToYou: 'Jesteś daleko, idę do ciebie.',
   otherDimension: 'Jesteś w innym wymiarze, tam nie dojdę.',
   throughPortal: 'Idę za tobą przez portal.',
+  cantReachPortalToYou: at => `Nie mogę dojść do portalu przy ${at.x} ${at.y} ${at.z}. Przyjdź po mnie.`,
   toRememberedPortal: at => `Idę do portalu, który znam, przy ${at.x} ${at.y} ${at.z}.`,
   respawned: 'Zginąłem... Już wracam.',
   deathSpot: at => `Zginąłem przy ${at.x} ${at.y} ${at.z}. Powiedz „wróć po rzeczy”, a pójdę je zebrać.`,
