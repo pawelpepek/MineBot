@@ -99,6 +99,13 @@ test('only natural blocks among the named ones are mined', () => {
   assert.deepStrictEqual(resolveItems(registry, ['oak_planks', 'bread'], 'deski').blockIds, [])
 })
 
+test('ancient debris is mined like an ore', () => {
+  const debris = resolveItems(registry, ['ancient_debris'], 'pradawne zgliszcza')
+  assert.deepStrictEqual(debris.blockIds.map(id => registry.blocks[id].name), ['ancient_debris'])
+  assert.ok(debris.ore)
+  assert.ok(debris.drops.has('ancient_debris'))
+})
+
 test('"masz pochodnie?" answers with what it has of them', () => {
   const said = []
   const bot = {

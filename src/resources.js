@@ -106,7 +106,12 @@ const NATURAL_TERRAIN = new Set([
 ])
 
 function isNaturalTerrain (name) {
-  return NATURAL_TERRAIN.has(name) || name.endsWith('_ore')
+  return NATURAL_TERRAIN.has(name) || isOreBlock(name)
+}
+
+// Ores, and ancient debris: the Nether's ore, though its name doesn't say so.
+function isOreBlock (name) {
+  return name.endsWith('_ore') || name === 'ancient_debris'
 }
 
 const UNITS = {
@@ -199,7 +204,7 @@ function resolveOreGroup (registry, group) {
 
 // Ore comes in veins: Collect finishes the one it is in even when it has enough.
 function isOre (blocks) {
-  return blocks.length > 0 && blocks.every(block => block.name.endsWith('_ore'))
+  return blocks.length > 0 && blocks.every(block => isOreBlock(block.name))
 }
 
 // Blocks named in the game's words ("andezyt", "złoże złota", "brzozowy pień" — src/itemNames.js),
@@ -213,11 +218,12 @@ function resolveItems (registry, names, label) {
   return { key: null, label: `bloków: ${label}`, defaultCount: 16, blockIds: blocks.map(b => b.id), drops, underground, ore: isOre(blocks) }
 }
 
-// Ores and the stone they sit in: what a mine is for.
+// Ores and the stone they sit in: what a mine is for (a mine belongs to one dimension, so in the
+// Nether ancient debris is mined where it is found unless a mine was shown there).
 const UNDERGROUND = new Set(['stone', 'deepslate', 'andesite', 'diorite', 'granite', 'tuff', 'calcite'])
 
 function isUnderground (name) {
-  return UNDERGROUND.has(name) || name.endsWith('_ore')
+  return UNDERGROUND.has(name) || isOreBlock(name)
 }
 
 // Logs grow on trees; Collect still checks for natural leaves around one before cutting it.
