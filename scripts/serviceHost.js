@@ -1,8 +1,9 @@
 // MineBot's services on one PC, each started and stopped on its own, with their state: used by the
 // MineBot panel (scripts/panel.js) for this PC and by an agent session (scripts/agentSession.js) for
 // another. States: stopped, setup (installing what it needs), starting, running, failed.
-// The Minecraft server runs in its own window, and Ollama may already run from the tray: those count
-// as running while their port answers, whoever started them.
+// The Minecraft server runs in its own window: it counts as running while its port answers, whoever
+// started it. The LLM counts as running while its model is in VRAM: Ollama may run from the tray, where
+// killing it would only bring it back, so stopping the LLM unloads the model and leaves such an Ollama be.
 const { spawn } = require('child_process')
 const fs = require('fs')
 const path = require('path')
@@ -22,6 +23,29 @@ function portFor (name, config) {
   return null
 }
 
+// Ollama's loaded models (GET /api/ps), or null when it doesn't answer.
+async function ollamaModels (port) {
+  try {
+    const response = await fetch(`http://127.0.0.1:${port}/api/ps`, { signal: AbortSignal.timeout(1500) })
+    return ((await response.json()).models || []).map(model => model.name)
+  } catch {
+    return null
+  }
+}
+
+// Loads (keepAlive -1: until unloaded, as the bot asks) or unloads (0) a model: a generate request
+// without a prompt only does that.
+async function ollamaKeep (port, model, keepAlive) {
+  const response = await fetch(`http://127.0.0.1:${port}/api/generate`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ model, keep_alive: keepAlive }),
+    signal: AbortSignal.timeout(keepAlive === 0 ? 15000 : 180000)
+  })
+  const text = await response.text()
+  if (!response.ok) throw new Error(`Ollama answered ${response.status}: ${text.slice(0, 200)}`)
+}
+
 class ServiceHost {
   // onLine(name, line); onState(name, state, detail); onExit(name, code, critical)
   constructor ({ onLine, onState, onExit = () => {} }) {
@@ -30,6 +54,8 @@ class ServiceHost {
     this.states = {}
     this.ports = {}
     this.stopping = new Set()
+    this.llmModel = null
+    this.loadingLlm = false
     this.supervisor = new Supervisor({
       onLine,
       onExit: (name, code, critical) => {
@@ -50,6 +76,7 @@ class ServiceHost {
 
   // Services assigned to this PC: their state is reported even before they are started here.
   watch (names, config) {
+    if (names.includes('llm')) this.llmModel = config.llm?.model || null
     for (const name of names) {
       const port = portFor(name, config)
       if (port) this.ports[name] = port
@@ -68,6 +95,7 @@ class ServiceHost {
     if (!this.states[name]) this.set(name, 'stopped')
     const port = portFor(name, config)
     if (port) this.ports[name] = port
+    if (name === 'llm') this.llmModel = config.llm?.model || null
     if (name === 'server' && await isListening('127.0.0.1', port)) return this.refresh()
     try {
       if (install) {
@@ -92,10 +120,39 @@ class ServiceHost {
     } finally {
       this.stopping.delete(name)
     }
+    if (name === 'llm') return this.unloadLlm()
     if (this.ports[name] && await isListening('127.0.0.1', this.ports[name])) {
-      throw new Error(name === 'llm' ? 'Ollama was not started by MineBot - quit it from the tray' : `Something else listens on port ${this.ports[name]}`)
+      throw new Error(`Something else listens on port ${this.ports[name]}`)
     }
     this.set(name, 'stopped')
+  }
+
+  // An Ollama MineBot didn't start keeps running; its models leave the GPU.
+  async unloadLlm () {
+    const port = this.ports.llm
+    const models = port ? await ollamaModels(port) : null
+    if (models === null) return this.set('llm', 'stopped')
+    for (const model of models) {
+      await ollamaKeep(port, model, 0)
+      this.onLine('llm', `Unloaded ${model} from the GPU`)
+    }
+    this.set('llm', 'stopped', 'Ollama in the tray, no model in VRAM')
+  }
+
+  async loadLlm () {
+    const port = this.ports.llm
+    if (!port || !this.llmModel) return
+    this.loadingLlm = true
+    this.set('llm', 'starting', 'loading the model')
+    try {
+      await ollamaKeep(port, this.llmModel, -1)
+      this.onLine('llm', `${this.llmModel} loaded into the GPU`)
+    } catch (err) {
+      this.onLine('llm', `Loading ${this.llmModel} failed: ${err.message}`)
+    } finally {
+      this.loadingLlm = false
+    }
+    await this.refresh()
   }
 
   stopAll () {
@@ -105,6 +162,7 @@ class ServiceHost {
   exited (name, code) {
     if (name === 'llm-pull') {
       if (code !== 0) this.onLine('llm', `Downloading the model failed (${code})`)
+      else return this.loadLlm() // pulled (or there already): into the GPU, as the panel's start means
       return this.refresh()
     }
     if (this.supervisor.isRunning(name)) return // a restart already runs the new one
@@ -122,15 +180,31 @@ class ServiceHost {
       if (name === 'server') {
         if (listening) this.set(name, 'running', 'in its own window')
         else if (state !== 'starting') this.set(name, 'stopped')
+      } else if (name === 'llm') {
+        await this.refreshLlm(state, alive, listening)
       } else if (port) {
-        const pulling = name === 'llm' && this.supervisor.isRunning('llm-pull')
-        if (listening) this.set(name, 'running', alive ? (pulling ? 'downloading the model' : '') : 'started outside MineBot')
+        if (listening) this.set(name, 'running', alive ? '' : 'started outside MineBot')
         else if (alive) this.set(name, 'starting', name === 'basal' ? 'loading the model' : '')
         else if (state === 'running' || (state === 'starting' && name !== 'basal')) this.set(name, 'stopped')
       } else if (alive) {
         this.set(name, 'running')
       }
     }
+  }
+
+  // Running = the model is in VRAM; Ollama's own state only matters when MineBot started it.
+  async refreshLlm (state, alive, listening) {
+    if (this.loadingLlm) return
+    if (this.supervisor.isRunning('llm-pull')) return this.set('llm', 'starting', 'downloading the model')
+    if (!listening) {
+      if (alive) this.set('llm', 'starting')
+      else if (state === 'running' || state === 'starting') this.set('llm', 'stopped')
+      return
+    }
+    const models = await ollamaModels(this.ports.llm)
+    if (models?.length) this.set('llm', 'running', alive ? 'model in VRAM' : 'model in VRAM, Ollama outside MineBot')
+    else if (alive) this.set('llm', 'running', 'no model in VRAM')
+    else if (state !== 'failed') this.set('llm', 'stopped', 'Ollama in the tray, no model in VRAM')
   }
 
   // Input devices, with their loudness over `seconds` when > 0: voice/mic_check.py --json.

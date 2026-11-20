@@ -9,7 +9,11 @@ const DETAILS = {
   'loading the model': 'ładuje model',
   'downloading the model': 'pobiera model',
   'started outside MineBot': 'uruchomiony poza MineBotem',
-  'checking the installation': 'sprawdza instalację'
+  'checking the installation': 'sprawdza instalację',
+  'model in VRAM': 'model w pamięci GPU',
+  'model in VRAM, Ollama outside MineBot': 'model w GPU, Ollama z zasobnika',
+  'no model in VRAM': 'bez modelu w GPU',
+  'Ollama in the tray, no model in VRAM': 'Ollama w zasobniku, model zwolniony'
 }
 const DESCRIPTIONS = {
   server: 'Minecraft Java, osobne okno',
