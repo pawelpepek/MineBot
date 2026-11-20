@@ -307,6 +307,81 @@ test('home after "wróć do domu", it empties its pockets into the chest by the 
   assert.deepStrictEqual(tasks.queue, [])
 })
 
+// A shield in the off-hand (slot 45), and just enough of mineflayer to raise it.
+function giveShield (bot) {
+  bot.getEquipmentDestSlot = slot => ({ head: 5, torso: 6, legs: 7, feet: 8 })[slot] ?? 45
+  bot.inventory.slots[45] = { name: 'shield', count: 1, slot: 45 }
+  Object.assign(bot, {
+    usingHeldItem: false,
+    lookAt: () => Promise.resolve(),
+    activateItem (offHand) { this.usingHeldItem = offHand },
+    deactivateItem () { this.usingHeldItem = false }
+  })
+}
+
+test('with a shield it blocks a creeper where it stands, says so once, and never waits for it', () => {
+  const bot = fakeBot()
+  giveShield(bot)
+  const said = []
+  const tasks = new TaskManager({ bot, owner: 'Owner', movements: {}, say: key => said.push(key) })
+  const creeper = { id: 8, name: 'creeper', type: 'hostile', isValid: true, position: new Vec3(7, 64, 0) }
+  bot.entities[creeper.id] = creeper
+
+  tasks.tick()
+  assert.strictEqual(tasks.selection.kind, 'BLOCK')
+  assert.match(tasks.describe(), /tarczą/)
+  assert.strictEqual(bot.usingHeldItem, true, 'shield up')
+
+  creeper.position = new Vec3(9, 64, 0) // out of the creeper radius, not out of the shield's
+  tasks.tick()
+  assert.strictEqual(tasks.selection.kind, 'BLOCK', 'keeps the shield up until Block is done')
+
+  for (let time = 0; time < 4; time++) { // the creeper keeps coming back: no waiting, no new shout
+    creeper.position = new Vec3(20, 64, 0)
+    tasks.tick()
+    assert.notStrictEqual(tasks.selection.kind, 'BLOCK')
+    assert.strictEqual(bot.usingHeldItem, false, 'shield down')
+    creeper.position = new Vec3(7, 64, 0)
+    tasks.tick()
+    assert.strictEqual(tasks.selection.kind, 'BLOCK')
+    assert.strictEqual(bot.usingHeldItem, true, 'shield up again')
+  }
+  assert.deepStrictEqual(said.filter(key => ['fleeing', 'shielding', 'goingAround', 'creeperInTheWay'].includes(key)), ['shielding'])
+
+  bot.inventory.slots[45] = null // no shield: it runs
+  creeper.position = new Vec3(20, 64, 0)
+  tasks.tick()
+  creeper.position = new Vec3(7, 64, 0)
+  tasks.tick()
+  assert.strictEqual(tasks.selection.kind, 'FLEE')
+  tasks.stop()
+})
+
+test('a creeper that never comes while it blocks is let be until it is right there', () => {
+  const bot = fakeBot()
+  giveShield(bot)
+  const tasks = new TaskManager({ bot, owner: 'Owner', movements: {}, say () {} })
+  const creeper = { id: 8, name: 'creeper', type: 'hostile', isValid: true, position: new Vec3(7, 64, 0) }
+  bot.entities[creeper.id] = creeper
+  tasks.tick()
+  assert.strictEqual(tasks.selection.kind, 'BLOCK')
+  tasks.running.startedAt -= 60000 // it stood there a minute
+  tasks.tick()
+  tasks.tick()
+  assert.strictEqual(tasks.selection.kind, 'FOLLOW')
+  creeper.position = new Vec3(3, 64, 0)
+  tasks.tick()
+  assert.strictEqual(tasks.selection.kind, 'BLOCK', 'about to blow up')
+  tasks.handle([{ action: ACTIONS.STAY, params: {} }]) // a new order: every creeper counts again from 8
+  creeper.position = new Vec3(20, 64, 0)
+  tasks.tick()
+  assert.strictEqual(tasks.selection.kind, 'STAY')
+  creeper.position = new Vec3(7, 64, 0)
+  tasks.tick()
+  assert.strictEqual(tasks.selection.kind, 'BLOCK')
+  tasks.stop()
+})
+
 test('going round: paths avoid the creeper until it is far behind or a new order comes', () => {
   const bot = fakeBot()
   const avoided = []

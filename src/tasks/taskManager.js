@@ -3,15 +3,16 @@ const { selectBehavior, selectionKey, pickThreat, THREAT_RADIUS_BOT } = require(
 const world = require('../world')
 const { Attack } = require('../behaviors/attack')
 const { Flee, SAFE_DISTANCE } = require('../behaviors/flee')
+const { Block } = require('../behaviors/block')
 const { ReportInventory } = require('../behaviors/reportInventory')
 const { chestByHome } = require('../behaviors/store')
 const { describeActivity } = require('./status')
 const { BehaviorFactory } = require('./behaviorFactory')
-const { CreeperAvoidance } = require('./creeperAvoidance')
+const { CreeperAvoidance, CREEPER_RADIUS } = require('./creeperAvoidance')
 const { describeRecipe } = require('../behaviors/info')
 const { PlanRunner } = require('../plans/planRunner')
 const { PlanStore } = require('../plans/planStore')
-const { combatGear } = require('../equipment')
+const { combatGear, shieldOf } = require('../equipment')
 
 const TICK_MS = 250
 const REFLEX_PAUSE_MS = 10000 // after "stój" the bot doesn't pick new fights for a while
@@ -152,7 +153,7 @@ class TaskManager {
   acknowledgeWaiting (queued) {
     const waiting = queued.find(task => this.queue.includes(task))
     if (!waiting || !this.running || this.running.task === waiting) return
-    if (['FLEE', 'DEFEND', 'EAT', 'WAIT'].includes(this.selection?.kind)) this.ctx.say('status', this.describe())
+    if (['FLEE', 'BLOCK', 'DEFEND', 'EAT', 'WAIT'].includes(this.selection?.kind)) this.ctx.say('status', this.describe())
   }
 
   // Called on death: forget everything, keep the base mode. A plan waits for "kontynuuj plan".
@@ -167,9 +168,9 @@ class TaskManager {
     const { bot, owner } = this.ctx
     const ownerEntity = world.ownerEntity(bot, owner)
     // Distance first: the sight check casts rays, and nearestEntity asks about every entity.
-    const reaches = (radius, filter) => e => filter(e) && world.distanceTo(bot, e) <= radius &&
+    const within = (e, radius) => world.distanceTo(bot, e) <= radius &&
       (world.distanceTo(bot, e) <= UNSEEN_RADIUS || world.inSight(bot, e))
-    const nearBot = world.nearestEntity(bot, reaches(THREAT_RADIUS_BOT, world.isHostile), THREAT_RADIUS_BOT)
+    const nearBot = world.nearestEntity(bot, e => world.isHostile(e) && within(e, THREAT_RADIUS_BOT), THREAT_RADIUS_BOT)
     const nearOwner = ownerEntity
       ? world.nearestEntity(bot, world.isHostile, THREAT_RADIUS_OWNER, ownerEntity.position)
       : null
@@ -177,10 +178,14 @@ class TaskManager {
     const threat = pickThreat({ nearBot, nearOwner, ownerDistance })
     const defending = this.running instanceof Attack && !this.running.done && !this.running.task ? this.running.target : null
     const enemy = defending ?? threat
-    // Once running from a creeper, it keeps running until Flee is done (far enough or time up),
-    // not just until the creeper is out of its radius.
-    const fleeingFrom = this.running instanceof Flee && !this.running.done && !this.running.task ? this.running.threat : null
-    const creeperRadius = this.creepers.creeperRadius()
+    // Once running from a creeper or blocking it, it keeps on until Flee or Block is done (far
+    // enough, gone, or time up), not just until the creeper is out of its radius.
+    const escaping = (this.running instanceof Flee || this.running instanceof Block) && !this.running.done && !this.running.task
+      ? this.running.threat
+      : null
+    const creeper = world.nearestEntity(bot, e => world.isExplosive(e) && within(e, this.creepers.radiusFor(e)), CREEPER_RADIUS)
+    const danger = world.nearestEntity(bot, world.isAvoided, SAFE_DISTANCE) ??
+      creeper ?? (escaping && world.isExplosive(escaping) ? escaping : null)
     const gear = combatGear(bot)
     return {
       health: bot.health,
@@ -188,9 +193,8 @@ class TaskManager {
       hasFood: world.bestFood(bot) !== null,
       armed: gear.weapon !== null,
       armor: gear.armor,
-      danger: world.nearestEntity(bot, world.isAvoided, SAFE_DISTANCE) ??
-        world.nearestEntity(bot, reaches(creeperRadius, world.isExplosive), creeperRadius) ??
-        (fleeingFrom && world.isExplosive(fleeingFrom) ? fleeingFrom : null),
+      danger,
+      canBlock: danger !== null && world.isExplosive(danger) && shieldOf(bot) !== null,
       threat,
       threatNearBot: threat !== null && threat === nearBot,
       threatClose: threat !== null && world.distanceTo(bot, threat) < THREAT_CLOSE,
@@ -237,6 +241,7 @@ class TaskManager {
       return
     }
     if (selection.kind === 'FLEE') this.creepers.noteFlight(selection.target)
+    if (selection.kind === 'BLOCK') this.creepers.noteBlock(selection.target)
     if (selection.kind === 'WAIT') this.creepers.announceWait()
     this.running = this.behaviors.create(selection)
     this.runningKey = key
@@ -256,6 +261,7 @@ class TaskManager {
   finishRunning () {
     const { task, needsPlan, failed } = this.running
     if (task && this.queue[0] === task) this.queue.shift()
+    if (this.running instanceof Block && this.running.timedOut) this.creepers.noteStandoff(this.running.threat)
     // "zrób żelazny kilof" with no iron, "wykop żelazo" with no pickaxe: the player's command becomes
     // a plan the LLM writes, which gets what was missing first. Not a plan's own step: its failure
     // is the plan's to repair. Next turn of the event loop: handle() ticks, and this is inside a tick.

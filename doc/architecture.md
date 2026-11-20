@@ -84,6 +84,8 @@ Distance alone was not enough: in caves the creeper was in the next corridor, 7.
 
 The player's order beats the bot's fear of creepers. After "chodź za mną" or "do mnie" the bot stops running from a creeper and goes past creepers for 60 s. During that time it doesn't wait for one in its way, and it runs only from a creeper within 4 blocks (one lights up at 3). Any other order ends this sooner. None of this applies while the bot's health is at 5 hearts or less (`LOW_HEALTH`). At 1.6 hearts and starving, it answered "przyjdź do mnie" and a creeper's blast from 4 blocks killed it (1.11).
 
+With a shield (in the off-hand or only carried), the bot **blocks** a creeper instead of running from it (`BLOCK`, `src/behaviors/block.js`; added 20.11 at the maintainer's request). It stops, puts the shield in the off-hand if it isn't there, faces the creeper and raises the shield. A shield takes a creeper's whole blast from the front ([research.md](research.md#shields)), so this applies at any health. The shield stays up until the creeper blows up, goes more than 10 blocks away, or 15 s have passed. Then the bot carries on along paths that keep clear of the creeper, as after running from one. It never waits for a creeper it can block. It says "Creeper! Zasłaniam się tarczą." once per creeper per 30 s. If the 15 s run out and the creeper never came (across water, say), that creeper counts only within 4 blocks for the next 90 s or until a new order. The cost is that the creeper blows up where the bot stands, so the blast destroys blocks. Running away mostly avoided that. A warden is still run from.
+
 ## Task queue
 
 - Each entry is one action from the vocabulary plus parameters, e.g. `{ action: 'COLLECT', item: 'log', count: 16 }`.

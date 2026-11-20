@@ -71,6 +71,13 @@ function combatGear (bot) {
   return { weapon: best(bot.inventory.items(), weaponRank)?.name ?? null, armor: armorPoints(wornItems(bot)) }
 }
 
+// The shield it would block with: the one in the off-hand, else the first one carried, else null.
+function shieldOf (bot) {
+  const offHand = bot.inventory.slots[bot.getEquipmentDestSlot('off-hand')]
+  if (offHand?.name === 'shield') return offHand
+  return bot.inventory.items().find(item => item.name === 'shield') ?? null
+}
+
 function wornItems (bot) {
   const worn = {}
   for (const slot of [...Object.keys(ARMOR), 'off-hand']) worn[slot] = bot.inventory.slots[bot.getEquipmentDestSlot(slot)] ?? null
@@ -112,4 +119,4 @@ function isGear (name) {
 const WORN_SLOTS = [5, 6, 7, 8] // window slots of what it wears: head, chest, legs, feet
 const OFF_HAND_SLOT = 45
 
-module.exports = { equipBestArmor, equipBestWeapon, upgrades, armorRank, weaponRank, armorPoints, combatGear, armorSlotOf, isGear, wornItems, serialized, WORN_SLOTS, OFF_HAND_SLOT }
+module.exports = { equipBestArmor, equipBestWeapon, upgrades, armorRank, weaponRank, armorPoints, combatGear, shieldOf, armorSlotOf, isGear, wornItems, serialized, WORN_SLOTS, OFF_HAND_SLOT }

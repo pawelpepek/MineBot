@@ -8,6 +8,7 @@ const { Stay } = require('../behaviors/stay')
 const { ComeHere } = require('../behaviors/comeHere')
 const { Attack } = require('../behaviors/attack')
 const { Flee } = require('../behaviors/flee')
+const { Block } = require('../behaviors/block')
 const { Eat } = require('../behaviors/eat')
 const { UseBed } = require('../behaviors/useBed')
 const { SetSpawnPoint } = require('../behaviors/setSpawnPoint')
@@ -77,6 +78,8 @@ class BehaviorFactory {
     switch (selection.kind) {
       case 'FLEE':
         return new Flee(ctx, selection.target)
+      case 'BLOCK':
+        return new Block(ctx, selection.target)
       case 'WAIT':
         return new Stay(ctx)
       case 'EAT':

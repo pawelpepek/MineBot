@@ -49,6 +49,7 @@ module.exports = {
   enemyNearYou: mob => `Uwaga, ${mob} koło ciebie! Idę pomóc.`,
   wontAttackCreeper: 'Creepera nie atakuję, wybuchnie. Mogę do niego strzelić z łuku.',
   fleeing: 'Uciekam!',
+  shielding: 'Creeper! Zasłaniam się tarczą.',
   creeperInTheWay: 'Creeper stoi mi na drodze i nie da się go obejść. Poczekam tu, aż odejdzie.',
   goingAround: 'Creeper stoi mi na drodze, obejdę go.',
   nothingToFlee: 'Nie ma przed czym uciekać.',

@@ -43,6 +43,13 @@ test('a creeper in the way holds the task and following, not the base mode stay'
   assert.deepStrictEqual(selectBehavior(state({ blockedBy: creeper, danger: creeper })), { kind: 'FLEE', target: creeper })
 })
 
+test('with a shield it blocks a creeper instead of running, even when hurt', () => {
+  const creeper = { id: 3, name: 'creeper' }
+  assert.deepStrictEqual(selectBehavior(state({ task, danger: creeper, canBlock: true })), { kind: 'BLOCK', target: creeper })
+  assert.deepStrictEqual(selectBehavior(state({ danger: creeper, canBlock: true, health: 3, threat: zombie })), { kind: 'BLOCK', target: creeper })
+  assert.deepStrictEqual(selectBehavior(state({ danger: creeper, canBlock: false })), { kind: 'FLEE', target: creeper })
+})
+
 test('defending the player beats the current task', () => {
   assert.deepStrictEqual(selectBehavior(state({ task, threat: zombie })), { kind: 'DEFEND', target: zombie })
 })

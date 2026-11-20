@@ -29,6 +29,12 @@ Findings that shaped the design, with sources. Checked in October 2026; verify b
 - Ready-made plugins cover most basic skills: `mineflayer-pathfinder` (navigation, `GoalFollow`), `mineflayer-pvp` (melee combat, not actively maintained), `mineflayer-collectblock` (find, dig and pick up blocks), `mineflayer-auto-eat`, `mineflayer-tool`, `mineflayer-armor-manager`. Crafting chains and building need custom code.
 - In current minecraft-data hostile mobs have `entity.type === 'hostile'`; older examples (including the official `guard.js`) test `'mob'` and silently miss them.
 - Project reference: the [`mineflayer` skill](../.claude/skills/mineflayer/SKILL.md).
+- A shield in the off-hand is raised with `bot.activateItem(true)` (a `use_item` packet with hand 1) and lowered with `bot.deactivateItem()`. Changing the held hotbar item sets `bot.usingHeldItem` back to false, and the server stops the use too (read in mineflayer 4.39 `lib/plugins/inventory.js`).
+
+## Shields
+
+- In Java Edition a raised shield blocks all explosions, creepers included, when the blast is in front of the player ([Minecraft Wiki, Blocking](https://minecraft.wiki/w/Blocking); Mojang bug report [MC-274463](https://bugs-legacy.mojang.com/browse/MC-274463)). Blocking starts 0.25 s after raising, so the shield has to go up before the creeper's 1.5 s fuse runs out. In MC-274463 a player raised it only once the creeper was flashing and still died.
+- Not confirmed: whether a blocked blast still knocks the player back, and how much durability it costs (one 1.21 report says none). Check this in game before relying on it near cliffs or lava.
 
 ## Hardware checks
 

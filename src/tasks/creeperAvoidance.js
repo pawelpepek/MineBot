@@ -12,22 +12,27 @@ const DETOUR_MOVED = 3 // the creeper walked this far: the path round it is plan
 const DETOUR_REPLAN_MS = 3000
 const BRAVE_MS = 60000 // after "chodź za mną" / "do mnie" it goes past creepers this long…
 const BRAVE_CREEPER_RADIUS = 4 // …running only from one this close (it lights up at 3)
+const STANDOFF_MS = 90000 // a creeper it held its shield up at for nothing counts only this close for so long
 
 // What the bot does about a mob it keeps running from (doc/architecture.md#priorities): one shout per
 // flight, paths that keep clear of a creeper, waiting for one that keeps catching up, and going past
-// creepers when the player calls it. The task manager tells it what happens and asks what to do.
+// creepers when the player calls it. With a shield it blocks a creeper's blast instead of running.
+// The task manager tells it what happens and asks what to do.
 class CreeperAvoidance {
   constructor (ctx) {
     this.ctx = ctx
     this.lastFlee = null // { id, at }: the mob it last started running from
+    this.lastBlock = null // { id, at }: the creeper it last raised its shield at
     this.blocked = null // { entity, until }: a creeper in the way of the task or of following
     this.detour = null // { entity, tries, until, from, planned }: the creeper paths are keeping clear of
+    this.standoff = null // { entity, until }: a creeper that wouldn't come while it blocked
     this.braveUntil = 0 // the player called it past creepers: their order beats its fear of them
   }
 
   // A new order is worth another try; running from that creeper again blocks it at once.
   newOrder () {
     this.blocked = null
+    this.standoff = null
     this.endDetour()
     this.braveUntil = 0
   }
@@ -40,7 +45,9 @@ class CreeperAvoidance {
   // Called on death.
   reset () {
     this.lastFlee = null
+    this.lastBlock = null
     this.blocked = null
+    this.standoff = null
   }
 
   // Going past creepers because the player called it — not when hurt: at 1.6 hearts and starving
@@ -49,8 +56,15 @@ class CreeperAvoidance {
     return Date.now() < this.braveUntil && this.ctx.bot.health > LOW_HEALTH
   }
 
-  creeperRadius () {
-    return this.brave() ? BRAVE_CREEPER_RADIUS : CREEPER_RADIUS
+  // How close this creeper must be to send the bot running or behind its shield.
+  radiusFor (creeper) {
+    return this.brave() || this.standsOff(creeper) ? BRAVE_CREEPER_RADIUS : CREEPER_RADIUS
+  }
+
+  standsOff (creeper) {
+    if (!this.standoff) return false
+    if (Date.now() > this.standoff.until) this.standoff = null
+    return this.standoff?.entity === creeper
   }
 
   // The creeper it should wait for, or null: none when it was called past them.
@@ -77,11 +91,7 @@ class CreeperAvoidance {
     const again = this.lastFlee?.id === target.id && Date.now() - this.lastFlee.at < FLEE_AGAIN_MS
     this.lastFlee = { id: target.id, at: Date.now() }
     const explosive = world.isExplosive(target)
-    if (explosive) {
-      const at = p => `${Math.floor(p.x)} ${Math.floor(p.y)} ${Math.floor(p.z)}`
-      console.log(`Running from a creeper at ${at(target.position)} (bot at ${at(bot.entity.position)}, ` +
-        `${world.inSight(bot, target) ? 'in sight' : 'behind blocks'})`)
-    }
+    if (explosive) logCreeper(bot, 'Running from', target)
     if (!again) say('fleeing')
     if (!explosive) return
     if (again && (this.blocked?.entity === target || (this.detour?.entity === target && this.detour.tries >= MAX_DETOURS))) {
@@ -89,6 +99,22 @@ class CreeperAvoidance {
       this.blocked = { entity: target, until: Date.now() + BLOCKED_MAX_MS, announced }
       this.endDetour()
     } else this.startDetour(target, again)
+  }
+
+  // It raises its shield at a creeper: says so once, and once the shield is down its paths keep
+  // clear of the creeper, as after running from one. A shield never makes it wait.
+  noteBlock (creeper) {
+    const again = this.lastBlock?.id === creeper.id && Date.now() - this.lastBlock.at < FLEE_AGAIN_MS
+    this.lastBlock = { id: creeper.id, at: Date.now() }
+    logCreeper(this.ctx.bot, 'Shielding from', creeper)
+    if (!again) this.ctx.say('shielding')
+    if (this.detour?.entity !== creeper) this.startDetour(creeper, false)
+  }
+
+  // The shield was up the whole time and the creeper never came (across water, say): back to work,
+  // raising it again only when that creeper is right there.
+  noteStandoff (creeper) {
+    this.standoff = { entity: creeper, until: Date.now() + STANDOFF_MS }
   }
 
   // It starts waiting for the creeper: said once per wait.
@@ -145,4 +171,10 @@ class CreeperAvoidance {
   }
 }
 
-module.exports = { CreeperAvoidance }
+function logCreeper (bot, what, creeper) {
+  const at = p => `${Math.floor(p.x)} ${Math.floor(p.y)} ${Math.floor(p.z)}`
+  console.log(`${what} a creeper at ${at(creeper.position)} (bot at ${at(bot.entity.position)}, ` +
+    `${world.inSight(bot, creeper) ? 'in sight' : 'behind blocks'})`)
+}
+
+module.exports = { CreeperAvoidance, CREEPER_RADIUS }

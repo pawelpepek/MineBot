@@ -14,7 +14,7 @@ function mobName (entity) {
 
 // The answer to "co robisz?": what the bot is busy with now, and the task it gets back to after
 // a fight or a meal. state: {
-//   kind,     // what selectBehavior picked: FLEE, EAT, DEFEND, WAIT, TASK, or the base mode; null when idle
+//   kind,     // what selectBehavior picked: FLEE, BLOCK, EAT, DEFEND, WAIT, TASK, or the base mode; null when idle
 //   task,     // the task being worked on (kind TASK)
 //   target,   // the mob it fights or flees from
 //   pending,  // head of the task queue
@@ -32,6 +32,7 @@ function describeActivity ({ kind = null, task = null, target = null, pending = 
 function describeKind (kind, task, target) {
   switch (kind) {
     case 'FLEE': return target ? `Uciekam, bo ${mobName(target)} jest za blisko.` : 'Uciekam.'
+    case 'BLOCK': return 'Zasłaniam się tarczą przed creeperem.'
     case 'WAIT': return 'Czekam, aż creeper zejdzie mi z drogi.'
     case 'EAT': return 'Jem.'
     case 'DEFEND': return target ? `Walczę z potworem: ${mobName(target)}.` : 'Walczę.'

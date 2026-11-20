@@ -101,6 +101,7 @@ function ruleChoice (selection) {
   switch (selection.kind) {
     case 'DEFEND': return 'FIGHT'
     case 'FLEE': return 'FLEE'
+    case 'BLOCK': return 'FLEE' // the rules' answer to a creeper, with a shield: no option of its own
     case 'EAT': return 'EAT'
     default: return 'CARRY_ON'
   }

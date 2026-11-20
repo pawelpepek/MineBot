@@ -36,6 +36,7 @@ function reactToThreat (state) {
 //   armed,         // has a sword or axe (src/equipment.js combatGear)
 //   armor,         // armor points it wears
 //   danger,        // entity to flee from no matter what (warden, creeper), or null
+//   canBlock,      // the danger is a creeper and the bot has a shield: it blocks instead of running
 //   threat,        // hostile near the bot or the owner, or null
 //   threatNearBot, // the threat is near the bot itself, not only near the owner
 //   threatClose,   // the threat is right next to the bot
@@ -49,7 +50,8 @@ function reactToThreat (state) {
 //   base           // 'FOLLOW' or 'STAY'
 // }
 function selectBehavior (state) {
-  if (state.danger) return { kind: 'FLEE', target: state.danger }
+  // A shield takes a creeper's whole blast from the front; running only puts it off (Nov 20).
+  if (state.danger) return { kind: state.canBlock ? 'BLOCK' : 'FLEE', target: state.danger }
   const enemy = state.defending ?? state.threat
   if (enemy && state.health <= LOW_HEALTH) {
     // Hurt: get away — unless the mob fights hand to hand and is already on the bot. A spider is
