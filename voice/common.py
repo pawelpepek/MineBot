@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -83,6 +84,8 @@ def load_piper(voice_name):
 
 def clip_path(key, text):
     """One cached clip per reply key and exact text, so edited messages get re-rendered."""
+    if not isinstance(key, str) or not re.fullmatch(r"[A-Za-z0-9_]+", key):  # it names a folder: no "..", no path
+        raise ValueError(f"not a reply key: {key!r}")
     digest = hashlib.sha1(text.encode("utf-8")).hexdigest()[:10]
     return CLIPS_DIR / key / f"{digest}.wav"
 

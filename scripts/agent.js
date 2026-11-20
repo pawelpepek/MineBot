@@ -18,11 +18,11 @@ const { WebSocketServer } = require('ws')
 const { readRawConfig, DEFAULTS } = require('../src/config')
 const { findMachine, portOf, DEFAULT_BASAL_PORT, DEFAULT_LLM_PORT } = require('../src/topology')
 const { queryOf } = require('../src/wsQuery')
-const { tokenError, newNonce, isNonce, proof, proofMatches, sessionKey, unseal } = require('./agentAuth')
+const { serverHandshake, sessionKey, unseal } = require('../src/handshake')
+const { tokenError } = require('./agentAuth')
 
 const ROOT = path.join(__dirname, '..')
 const DEFAULT_AGENT_PORT = 8766
-const AUTH_TIMEOUT_MS = 10000
 const LOG_FILE = path.join(ROOT, 'logs', 'agent.log')
 const STARTUP_FILE = path.join(process.env.APPDATA || '', 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup', 'MineBot agent.vbs')
 
@@ -65,38 +65,24 @@ function serve () {
   })
   server.on('listening', () => log(`MineBot agent listening on port ${port}`))
 
-  // The handshake: play.js connects with ?nonce=, the agent answers with its own nonce and its proof,
-  // play.js checks it and sends its proof. Only then does anything run.
+  // Nothing runs until play.js has proved it knows agent.token (src/handshake.js).
   server.on('connection', (socket, req) => {
     const from = req.socket.remoteAddress
-    const playNonce = queryOf(req).get('nonce')
-    if (!isNonce(playNonce)) {
-      log(`Refused a connection from ${from}: no handshake (npm run play there is older - git pull on both PCs)`)
-      socket.close(4001, 'no handshake: git pull on both PCs, then restart the agent')
-      return
-    }
-    const agentNonce = newNonce()
-    const timer = setTimeout(() => socket.terminate(), AUTH_TIMEOUT_MS)
-    socket.once('close', () => clearTimeout(timer))
-    socket.once('message', data => {
-      clearTimeout(timer)
-      let message = null
-      try {
-        message = JSON.parse(data)
-      } catch {}
-      if (message?.type !== 'auth' || !proofMatches(proof(token, 'play', playNonce, agentNonce), message.proof)) {
-        log(`Refused a connection from ${from}: wrong agent.token`)
-        socket.close(4001, 'wrong agent.token')
-        return
+    serverHandshake(socket, {
+      token,
+      clientNonce: queryOf(req).get('nonce'),
+      who: 'agent',
+      client: 'play',
+      onRefused: reason => log(`Refused a connection from ${from}: ${reason}`),
+      onAuthenticated: ({ clientNonce, serverNonce }) => {
+        if (busy) {
+          socket.close(4000, 'another npm run play is connected')
+          return
+        }
+        busy = true
+        startSession(socket, from, sessionKey(token, clientNonce, serverNonce))
       }
-      if (busy) {
-        socket.close(4000, 'another npm run play is connected')
-        return
-      }
-      busy = true
-      startSession(socket, from, sessionKey(token, playNonce, agentNonce))
     })
-    socket.send(JSON.stringify({ type: 'challenge', nonce: agentNonce, proof: proof(token, 'agent', playNonce, agentNonce) }))
   })
 
   function startSession (socket, from, key) {

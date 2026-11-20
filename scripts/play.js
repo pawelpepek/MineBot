@@ -18,7 +18,8 @@ const { loadConfig, readRawConfig } = require('../src/config')
 const { hasTopology, topologyErrors, applyTopology, servicesFor, machinesInUse, findMachine, machineName } = require('../src/topology')
 const { ROOT, VOICE_PYTHON, BASAL_SERVE, Supervisor, startService } = require('./services')
 const { setup } = require('./setup')
-const { tokenError, newNonce, isNonce, proof, proofMatches, sessionKey, seal, withoutSecrets } = require('./agentAuth')
+const { tokenError, newNonce, isNonce, proof, proofMatches, sessionKey, seal } = require('../src/handshake')
+const { withoutSecrets } = require('./agentAuth')
 
 const DEFAULT_AGENT_PORT = 8766
 const CONNECT_TIMEOUT_MS = 5000

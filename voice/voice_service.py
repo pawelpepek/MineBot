@@ -22,15 +22,14 @@ import queue
 import sys
 import threading
 import time
-from urllib.parse import quote
 
 import numpy as np
 import sounddevice as sd
 import soundfile as sf
-from websockets.asyncio.client import connect
 from websockets.exceptions import ConnectionClosed, InvalidStatus
 
 import push_to_talk
+from bot_link import Refused, bot_link, refusal
 from common import load_piper, load_voice_config, render_clip
 from segmenter import SpeechSegmenter
 from speech import MIN_SPEECH_S, WHISPER_RATE, to_whisper
@@ -165,12 +164,10 @@ class VoiceService:
     async def run(self):
         self.loop = asyncio.get_running_loop()
         address = f"ws://{self.config['botHost']}:{self.config['port']}"
-        token = self.config["token"]
-        url = f"{address}/?token={quote(token)}" if token else address
         print(f"Connecting to the bot at {address}...")
         while True:
             try:
-                async with connect(url, max_size=None) as socket:
+                async with bot_link(self.config) as socket:
                     self.socket = socket
                     print(f"Connected to the bot at {address}")
                     async for raw in socket:
@@ -180,11 +177,10 @@ class VoiceService:
                                 await asyncio.to_thread(self.speak, message["key"], message["text"])
                         except Exception as error:  # a reply that fails to play must not end the service
                             print(f"Could not play a reply: {error!r}")
-            except InvalidStatus as error:
-                print(f"The bot refused the connection ({error.response.status_code}) - "
-                      "voice.token must be the same in both config.json files.")
-            except (OSError, ConnectionClosed):
-                pass  # bot not running (yet), or restarted
+            except (Refused, InvalidStatus, ConnectionClosed, OSError, TimeoutError) as error:
+                reason = refusal(error)  # None: bot not running (yet), or restarted
+                if reason:
+                    print(f"The bot refused the connection: {reason}")
             finally:
                 self.socket = None
             await asyncio.sleep(RECONNECT_S)

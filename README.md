@@ -157,11 +157,11 @@ voice/.venv/Scripts/python -m pip install -r voice/requirements-gpu.txt
 
 With `machines` and `roles` in `config.json` all of this is set up and started by `npm run play` — see [One start for every PC](#one-start-for-every-pc). Below is the manual way.
 
-When the bot runs on one PC and you play on another, the voice service runs on **your** PC (microphone, speakers) and connects to the bot over the LAN, with a shared password. Speech can be recognized on the bot's PC — use that when it has the better GPU/CPU: your PC then only records and plays.
+When the bot runs on one PC and you play on another, the voice service runs on **your** PC (microphone, speakers) and connects to the bot over the LAN, with a shared password (`voice.token`, at least 16 characters; both sides prove they know it, so it never crosses the network). Speech can be recognized on the bot's PC — use that when it has the better GPU/CPU: your PC then only records and plays.
 
 On the **bot's PC**: the voice venv with the GPU libraries (steps above), and in `config.json`:
 ```json
-"voice": { "remote": true, "token": "some-long-random-password" }
+"voice": { "remote": true, "token": "<a long random password>" }
 ```
 and allow the link through the firewall (PowerShell as administrator; `<player-PC-IP>` is your PC's address):
 ```powershell
@@ -171,7 +171,7 @@ Start with `npm run play` — it starts the bot and the speech recognizer (`voic
 
 On **your PC**: the repo, Python 3.12 and the voice venv (steps 1–3 above; no GPU libraries needed), and in `config.json`:
 ```json
-"voice": { "botHost": "<bot-PC-IP>", "token": "the same password", "recognizeOn": "bot" }
+"voice": { "botHost": "<bot-PC-IP>", "token": "<the same password>", "recognizeOn": "bot" }
 ```
 Then start the voice service:
 ```bash

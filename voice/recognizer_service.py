@@ -13,12 +13,11 @@ import base64
 import json
 import sys
 import time
-from urllib.parse import quote
 
 import numpy as np
-from websockets.asyncio.client import connect
 from websockets.exceptions import ConnectionClosed, InvalidStatus
 
+from bot_link import Refused, bot_link, refusal
 from common import load_voice_config
 from speech import WHISPER_RATE, Recognizer
 
@@ -26,11 +25,9 @@ RECONNECT_S = 3
 
 
 async def serve(config, recognizer):
-    query = f"role=recognizer&token={quote(config['token'])}" if config["token"] else "role=recognizer"
-    url = f"ws://{config['botHost']}:{config['port']}/?{query}"
     while True:
         try:
-            async with connect(url, max_size=None) as socket:
+            async with bot_link(config, role="recognizer") as socket:
                 print("Connected to the bot, waiting for speech")
                 async for raw in socket:
                     try:
@@ -39,10 +36,10 @@ async def serve(config, recognizer):
                         raise
                     except Exception as error:  # e.g. out of GPU memory: skip this utterance, keep serving
                         print(f"Could not recognize speech: {error!r}")
-        except InvalidStatus as error:
-            print(f"The bot refused the connection ({error.response.status_code})")
-        except (OSError, ConnectionClosed):
-            pass  # bot not running (yet), or restarted
+        except (Refused, InvalidStatus, ConnectionClosed, OSError, TimeoutError) as error:
+            reason = refusal(error)  # None: bot not running (yet), or restarted
+            if reason:
+                print(f"The bot refused the connection: {reason}")
         await asyncio.sleep(RECONNECT_S)
 
 

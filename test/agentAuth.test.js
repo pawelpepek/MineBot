@@ -1,9 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert')
-const {
-  tokenError, newNonce, isNonce, proof, proofMatches, sessionKey, seal, unseal,
-  withoutSecrets, withLocalSettings, serverPathError
-} = require('../scripts/agentAuth')
+const { tokenError, newNonce, isNonce, proof, proofMatches, sessionKey, seal, unseal } = require('../src/handshake')
+const { withoutSecrets, withLocalSettings, serverPathError } = require('../scripts/agentAuth')
 
 const TOKEN = 'a-long-enough-random-password'
 
