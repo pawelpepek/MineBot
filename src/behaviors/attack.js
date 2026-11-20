@@ -52,6 +52,7 @@ class Attack {
     }
     const { x, y, z } = this.lastPosition
     this.pickingUntil = Date.now() + PICKUP_MS
+    clearPendingStop(this.ctx.bot) // or the walk to the drops is cancelled the moment it is set
     this.ctx.bot.pathfinder.setGoal(new goals.GoalNear(x, y, z, 0))
   }
 
@@ -59,8 +60,17 @@ class Attack {
     const { bot } = this.ctx
     bot.removeListener('stoppedAttacking', this.onStopped)
     bot.pvp.forceStop()
-    if (this.pickingUntil) bot.pathfinder.setGoal(null)
+    clearPendingStop(bot) // also lets go of the walk to the drops
   }
+}
+
+// When its target dies or gets away, mineflayer-pvp calls pathfinder.stop(), which only raises a flag
+// that the next node reached or the next setGoal() acts on; then pvp has no target, so forceStop()
+// does nothing. Standing still after the kill, the flag stayed up and the next behavior's first goal
+// was dropped: "Już idę!" and at once "Nie mogę do ciebie dojść." (Nov 20) — goto() rejects on the
+// path_stop — and a Follow goal is quietly reset to none. A goal of none takes the flag down here.
+function clearPendingStop (bot) {
+  bot.pathfinder.setGoal(null)
 }
 
 module.exports = { Attack }
