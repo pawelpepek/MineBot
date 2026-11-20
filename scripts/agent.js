@@ -1,7 +1,8 @@
 // The MineBot agent: lets `npm run play` on another PC install and start this PC's part of MineBot
 // (config.json "roles", src/topology.js) and sends the output back there. It only ever runs MineBot's
-// own services and setup steps, never commands sent over the network, and every connection must
-// carry agent.token. When the connection ends (Ctrl+C there, or the network), its services stop.
+// own services and setup steps, never commands sent over the network; paths and models come from this
+// PC's config.json. Every connection must prove it knows agent.token, which never crosses the network
+// (scripts/agentAuth.js). When the connection ends (Ctrl+C there, or the network), its services stop.
 // Each connection runs in a fresh process (scripts/agentSession.js), so after a git pull the agent
 // itself doesn't need a restart.
 //   npm run agent             run in this console
@@ -17,9 +18,11 @@ const { WebSocketServer } = require('ws')
 const { readRawConfig, DEFAULTS } = require('../src/config')
 const { findMachine, portOf, DEFAULT_BASAL_PORT, DEFAULT_LLM_PORT } = require('../src/topology')
 const { queryOf } = require('../src/wsQuery')
+const { tokenError, newNonce, isNonce, proof, proofMatches, sessionKey, unseal } = require('./agentAuth')
 
 const ROOT = path.join(__dirname, '..')
 const DEFAULT_AGENT_PORT = 8766
+const AUTH_TIMEOUT_MS = 10000
 const LOG_FILE = path.join(ROOT, 'logs', 'agent.log')
 const STARTUP_FILE = path.join(process.env.APPDATA || '', 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup', 'MineBot agent.vbs')
 
@@ -46,16 +49,14 @@ function log (line) {
 function agentSettings () {
   const raw = readRawConfig()
   const agent = raw.agent || {}
-  if (!agent.token) throw new Error('config.json: agent.token is required (the same on every PC)')
+  const error = tokenError(agent.token)
+  if (error) throw new Error(error)
   return { raw, port: agent.port || DEFAULT_AGENT_PORT, token: agent.token }
 }
 
 function serve () {
   const { port, token } = agentSettings()
-  const server = new WebSocketServer({
-    port,
-    verifyClient: ({ req }) => queryOf(req).get('token') === token
-  })
+  const server = new WebSocketServer({ port, maxPayload: 1024 * 1024 })
   let busy = false
 
   server.on('error', err => {
@@ -64,13 +65,41 @@ function serve () {
   })
   server.on('listening', () => log(`MineBot agent listening on port ${port}`))
 
+  // The handshake: play.js connects with ?nonce=, the agent answers with its own nonce and its proof,
+  // play.js checks it and sends its proof. Only then does anything run.
   server.on('connection', (socket, req) => {
-    if (busy) {
-      socket.close(4000, 'another npm run play is connected')
+    const from = req.socket.remoteAddress
+    const playNonce = queryOf(req).get('nonce')
+    if (!isNonce(playNonce)) {
+      log(`Refused a connection from ${from}: no handshake (npm run play there is older - git pull on both PCs)`)
+      socket.close(4001, 'no handshake: git pull on both PCs, then restart the agent')
       return
     }
-    busy = true
-    const from = req.socket.remoteAddress
+    const agentNonce = newNonce()
+    const timer = setTimeout(() => socket.terminate(), AUTH_TIMEOUT_MS)
+    socket.once('close', () => clearTimeout(timer))
+    socket.once('message', data => {
+      clearTimeout(timer)
+      let message = null
+      try {
+        message = JSON.parse(data)
+      } catch {}
+      if (message?.type !== 'auth' || !proofMatches(proof(token, 'play', playNonce, agentNonce), message.proof)) {
+        log(`Refused a connection from ${from}: wrong agent.token`)
+        socket.close(4001, 'wrong agent.token')
+        return
+      }
+      if (busy) {
+        socket.close(4000, 'another npm run play is connected')
+        return
+      }
+      busy = true
+      startSession(socket, from, sessionKey(token, playNonce, agentNonce))
+    })
+    socket.send(JSON.stringify({ type: 'challenge', nonce: agentNonce, proof: proof(token, 'agent', playNonce, agentNonce) }))
+  })
+
+  function startSession (socket, from, key) {
     log(`npm run play connected from ${from}`)
     const session = fork(path.join(__dirname, 'agentSession.js'), { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] })
     session.stdout.on('data', data => log(`[session] ${String(data).trimEnd()}`))
@@ -88,16 +117,31 @@ function serve () {
     socket.send(JSON.stringify({ type: 'hello', commit: gitCommit() }))
 
     socket.on('message', data => {
+      let message
       try {
-        const message = JSON.parse(data)
-        if (message.type === 'run' || message.type === 'stop') session.send(message)
-      } catch {}
+        message = JSON.parse(data)
+      } catch {
+        return
+      }
+      if (message.type === 'run') {
+        const { step, machine, config } = message
+        let token
+        try {
+          token = unseal(key, message.token)
+        } catch {
+          socket.send(JSON.stringify({ type: 'failed', step, message: 'the voice-link token arrived damaged' }))
+          return
+        }
+        session.send({ type: 'run', step, machine, config, token })
+      } else if (message.type === 'stop') {
+        session.send({ type: 'stop' })
+      }
     })
     socket.on('close', () => {
       log(`npm run play from ${from} disconnected - stopping this PC's services`)
       if (session.connected) session.send({ type: 'stop' })
     })
-  })
+  }
 }
 
 // --- npm run agent:install ---------------------------------------------------------

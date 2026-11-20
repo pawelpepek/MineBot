@@ -84,19 +84,19 @@ MineBot's parts can run on different PCs: the Minecraft server, the bot, the mic
   "pc2": { "name": "Komputer 2", "host": "192.168.1.21" }
 },
 "roles": { "server": "pc1", "microphone": "pc1", "whisper": "pc2", "bot": "pc2", "basal": "pc2", "llm": null },
-"agent": { "port": 8766, "token": "some-long-random-password" }
+"agent": { "port": 8766, "token": "<a long random password>" }
 ```
 
 Moving a part is a one-word change, e.g. `"whisper": "pc1", "basal": "pc1"`. `null` turns a part off (`basal: null` → the rules decide, `microphone: null` → no voice, `llm: null` → no Ollama). The addresses between the parts (`voice.remote`, `voice.botHost`, `voice.recognizeOn`, `decision.basalUrl`, `server.host`) follow from the roles — don't set them. Details: [doc/architecture.md](doc/architecture.md#machines).
 
 Once per PC:
 1. Node.js 24, Git, the repo, `npm install`.
-2. The same `config.json` on both PCs (copy it; at least `machines` and `agent` must match).
+2. The same `config.json` on both PCs (copy it; at least `machines` and `agent` must match). `agent.token`: at least 16 characters, not the example one. The other PC takes the roles and game settings from the PC you run `npm run play` on, but `server.path` and the models from its own `config.json` — it warns when they differ.
 3. In an administrator console, so the firewall rules can be added:
    ```bash
    npm run agent:install
    ```
-   This starts the MineBot agent hidden at every logon; through it `npm run play` on one PC starts the other PC's part. It runs only MineBot's own services, and only for whoever knows `agent.token`.
+   This starts the MineBot agent hidden at every logon; through it `npm run play` on one PC starts the other PC's part. It runs only MineBot's own services, and only for whoever proves to know `agent.token` — the token itself never crosses the network.
 4. On the PC with the Minecraft server, the first time: `npm run setup` there — the server setup asks you to accept the Minecraft EULA.
 
 Then, on either PC:

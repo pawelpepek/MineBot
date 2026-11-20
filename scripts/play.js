@@ -18,6 +18,7 @@ const { loadConfig, readRawConfig } = require('../src/config')
 const { hasTopology, topologyErrors, applyTopology, servicesFor, machinesInUse, findMachine, machineName } = require('../src/topology')
 const { ROOT, VOICE_PYTHON, BASAL_SERVE, Supervisor, startService } = require('./services')
 const { setup } = require('./setup')
+const { tokenError, newNonce, isNonce, proof, proofMatches, sessionKey, seal, withoutSecrets } = require('./agentAuth')
 
 const DEFAULT_AGENT_PORT = 8766
 const CONNECT_TIMEOUT_MS = 5000
@@ -128,20 +129,26 @@ class Remote {
     this.pending = null
   }
 
+  // agent.token itself never crosses the network: both sides prove they know it (scripts/agentAuth.js),
+  // and nothing is sent to an agent that couldn't.
   connect () {
     const WebSocket = require('ws')
-    const token = encodeURIComponent(this.raw.agent?.token || '')
+    const token = this.raw.agent?.token
+    const error = tokenError(token)
+    if (error) return Promise.reject(new Error(error))
+    const playNonce = newNonce()
     const unreachable = `Can't reach the MineBot agent on ${this.name} (${this.host}:${this.port}). ` +
       'Is that PC on and logged in? Set it up once there with npm run agent:install (as administrator).'
     return new Promise((resolve, reject) => {
-      const socket = new WebSocket(`ws://${this.host}:${this.port}/?token=${token}`, { handshakeTimeout: CONNECT_TIMEOUT_MS })
+      const socket = new WebSocket(`ws://${this.host}:${this.port}/?nonce=${playNonce}`, { handshakeTimeout: CONNECT_TIMEOUT_MS })
       this.socket = socket
       socket.on('unexpected-response', (req, res) => reject(new Error(res.statusCode === 401
-        ? `The agent on ${this.name} refused the connection: agent.token must be the same in both config.json files`
+        ? `The agent on ${this.name} refused the connection: it runs an older MineBot - git pull there and restart the agent (or log off and on)`
         : `The agent on ${this.name} answered HTTP ${res.statusCode}`)))
       socket.on('error', () => reject(new Error(unreachable)))
       socket.on('close', (code, reason) => {
         if (code === 4000) return reject(new Error(`The agent on ${this.name} is busy: ${reason}`))
+        if (code === 4001) return reject(new Error(`The agent on ${this.name} refused the connection: ${reason} (agent.token must be the same in both config.json files)`))
         if (!this.connected) return reject(new Error(unreachable))
         this.pending?.reject(new Error(`Lost the connection to ${this.name}`))
         if (!stopping) {
@@ -151,6 +158,17 @@ class Remote {
       })
       socket.on('message', data => {
         const message = JSON.parse(data)
+        if (!this.key) {
+          if (message.type !== 'challenge' || !isNonce(message.nonce) ||
+              !proofMatches(proof(token, 'agent', playNonce, message.nonce), message.proof)) {
+            socket.terminate()
+            return reject(new Error(`What answers at ${this.host}:${this.port} doesn't know agent.token - nothing was sent to it. ` +
+              'Is the token the same in both config.json files, and MineBot up to date on both PCs (git pull, then restart the agent there)?'))
+          }
+          this.key = sessionKey(token, playNonce, message.nonce)
+          socket.send(JSON.stringify({ type: 'auth', proof: proof(token, 'play', playNonce, message.nonce) }))
+          return
+        }
         if (message.type === 'hello') this.connected = true
         if (message.type === 'hello') resolve(message)
         else if (message.type === 'log') this.report.onLine(message.name, message.line)
@@ -164,7 +182,8 @@ class Remote {
   run (step, token) {
     return new Promise((resolve, reject) => {
       this.pending = { resolve, reject }
-      this.socket.send(JSON.stringify({ type: 'run', step, machine: this.id, config: this.raw, token }))
+      // the voice-link token sealed; agent.token and voice.token stay here
+      this.socket.send(JSON.stringify({ type: 'run', step, machine: this.id, config: withoutSecrets(this.raw), token: seal(this.key, token) }))
     })
   }
 
@@ -187,8 +206,9 @@ async function severalPcs (raw) {
     return fail(`This PC is none of config.json "machines" - put one of its addresses (${own}) or its name (${os.hostname()}) as its host there.`)
   }
 
-  // For the voice link across the LAN when config.json has no voice.token; every PC gets the same.
-  const token = crypto.randomBytes(16).toString('hex')
+  // For the voice link across the LAN: voice.token, or a random one per run; every PC gets the same
+  // (the other PCs sealed, through their agents).
+  const token = raw.voice?.token || crypto.randomBytes(16).toString('hex')
   const used = machinesInUse(raw, here)
   const several = used.length > 1
   const prefixFor = id => name => several ? `${machineName(raw, id)}/${name}` : name

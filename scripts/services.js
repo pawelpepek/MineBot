@@ -6,6 +6,7 @@ const net = require('net')
 const path = require('path')
 const { DEFAULTS } = require('../src/config')
 const { hasTopology, listensOnLan, portOf, DEFAULT_BASAL_PORT, DEFAULT_LLM_PORT } = require('../src/topology')
+const { serverPathError } = require('./agentAuth')
 
 const ROOT = path.join(__dirname, '..')
 const VOICE_PYTHON = path.join(ROOT, 'voice', '.venv', 'Scripts', 'python.exe')
@@ -121,6 +122,8 @@ async function startService (name, { raw, config, supervisor, log, passConfig })
 // In its own console window, so the server keeps running (and takes commands) when MineBot stops.
 async function startServer (server, log) {
   if (await isListening('127.0.0.1', server.port)) return log(`Minecraft server already running on port ${server.port}`)
+  const pathError = serverPathError(server.path) // it goes into a cmd command line below
+  if (pathError) throw new Error(`config.json: ${pathError}`)
   if (!fs.existsSync(path.join(server.path, 'start.bat'))) throw new Error(`No start.bat in ${server.path} - run npm run setup on this PC`)
   spawn(`start "Minecraft server" /D "${server.path}" start.bat`, { shell: true, detached: true, stdio: 'ignore' }).unref()
   log(`Minecraft server starting in its own window (${server.path})`)
