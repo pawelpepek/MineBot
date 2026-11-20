@@ -23,6 +23,8 @@ const REPLAN_MS = 500
 const SWIM_MS_PER_BLOCK = 600 // 2 blocks/s flat out; a route has corners
 const NO_PROGRESS_MS = 2500
 const REACHED = 0.5
+const HORIZONTAL_REACHED = 0.25 // over the cell: only up or down from here
+const LEVEL_SLACK = 0.1 // feet this far over the cell's floor count as at its level: sink, don't rise
 const DIG_UP_MAX = 3
 const MS_PER_AIR = 750 // air_supply / 15: a point lasts 15 ticks
 const MS_PER_HEALTH = 500 // drowning takes 2 health a second
@@ -160,7 +162,7 @@ function attachWaterHandler (bot, { logPath = LOG_PATH, scaffold = [] } = {}) {
     const { cells } = rescue
     if (cells && !rescue.blocked && cells.length * SWIM_MS_PER_BLOCK <= breathLeftMs(bot)) {
       const next = cells.find(cell => cell.offset(0.5, 0, 0.5).distanceTo(position) > REACHED) ?? cells[cells.length - 1]
-      return steer(next.offset(0.5, 0.5, 0.5))
+      return swimTo(next)
     }
     const block = rockAbove(bot)
     if (!block) return steer(nearestBank(bot))
@@ -185,6 +187,18 @@ function attachWaterHandler (bot, { logPath = LOG_PATH, scaffold = [] } = {}) {
     if (target) bot.lookAt(target, true)
     bot.setControlState('forward', Boolean(target))
     bot.setControlState('jump', true)
+    bot.setControlState('sprint', false)
+  }
+
+  // Along a way through the water, which may first go down under a wall: rises only while below the
+  // cell's level and lets itself sink above it. Holding jump all the way (steer) kept the bot pressed
+  // against the ceiling over the first, lower cell; on Nov 20 it drowned there two blocks from air.
+  function swimTo (cell) {
+    const position = bot.entity.position
+    const centre = cell.offset(0.5, 0, 0.5)
+    bot.lookAt(centre.offset(0, 0.5, 0), true)
+    bot.setControlState('forward', Math.hypot(centre.x - position.x, centre.z - position.z) > HORIZONTAL_REACHED)
+    bot.setControlState('jump', position.y < cell.y + LEVEL_SLACK)
     bot.setControlState('sprint', false)
   }
 
@@ -234,7 +248,7 @@ function record (logPath, bot, reason) {
     bot: [x, y, z].map(n => Math.round(n * 100) / 100),
     inWater: Boolean(bot.entity.isInWater),
     air: airLevel(bot),
-    controls: { ...bot.controlState },
+    controls: heldControls(bot),
     pathing: Boolean(bot.pathfinder?.isMoving()),
     goal: bot.pathfinder?.goal?.constructor?.name ?? null,
     bank: target ? [target.x, target.y, target.z] : null,
@@ -244,6 +258,14 @@ function record (logPath, bot, reason) {
   }
   console.log(`Water: ${reason} at ${entry.bot}`)
   appendJson(logPath, entry)
+}
+
+const CONTROLS = ['forward', 'back', 'left', 'right', 'jump', 'sprint', 'sneak']
+
+// The controls held, by name. Spreading bot.controlState gave {} every time: mineflayer defines its
+// keys as non-enumerable getters, so stuck.log said the drowning bot pressed nothing when it did.
+function heldControls (bot) {
+  return Object.fromEntries(CONTROLS.filter(name => bot.getControlState?.(name)).map(name => [name, true]))
 }
 
 // The blocks around the bot for a stuck.log entry: the names seen, and the layers as text.

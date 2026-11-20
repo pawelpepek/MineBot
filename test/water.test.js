@@ -8,6 +8,7 @@ const { Vec3 } = require('vec3')
 const { attachWaterHandler, nearestBank, isDeepWaterAt, isSubmerged, routeToAir, rockAbove, breathLeftMs } = require('../src/water')
 
 // Tests must not write into the real logs/stuck.log: 98 of its entries came from this pool.
+const LOG_EVERY = 4000
 const QUIET = { logPath: path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'water-')), 'stuck.log') }
 
 // A pool: water at y 62–63 for x < 3, a grass bank at y 63 (one higher than the pool floor) from x = 3.
@@ -355,4 +356,78 @@ test('with a build overhead and no way out it still tries for the bank', () => {
   bot.emit('physicsTick')
   assert.deepStrictEqual(bot.dug, [])
   assert.strictEqual(bot.controls.jump, true)
+})
+
+// The spot the bot drowned in on Nov 20 (logs/stuck.log), at round numbers: the bot at feet (0, 42, 0)
+// in water two high under rock; the way to air goes down to y 41, north under a wall to z -2 and up
+// into a shaft open from y 43. A bank two blocks east is behind a gap one block high.
+function underWallBot () {
+  const bot = new EventEmitter()
+  const water = new Set(['0,42,0', '0,43,0', '0,41,0', '0,41,-1', '0,42,-1', '0,41,-2', '0,42,-2', '1,42,0'])
+  const at = pos => {
+    const key = `${pos.x},${pos.y},${pos.z}`
+    const block = (name, boundingBox) => ({ name, boundingBox, position: pos })
+    if (water.has(key)) return block('water', 'empty')
+    if (pos.x === 0 && pos.z === -2 && pos.y >= 43) return block('air', 'empty')
+    if (pos.x === 2 && pos.z === 0 && (pos.y === 43 || pos.y === 44)) return block('air', 'empty')
+    return block('stone', 'block')
+  }
+  Object.assign(bot, {
+    health: 7,
+    entity: { position: new Vec3(0.5, 42.2, 0.5), isInWater: true, metadata: [0, 5 * 15] },
+    controls: {},
+    looked: null,
+    dug: [],
+    pathfinder: { isMoving: () => true },
+    setControlState (control, state) { this.controls[control] = state },
+    getControlState (control) { return Boolean(this.controls[control]) },
+    lookAt (target) { this.looked = target },
+    blockAt: at,
+    dig (target) { this.dug.push(target); return new Promise(() => {}) }
+  })
+  return bot
+}
+
+test('the way to air under a wall goes down first', () => {
+  const route = routeToAir(underWallBot())
+  assert.deepStrictEqual(route.map(c => [c.x, c.y, c.z]), [[0, 41, 0], [0, 41, -1], [0, 41, -2], [0, 42, -2]])
+})
+
+test('out of air, it dives under the wall, swims along at that level and comes up into the air', () => {
+  const bot = underWallBot()
+  attachWaterHandler(bot, QUIET)
+  bot.emit('physicsTick')
+  assert.strictEqual(bot.controls.jump, false, 'sinks: the way goes down, holding jump kept it under the ceiling')
+  assert.strictEqual(bot.controls.forward, false, 'straight down')
+
+  bot.entity.position = new Vec3(0.5, 41.15, 0.5)
+  bot.emit('physicsTick')
+  assert.strictEqual(bot.controls.forward, true)
+  assert.ok(bot.looked.z < 0, 'north, under the wall')
+  assert.strictEqual(bot.controls.jump, false, 'at the level of the way: rising would hit the wall')
+
+  bot.entity.position = new Vec3(0.5, 40.95, 0.5)
+  bot.emit('physicsTick')
+  assert.strictEqual(bot.controls.jump, true, 'sunk below it: back up')
+
+  bot.entity.position = new Vec3(0.5, 41.05, -1.5)
+  bot.emit('physicsTick')
+  assert.strictEqual(bot.controls.jump, true, 'under the shaft: up')
+  assert.strictEqual(bot.controls.forward, false)
+  assert.deepStrictEqual(bot.dug, [])
+})
+
+test('the stuck log says which controls were held', t => {
+  t.mock.timers.enable({ apis: ['Date'] })
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'water-'))
+  const logPath = path.join(dir, 'stuck.log')
+  const bot = underWallBot()
+  bot.entity.position = new Vec3(0.5, 41.15, 0.5)
+  attachWaterHandler(bot, { logPath })
+  bot.emit('physicsTick')
+  t.mock.timers.tick(LOG_EVERY)
+  bot.emit('physicsTick')
+  const lines = fs.readFileSync(logPath, 'utf8').trim().split('\n').map(JSON.parse)
+  assert.deepStrictEqual(lines[lines.length - 1].controls, { forward: true })
+  fs.rmSync(dir, { recursive: true })
 })
