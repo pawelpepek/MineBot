@@ -4,7 +4,7 @@ const { Vec3 } = require('vec3')
 const { Movements, goals } = require('mineflayer-pathfinder')
 const AStar = require('mineflayer-pathfinder/lib/astar')
 const Move = require('mineflayer-pathfinder/lib/move')
-const { CompanionMovements, MiningMovements, FleeMovements, isHandOpenable, AVOID_RADIUS } = require('../src/movements')
+const { CompanionMovements, MiningMovements, FleeMovements, isHandOpenable, AVOID_RADIUS, MAX_AIR_DISTANCE } = require('../src/movements')
 
 const VERSION = '1.21.11'
 const registry = require('prismarine-registry')(VERSION)
@@ -482,5 +482,66 @@ test('paths walk round a patch of magma: it burns what stands on it', () => {
 
 test('with no way round, the path still crosses the magma', () => {
   const result = acrossStrip(new CompanionMovements(magmaStripBot(12)))
+  assert.strictEqual(result.status, 'success')
+})
+
+// A corridor one block wide along x at z 0 (feet y 64, head y 65) in cobblestone, flooded with water
+// for x 1..length under a ceiling: the head is under water all the way through. With `detour`, a dry
+// corridor at z 2 joins it at both ends.
+function floodedTunnelBot (length, { detour = false } = {}) {
+  const cache = new Map()
+  const nameAt = ({ x, y, z }) => {
+    if (y !== 64 && y !== 65) return 'cobblestone'
+    if (x < -5 || x > length + 5) return 'cobblestone'
+    if (z === 0) return x >= 1 && x <= length ? 'water' : 'air'
+    if (detour && (z === 2 || (z === 1 && (x === -5 || x === length + 5)))) return 'air'
+    return 'cobblestone'
+  }
+  const bot = fakeBot(new Map(), () => null)
+  bot.blockAt = pos => {
+    const key = `${pos.x},${pos.y},${pos.z}`
+    if (!cache.has(key)) {
+      const block = Block.fromProperties(nameAt(pos), {}, 0)
+      block.position = new Vec3(pos.x, pos.y, pos.z)
+      cache.set(key, block)
+    }
+    return cache.get(key)
+  }
+  return bot
+}
+
+function throughTunnel (length, options, from = -3) {
+  const movements = new CompanionMovements(floodedTunnelBot(length, options))
+  return complete(new AStar(new Move(from, 64, 0, 0, 0), movements, new goals.GoalBlock(length + 3, 64, 0), 2000))
+}
+
+const underWater = node => node.z === 0 && node.x >= 1
+
+test('swims a flooded tunnel no cell of which is more than K blocks from air', () => {
+  const length = 2 * MAX_AIR_DISTANCE - 1 // the middle cell is K from either end
+  const stock = complete(new AStar(new Move(-3, 64, 0, 0, 0), new Movements(floodedTunnelBot(length)), new goals.GoalBlock(length + 3, 64, 0), 2000))
+  assert.strictEqual(stock.status, 'success')
+  const result = throughTunnel(length)
+  assert.strictEqual(result.status, 'success')
+  assert.ok(result.path.some(underWater))
+})
+
+test('a longer flooded tunnel is no way at all: pathfinder knows nothing of breath', () => {
+  const length = 2 * MAX_AIR_DISTANCE + 1
+  const stock = complete(new AStar(new Move(-3, 64, 0, 0, 0), new Movements(floodedTunnelBot(length)), new goals.GoalBlock(length + 3, 64, 0), 2000))
+  assert.strictEqual(stock.status, 'success', 'stock movements swim it, like the bot that drowned on Nov 20')
+  assert.notStrictEqual(throughTunnel(length).status, 'success')
+})
+
+test('round a long flooded tunnel by the dry way, however much longer', () => {
+  const length = 2 * MAX_AIR_DISTANCE + 1
+  const result = throughTunnel(length, { detour: true })
+  assert.strictEqual(result.status, 'success')
+  assert.ok(!result.path.some(node => underWater(node) && node.x <= length), 'not through the water')
+})
+
+test('already deep under water, it may still swim towards air', () => {
+  const length = 4 * MAX_AIR_DISTANCE
+  const result = throughTunnel(length, {}, 2 * MAX_AIR_DISTANCE) // the middle: K + 1 from either end
   assert.strictEqual(result.status, 'success')
 })

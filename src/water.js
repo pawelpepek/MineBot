@@ -336,8 +336,22 @@ const AIR_ROUTE_STEPS = [new Vec3(0, 1, 0), new Vec3(1, 0, 0), new Vec3(-1, 0, 0
 // Breadth first through what the bot fits through, to the nearest place with its head in the air.
 // → the feet positions to go through, or null.
 function routeToAir (bot) {
-  const start = bot.entity.position.floored()
+  return searchAir(bot, bot.entity.position.floored(), { radius: ROUTE_RADIUS })
+}
+
+// How many blocks the bot would swim from feet at `start` to get its head into the air, counting
+// only up to `max` (→ Infinity beyond it). 0 with the head out of the water already.
+function airDistance (bot, start, max) {
+  const head = bot.blockAt(start.offset(0, 1, 0))
+  if (!head || isFree(head)) return 0
+  return searchAir(bot, start, { steps: max })?.length ?? Infinity
+}
+
+// The breadth-first search of routeToAir and airDistance, within `radius` blocks of start as the
+// crow flies or `steps` moves of it.
+function searchAir (bot, start, { radius = Infinity, steps = Infinity }) {
   const cameFrom = new Map([[start.toString(), null]])
+  const depth = new Map([[start.toString(), 0]])
   const queue = [start]
   for (let i = 0; i < queue.length && queue.length < ROUTE_MAX_CELLS; i++) {
     const cell = queue[i]
@@ -347,10 +361,13 @@ function routeToAir (bot) {
       for (let at = cell; at !== start; at = cameFrom.get(at.toString())) cells.unshift(at)
       return cells
     }
+    const d = depth.get(cell.toString()) + 1
+    if (d > steps) continue
     for (const step of AIR_ROUTE_STEPS) {
       const next = cell.plus(step)
-      if (cameFrom.has(next.toString()) || next.distanceTo(start) > ROUTE_RADIUS || !bodyFits(bot, next)) continue
+      if (cameFrom.has(next.toString()) || next.distanceTo(start) > radius || !bodyFits(bot, next)) continue
       cameFrom.set(next.toString(), cell)
+      depth.set(next.toString(), d)
       queue.push(next)
     }
   }
@@ -464,4 +481,4 @@ function isFree (block) {
   return block.boundingBox === 'empty' && !WET.has(block.name)
 }
 
-module.exports = { attachWaterHandler, nearestBank, airLevel, isDeepWaterAt, isSubmerged, surroundings, routeToAir, rockAbove, breathLeftMs }
+module.exports = { attachWaterHandler, nearestBank, airLevel, isDeepWaterAt, isSubmerged, surroundings, routeToAir, airDistance, rockAbove, breathLeftMs }

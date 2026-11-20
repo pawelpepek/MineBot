@@ -1,6 +1,7 @@
 const { Movements } = require('mineflayer-pathfinder')
 const { Vec3 } = require('vec3')
 const { isNaturalTerrain } = require('./resources')
+const { airDistance } = require('./water')
 
 // Water and what grows or rises in it (no collision box, the bot swims there).
 const WATER = ['water', 'seagrass', 'tall_seagrass', 'kelp', 'kelp_plant', 'bubble_column']
@@ -17,6 +18,12 @@ const HOT_FLOORS = ['magma_block']
 // Per move onto a hot floor: dear enough to walk round a patch, not so dear that a magma-floored
 // cave has no path at all — walking over it hurts only a little.
 const HOT_FLOOR_COST = 10
+// Furthest a path goes under water from where the head is in the air, in blocks swum (K).
+const MAX_AIR_DISTANCE = 5
+// Already further than K (it fell in, or the water rose): how far it looks to tell which way is
+// closer to air. Further than this it can't tell, and no way is barred.
+const DEEP_AIR_DISTANCE = 16
+const AIR_CACHE_MS = 2000 // water and rock change slowly; a search runs in slices over up to 20 s
 
 // Doors and fence gates a player opens by hand (iron doors need redstone).
 function isHandOpenable (name) {
@@ -63,15 +70,46 @@ class CompanionMovements extends Movements {
     this.water = new Set(WATER.map(name => bot.registry.blocksByName[name].id))
     for (const id of this.water) this.liquids.add(id)
     this.hotFloors = new Set(HOT_FLOORS.map(name => bot.registry.blocksByName[name].id))
+    this.airCache = new Map()
+    this.airCacheSince = -Infinity
   }
 
   // Every move that ends standing on a hot floor costs more, so paths go round magma when they can.
+  // No move under water further than MAX_AIR_DISTANCE from air (see airDistanceAt).
   getNeighbors (node) {
-    const moves = super.getNeighbors(node)
+    const moves = super.getNeighbors(node).filter(move => this.withinBreath(node, move))
     for (const move of moves) {
       if (this.hotFloors.has(this.getBlock(move, 0, -1, 0).type)) move.cost += HOT_FLOOR_COST
     }
     return moves
+  }
+
+  // Pathfinder knows nothing of breath: water costs liquidCost a block whether the head is under or
+  // not, so a long flooded tunnel was cheaper than the way round. On Nov 20 Collect took the bot
+  // through one to the mine and it drowned. A* can't count the blocks under water along a path (it
+  // keeps one way to each cell), but how far a cell is from air depends on the cell alone: in a
+  // flooded tunnel the middle is furthest, so with no cell over 5 blocks from air no stretch under
+  // water is longer than about 10 — swum in well under the 15 s the air lasts. Already further out,
+  // the bot may still go anywhere no further from air.
+  withinBreath (node, move) {
+    if (this.airDistanceAt(move, MAX_AIR_DISTANCE) <= MAX_AIR_DISTANCE) return true
+    if (this.airDistanceAt(node, MAX_AIR_DISTANCE) <= MAX_AIR_DISTANCE) return false // no deeper than K
+    const from = this.airDistanceAt(node, DEEP_AIR_DISTANCE)
+    return from === Infinity || this.airDistanceAt(move, DEEP_AIR_DISTANCE) <= from
+  }
+
+  // Blocks to swim from feet at pos to the head in the air: 0 out of the water, Infinity past max.
+  // Kept for a moment: A* asks about the same cells many times in one search.
+  airDistanceAt (pos, max) {
+    if (!this.water.has(this.getBlock(pos, 0, 1, 0).type)) return 0
+    const now = Date.now()
+    if (now - this.airCacheSince > AIR_CACHE_MS) {
+      this.airCache = new Map()
+      this.airCacheSince = now
+    }
+    const key = `${pos.x},${pos.y},${pos.z},${max}`
+    if (!this.airCache.has(key)) this.airCache.set(key, airDistance(this.bot, new Vec3(pos.x, pos.y, pos.z), max))
+    return this.airCache.get(key)
   }
 
   // Paths keep clear of this entity, wherever it walks; null to stop. Only while there is one:
@@ -194,4 +232,4 @@ class FarmMovements extends CompanionMovements {
   }
 }
 
-module.exports = { CompanionMovements, MiningMovements, FleeMovements, FarmMovements, isHandOpenable, AVOID_RADIUS, HOT_FLOORS }
+module.exports = { CompanionMovements, MiningMovements, FleeMovements, FarmMovements, isHandOpenable, AVOID_RADIUS, HOT_FLOORS, MAX_AIR_DISTANCE }
