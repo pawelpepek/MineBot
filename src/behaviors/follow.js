@@ -10,7 +10,8 @@ const LOCATE_EVERY_MS = 5000
 // and walks there — however far — until it can see them again. An owner who went through a nether
 // portal is followed through it: the bot walks into the portal by where it last saw them (or the
 // nearest one) and stands there until the server moves it. Before, it stopped with "tam nie dojdę"
-// and the owner had to come back and lead it into the portal by hand (Nov 2).
+// and the owner had to come back and lead it into the portal by hand (Nov 2). With no portal in
+// sight it walks to the nearest one it crossed before (src/portalMemory.js).
 class Follow {
   constructor (ctx) {
     this.ctx = ctx
@@ -92,19 +93,36 @@ class Follow {
     this.report('walkingToYou')
   }
 
+  // A portal in sight (by where the owner vanished, or the nearest one), else the nearest one it
+  // went through before (src/portalMemory.js), however far.
   followThroughPortal (dimension) {
-    const { bot } = this.ctx
-    if (this.portal) return // on its way in, or standing in it until the server moves it
-    const portal = portalJoins(botDimension(bot), dimension) ? findPortal(bot, this.lastSeen) : null
+    const { bot, portals } = this.ctx
+    if (this.portal && !this.portalGone()) return // on its way in, or standing in it until the server moves it
+    const here = botDimension(bot)
+    const joins = portalJoins(here, dimension)
+    const seen = joins ? findPortal(bot, this.lastSeen)?.position : null
+    const known = joins && !seen ? portals?.nearest(here, bot.entity.position, dimension)?.position : null
+    const portal = seen ?? known
     if (!portal) {
       bot.pathfinder.setGoal(null)
       this.report('otherDimension')
       return
     }
-    this.usePortal(portal.position)
-    const { x, y, z } = portal.position
-    bot.pathfinder.setGoal(new goals.GoalBlock(x, y, z))
-    this.report('throughPortal')
+    this.usePortal(portal)
+    bot.pathfinder.setGoal(new goals.GoalBlock(portal.x, portal.y, portal.z))
+    if (seen) this.report('throughPortal')
+    else this.report('toRememberedPortal', portal)
+  }
+
+  // A remembered portal that isn't there any more (broken since): forgotten, so another is tried.
+  // Its block unknown — not loaded yet, far away — it is still on its way.
+  portalGone () {
+    const { bot, portals } = this.ctx
+    const block = bot.blockAt?.(this.portal)
+    if (!block || block.name === 'nether_portal') return false
+    portals?.forget(botDimension(bot), this.portal)
+    this.usePortal(null)
+    return true
   }
 
   // Paths go round portals except while it heads into one (src/movements.js).
@@ -116,10 +134,10 @@ class Follow {
 
   // Says how the search goes only when that changes: an owner who logged off would otherwise
   // get "Nie widzę cię." in chat on every locate.
-  report (key) {
+  report (key, ...args) {
     if (this.reported === key) return
     this.reported = key
-    this.ctx.say(key)
+    this.ctx.say(key, ...args)
   }
 
   stop () {

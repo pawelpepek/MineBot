@@ -25,6 +25,7 @@ const { recordDeath, DeathSpots } = require('./deathSpot')
 const { attachHazardLog } = require('./hazardLog')
 const { loadLang } = require('./minecraftLang')
 const { Places } = require('./places')
+const { PortalPairs, attachPortalMemory } = require('./portalMemory')
 const { HomeContents } = require('./homeContents')
 const { ItemNames, useItemNames, itemNames } = require('./itemNames')
 const { PlanStore } = require('./plans/planStore')
@@ -35,6 +36,7 @@ const GIFT_RADIUS = 8 // a gift is handed over close by; a throw further off is 
 const { ownerEntity, isThrownBy, distanceTo } = require('./world')
 
 const places = new Places() // shared by reconnects: "tu jest kopalnia" survives them and restarts
+const portals = new PortalPairs() // the same: nether portals it went through, both ends
 const homes = new HomeContents() // what it saw in them, likewise
 const deaths = new DeathSpots() // the same: where its things lie
 const plans = new PlanStore() // the same: plans of several steps, in data/plans/
@@ -73,7 +75,8 @@ function createBot (config, voice = null) {
   const planner = llm
     ? new Planner({ url: config.llm.url, model: config.llm.model, numCtx: config.llm.numCtx, doable: step => stepDoable(bot.registry, step) && (huntProblem(bot, step) ?? true) })
     : null
-  const ctx = { bot, owner: config.owner, say, movements, places, homes, deaths, plans, planner } // shared with every behavior
+  const ctx = { bot, owner: config.owner, say, movements, places, portals, homes, deaths, plans, planner } // shared with every behavior
+  attachPortalMemory(bot, portals) // every crossing, however it got into the portal
   const tasks = new TaskManager(ctx)
   // Basal judges situations too, for now only into logs/situations.jsonl next to the rules' decision
   if (config.decision.engine === 'basal' && config.decision.shadowSituations) {

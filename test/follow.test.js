@@ -3,6 +3,7 @@ const assert = require('node:assert')
 const { EventEmitter } = require('node:events')
 const { Vec3 } = require('vec3')
 const { Follow } = require('../src/behaviors/follow')
+const { PortalPairs } = require('../src/portalMemory')
 
 function fakeBot () {
   const bot = new EventEmitter()
@@ -97,6 +98,29 @@ test('an owner who went through a portal is followed into it', async () => {
   follow.update()
   assert.strictEqual(goals.at(-1).constructor.name, 'GoalFollow', 'follows the owner on the other side')
   assert.strictEqual(companion.enterPortals, false)
+})
+
+test('with no portal in sight it walks to the nearest one it went through before', async () => {
+  const { bot, goals } = portalBot()
+  bot.findBlock = () => null
+  const portals = new PortalPairs(null)
+  portals.add({ dimension: 'overworld', position: new Vec3(300, 64, 0) }, { dimension: 'the_nether', position: new Vec3(37, 64, 0) })
+  portals.add({ dimension: 'overworld', position: new Vec3(-90, 70, 20) }, { dimension: 'the_nether', position: new Vec3(-11, 70, 2) })
+  const said = []
+  const follow = new Follow({ bot, owner: 'Owner', say: (key, at) => said.push([key, at]), portals })
+  bot.players.Owner = {}
+
+  follow.start()
+  await settle()
+  const goal = goals.at(-1)
+  assert.deepStrictEqual([goal.x, goal.y, goal.z], [-90, 70, 20])
+  assert.deepStrictEqual(said, [['toRememberedPortal', new Vec3(-90, 70, 20)]])
+
+  // there, the portal is gone: forgotten, and the other one is tried
+  bot.blockAt = () => ({ name: 'air' })
+  await locateAgain(follow)
+  assert.deepStrictEqual([goals.at(-1).x, goals.at(-1).z], [300, 0])
+  assert.strictEqual(portals.pairs.length, 1)
 })
 
 test('with no portal nearby it says the owner is out of reach', async () => {
