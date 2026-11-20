@@ -138,3 +138,8 @@ test('the language file is downloaded once from the game\'s assets', async () =>
   const offline = async () => { throw new Error('getaddrinfo ENOTFOUND') }
   assert.strictEqual(await loadLang('1.21.4', { dir, fetch: offline }), null)
 })
+
+test('blocks found only in the Nether are tied to it', () => {
+  assert.strictEqual(resolveItems(registry, ['ancient_debris'], 'pradawne zgliszcza').dimension, 'the_nether')
+  assert.strictEqual(resolveItems(registry, ['andesite'], 'andezyt').dimension, null)
+})

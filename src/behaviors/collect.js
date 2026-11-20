@@ -2,6 +2,7 @@ const { Vec3 } = require('vec3')
 const { RESOURCES, resolveResource, resolveItems, resolveOreGroup, isNaturalTerrain } = require('../resources')
 const { makeSpace, tierOf, MIN_FREE_SLOTS } = require('../inventorySpace')
 const { botDimension } = require('../ownerLocator')
+const { portalJoins, findPortal } = require('../portals')
 const { isDeepWaterAt } = require('../water')
 const { lightUp, hasTorches, craftTorches, craftPlanks, torchMaterialsMissing } = require('../torches')
 const { nextTick } = require('../delay')
@@ -118,6 +119,7 @@ class Collect extends Job {
       this.needsPlan = `wykop ${goal} ${resource.label}; nie mam ${hasPickaxe(bot) ? 'dość dobrego kilofa' : 'kilofa'}`
       return say(hasPickaxe(bot) ? 'needBetterTool' : 'needTool')
     }
+    if (resource.dimension && resource.dimension !== botDimension(bot) && !await this.crossTo(resource)) return
     if (progressAtStart === 0) say('collecting', resource.label)
     bot.pathfinder.setMovements(movements.mining)
     if (resource.underground) await this.prepareTorches()
@@ -298,6 +300,26 @@ class Collect extends Job {
   }
 
   // The mine entrance in this dimension, or null.
+  // A resource found only in another dimension (ancient debris in the Nether): through the nearest
+  // portal it went through before (src/portalMemory.js), or one in sight. → true once there.
+  async crossTo (resource) {
+    const { bot, portals, say } = this.ctx
+    const what = this.task.params.label ?? resource.label // "pradawne zgliszcza", as it was named
+    const here = botDimension(bot)
+    const joins = portalJoins(here, resource.dimension)
+    const portal = joins
+      ? portals?.nearest(here, bot.entity.position, resource.dimension)?.position ?? findPortal(bot)?.position
+      : null
+    if (!portal) {
+      say('onlyInNether', what)
+      return false
+    }
+    say('collectThroughPortal', what, portal)
+    if (await this.throughPortal(portal, resource.dimension)) return true
+    if (!this.stopped) say('cantReachPortal', portal)
+    return false
+  }
+
   mine () {
     const place = this.ctx.places?.get('mine')
     return place && place.dimension === botDimension(this.ctx.bot) ? place.position : null

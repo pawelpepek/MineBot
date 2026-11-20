@@ -73,6 +73,8 @@ module.exports = {
   recoveredNothing: 'Nic tam nie znalazłem, rzeczy chyba zniknęły.',
   whatToCollect: 'Co mam zebrać? Na przykład: 16 żelaza.',
   collecting: what => `Szukam ${what}.`,
+  onlyInNether: what => `Tego nie ma w tym wymiarze: ${what}. Jest w Netherze, ale nie znam portalu, którym tam dojdę.`,
+  collectThroughPortal: (what, at) => `Tego nie ma w tym wymiarze: ${what}. Idę do Netheru przez portal przy ${at.x} ${at.y} ${at.z}.`,
   collected: count => `Gotowe! Mam ${count}.`,
   collectedSome: count => `Więcej nie znalazłem. Mam ${count}.`,
   nothingToCollect: what => `Nie widzę tu ${what}.`,

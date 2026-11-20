@@ -3,6 +3,7 @@ const assert = require('node:assert')
 const { EventEmitter } = require('node:events')
 const { Vec3 } = require('vec3')
 const { Collect, isNaturalTree } = require('../src/behaviors/collect')
+const { PortalPairs } = require('../src/portalMemory')
 const registry = require('prismarine-registry')('1.21.11')
 const Block = require('prismarine-block')(registry)
 
@@ -378,4 +379,35 @@ test('a dig on the way that keeps failing gives the block up early', async () =>
   }
   const { task } = await run(bot, { resource: 'wood', count: 2 })
   assert.ok(task.failed.has('(0, 64, 0)'))
+})
+
+// Ancient debris asked for in the overworld, with a diamond pickaxe and a mine shown there.
+function debrisCollect (portals) {
+  const bot = woodBot({ logs: 0 })
+  bot.game = { dimension: 'minecraft:overworld' }
+  bot.inventory.items = () => [{ name: 'diamond_pickaxe', count: 1 }]
+  bot.findBlock = () => null
+  const said = []
+  const places = { get: name => name === 'mine' ? { position: new Vec3(50, 30, 0), dimension: 'overworld' } : null }
+  const ctx = { bot, say: (key, ...args) => said.push([key, ...args]), movements: { companion: {}, mining: { allowedTargets: new Set() } }, places, portals }
+  const behavior = new Collect(ctx, { params: { items: ['ancient_debris'], label: 'pradawne zgliszcza', count: 2 } })
+  return { bot, said, behavior }
+}
+
+test('ancient debris asked for in the overworld: through a portal it knows, not to the mine', async () => {
+  const portals = new PortalPairs(null)
+  portals.add({ dimension: 'overworld', position: new Vec3(-525, 72, 228) }, { dimension: 'the_nether', position: new Vec3(-62, 50, 39) })
+  const { said, behavior } = debrisCollect(portals)
+  const crossings = []
+  behavior.throughPortal = async (portal, dimension) => { crossings.push([portal, dimension]); return false }
+  await behavior.run()
+  assert.deepStrictEqual(crossings, [[new Vec3(-525, 72, 228), 'the_nether']])
+  assert.deepStrictEqual(said.map(s => s[0]), ['collectThroughPortal', 'cantReachPortal'])
+  assert.strictEqual(said[0][1], 'pradawne zgliszcza')
+})
+
+test('ancient debris asked for in the overworld with no portal known: it says so', async () => {
+  const { said, behavior } = debrisCollect(new PortalPairs(null))
+  await behavior.run()
+  assert.deepStrictEqual(said, [['onlyInNether', 'pradawne zgliszcza']])
 })

@@ -173,7 +173,16 @@ function resolveResource (registry, key) {
   const resource = RESOURCES[key]
   const blocks = registry.blocksArray.filter(b => resource.blocks(b.name))
   const drops = new Set(blocks.flatMap(b => (b.drops ?? []).map(id => registry.items[id]?.name).filter(Boolean)))
-  return { key, ...resource, blockIds: blocks.map(b => b.id), drops, ore: isOre(blocks) }
+  return { key, ...resource, blockIds: blocks.map(b => b.id), drops, ore: isOre(blocks), dimension: dimensionOf(blocks) }
+}
+
+// Blocks found only in the Nether. Asked for in the overworld, the bot goes there through a portal
+// it knows; before, ancient debris sent it to the mine it was shown in the overworld (Nov 20).
+const NETHER_ONLY = new Set(['ancient_debris', 'nether_quartz_ore', 'nether_gold_ore'])
+
+// The dimension all the blocks are found in, or null when they aren't tied to one.
+function dimensionOf (blocks) {
+  return blocks.length > 0 && blocks.every(block => NETHER_ONLY.has(block.name)) ? 'the_nether' : null
 }
 
 // "zbierz rudy", "szukaj wszystkich rud" — every ore; "wykop cenne rudy" — all but coal and copper.
@@ -196,6 +205,7 @@ function resolveOreGroup (registry, group) {
     label: ORE_GROUPS[group].label,
     underground: true,
     ore: true,
+    dimension: null, // overworld ores
     defaultCount: 8,
     blockIds: parts.flatMap(part => part.blockIds),
     drops: new Set(parts.flatMap(part => [...part.drops]))
@@ -215,11 +225,11 @@ function resolveItems (registry, names, label) {
     .filter(block => block && (isNaturalTerrain(block.name) || isTreeLog(block.name)))
   const drops = new Set(blocks.flatMap(b => (b.drops ?? []).map(id => registry.items[id]?.name).filter(Boolean)))
   const underground = blocks.length > 0 && blocks.every(block => isUnderground(block.name))
-  return { key: null, label: `bloków: ${label}`, defaultCount: 16, blockIds: blocks.map(b => b.id), drops, underground, ore: isOre(blocks) }
+  return { key: null, label: `bloków: ${label}`, defaultCount: 16, blockIds: blocks.map(b => b.id), drops, underground, ore: isOre(blocks), dimension: dimensionOf(blocks) }
 }
 
-// Ores and the stone they sit in: what a mine is for (a mine belongs to one dimension, so in the
-// Nether ancient debris is mined where it is found unless a mine was shown there).
+// Ores and the stone they sit in: what a mine is for (a mine belongs to one dimension: in the
+// Nether, ancient debris is mined where it is found unless a mine was shown there).
 const UNDERGROUND = new Set(['stone', 'deepslate', 'andesite', 'diorite', 'granite', 'tuff', 'calcite'])
 
 function isUnderground (name) {
