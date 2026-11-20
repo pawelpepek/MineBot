@@ -29,7 +29,7 @@ const KEEPS_PLAN = new Set([...ANSWERS, ACTIONS.DEFEND_PLAYER,
 // Long jobs a player repeats when nothing seems to happen: the same job already in hand goes on, with
 // its progress, instead of starting over. On Nov 20 "wykop cenne rudy" came three times in 15 s;
 // each started from scratch, went for wood for torches again, and no ore was ever mined.
-const CONTINUES = new Set([ACTIONS.COLLECT, ACTIONS.HARVEST, ACTIONS.RECOVER_ITEMS, ACTIONS.GO_HOME])
+const CONTINUES = new Set([ACTIONS.COLLECT, ACTIONS.HARVEST, ACTIONS.RECOVER_ITEMS, ACTIONS.GO_HOME, ACTIONS.LOOT_CHESTS])
 
 // Owns the task queue and the base mode, and runs exactly one behavior at a time:
 // whatever selectBehavior() picks. A pre-empted task stays queued and restarts later.

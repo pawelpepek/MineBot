@@ -24,6 +24,7 @@ const ACTIONS = Object.freeze({
   GO_TO: 'GO_TO',
   SHOOT_BOW: 'SHOOT_BOW',
   RECOVER_ITEMS: 'RECOVER_ITEMS',
+  LOOT_CHESTS: 'LOOT_CHESTS', // a trip out for the world's chests (src/behaviors/lootChests.js)
   SET_SPAWN: 'SET_SPAWN',
   SET_MINE: 'SET_MINE',
   SET_HOME: 'SET_HOME',

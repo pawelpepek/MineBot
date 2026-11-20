@@ -220,4 +220,4 @@ function searchSpots (around) {
   return spots
 }
 
-module.exports = { HuntForDrops, searchSpots, surfaceAt, DEFAULT_COUNT }
+module.exports = { HuntForDrops, searchSpots, surfaceAt, isDusk, DEFAULT_COUNT }

@@ -1,5 +1,8 @@
 const { polishPlural } = require('./inventory')
 
+// Why a trip for chests ends, before "Wracam do ciebie."
+const LOOT_BACK = { dusk: 'Robi się ciemno. ', full: 'Mam pełny plecak. ', time: 'Szukam już długo. ', blocked: 'Dalej nie przejdę. ' }
+
 const nr = n => n > 1 ? ` ${n}` : '' // " 2" after "dom", nothing for home 1
 
 // Everything the bot says in game chat. Polish, short.
@@ -70,6 +73,12 @@ module.exports = {
   itemsThroughPortal: at => `Idę po swoje rzeczy przez portal przy ${at.x} ${at.y} ${at.z}.`,
   cantReachPortal: at => `Nie mogę przejść przez portal przy ${at.x} ${at.y} ${at.z}.`,
   goingForItems: 'Idę po swoje rzeczy.',
+  // "poszukaj skrzyń" (src/behaviors/lootChests.js)
+  lootSettingOff: way => `Idę szukać skrzyń ze skarbami, na ${way}.`,
+  tooDarkToLoot: 'Robi się ciemno, nie pójdę teraz szukać skrzyń. Poproś mnie rano.',
+  lootTaken: (at, what) => `Skrzynia przy ${at.x} ${at.y} ${at.z}: biorę ${what}.`,
+  lootReturning: (why, what) => (LOOT_BACK[why] ?? '') + (what ? `Wracam do ciebie. Mam: ${what}.` : 'Wracam do ciebie, nic cennego nie znalazłem.'),
+  lootKept: 'Nie widzę cię. Łup mam przy sobie, powiedz „daj mi wszystko”, jak się spotkamy.',
   cantReachDeathSpot: at => `Nie mogę dojść do miejsca, gdzie zginąłem: ${at.x} ${at.y} ${at.z}.`,
   recovered: count => `Odzyskałem ${count} ${polishPlural(count, ['rzecz', 'rzeczy', 'rzeczy'])}.`,
   recoveredNothing: 'Nic tam nie znalazłem, rzeczy chyba zniknęły.',
@@ -80,6 +89,8 @@ module.exports = {
   collected: count => `Gotowe! Mam ${count}.`,
   collectedSome: count => `Więcej nie znalazłem. Mam ${count}.`,
   nothingToCollect: what => `Nie widzę tu ${what}.`,
+  diggingDown: what => `Najbliżej ${what} jest głęboko pod nami. Kopię schody w dół.`,
+  cantDigDown: what => `Nie mogę się dokopać do ${what}.`,
   needTool: 'Potrzebuję kilofu.',
   needBetterTool: 'Potrzebuję lepszego kilofu.',
   inventoryFull: 'Mam pełny ekwipunek, weź coś ode mnie.',

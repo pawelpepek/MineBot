@@ -29,6 +29,12 @@ const PATTERNS = [
   // "zaplanuj łuk": a plan the LLM writes (src/plans/planner.js). Usually the LLM fallback starts one
   // itself, or a craft or a collect missing what it needs does (src/tasks/taskManager.js).
   [ACTIONS.PLAN, /\b(zaplanuj|uloz plan|zrob plan|wymysl plan)\b/, planParams],
+  // "poszukaj skrzyń", "idź szukać skarbów", "przeszukaj skrzynie w okolicy": a trip out for the world's
+  // chests (src/behaviors/lootChests.js) — before TAKE_FROM_CHEST and COLLECT ("szukaj", "znajdź").
+  // Not "poszukaj w skrzyni kości": that is looking into a chest of its own, no command yet. "Łup", not
+  // "łupkowe złoże" (deepslate ore).
+  [ACTIONS.LOOT_CHESTS, /\b(szukaj|poszukaj|szukac|poszukac|znajdz|przeszukaj|przeszukuj|przeszukac|wyszukaj|zdobadz|przynies|przyniesc)\b.*\b(skrzyn\w*|skarb\w*|lup(y|u|ow|em|ami)?)\b|\bwypraw\w*\b.*\b(skrzyn\w*|skarb\w*)\b/,
+    normalized => IN_CHEST.test(normalized) ? null : {}],
   // "weź 12 węgla ze skrzyni" — before PICK_UP ("weź") and COLLECT ("przynieś")
   [ACTIONS.TAKE_FROM_CHEST, /\b(wez|wyjmij|wyciagnij|zabierz|przynies|przyniesc)\b.*\bze? (skrzyn\w*|beczk\w*)\b/, takeParams],
   // before COLLECT ("zbierz swoje rzeczy") and COME_HERE ("wróć po rzeczy")

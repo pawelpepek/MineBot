@@ -76,6 +76,13 @@ function describeTask (task, target) {
     case ACTIONS.SHOOT_BOW: return target ? `Strzelam z łuku: ${mobName(target)}.` : 'Strzelam z łuku.'
     case ACTIONS.SET_CHEST: return 'Zapamiętuję skrzynię.'
     case ACTIONS.RECOVER_ITEMS: return 'Wracam po swoje rzeczy.'
+    case ACTIONS.LOOT_CHESTS: {
+      if (task.loot?.returning) return 'Wracam z wyprawy po skarby.'
+      const chests = task.loot?.chests ?? 0
+      return chests > 0
+        ? `Szukam skrzyń ze skarbami, przeszukałem już ${chests} ${polishPlural(chests, ['skrzynię', 'skrzynie', 'skrzyń'])}.`
+        : 'Szukam skrzyń ze skarbami.'
+    }
     case ACTIONS.EQUIP_BEST: return 'Zakładam zbroję.'
     case ACTIONS.REPORT_INVENTORY: return 'Sprawdzam, co mam.'
     case ACTIONS.SET_SPAWN: return 'Idę ustawić spawn.'

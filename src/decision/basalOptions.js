@@ -30,6 +30,7 @@ const OPTIONS = {
   [ACTIONS.STORE]: 'Odłóż swoje rzeczy do skrzyni (np. "odłóż rzeczy do skrzyni", "schowaj wszystko", "włóż kamień do skrzyni")',
   [ACTIONS.SET_CHEST]: 'Zapamiętaj skrzynię przy graczu jako swoją albo ją zapomnij (np. "tu jest twoja skrzynia", "to jest twoja skrzynia", "zapomnij skrzynię")',
   [ACTIONS.RECOVER_ITEMS]: 'Wróć tam, gdzie zginąłeś, i zbierz swoje rzeczy (np. "wróć po rzeczy", "idź po swoje rzeczy")',
+  [ACTIONS.LOOT_CHESTS]: 'Idź na wyprawę, przeszukaj skrzynie w świecie i przynieś graczowi cenne rzeczy (np. "poszukaj skrzyń", "idź szukać skarbów", "przeszukaj skrzynie w okolicy")',
   [ACTIONS.REPORT_INVENTORY]: 'Tylko odpowiedz na pytanie gracza, co masz w ekwipunku; nic nie zbieraj i nie oddawaj (np. "co masz?", "jakie masz rudy?", "masz jedzenie?", "ile masz węgla?", "masz chleb?")',
   [ACTIONS.STATUS]: 'Powiedz, co teraz robisz (np. "co robisz?", "czym się zajmujesz?")',
   [ACTIONS.EQUIP_BEST]: 'Załóż najlepszą zbroję i weź najlepszą broń (np. "załóż zbroję", "ubierz się")',

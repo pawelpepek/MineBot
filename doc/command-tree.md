@@ -18,7 +18,7 @@ UNKNOWN or low confidence → the rules decide
 
 ## Current tree
 
-What Basal is asked today (`src/decision/basalOptions.js`): one main question with 25 options — 22 commands, two groups of look-alike commands and `UNKNOWN`. A group's own question is asked only when the main question picked it. There are no categories: grouping commands any other way measured worse (see [Rules](#rules)).
+What Basal is asked today (`src/decision/basalOptions.js`): one main question with 26 options — 23 commands, two groups of look-alike commands and `UNKNOWN`. A group's own question is asked only when the main question picked it. There are no categories: grouping commands any other way measured worse (see [Rules](#rules)).
 
 ```
 [1] „Co gracz każe zrobić botowi?”
@@ -42,6 +42,7 @@ What Basal is asked today (`src/decision/basalOptions.js`): one main question wi
 ├─ STORE
 ├─ SET_CHEST
 ├─ RECOVER_ITEMS
+├─ LOOT_CHESTS
 ├─ REPORT_INVENTORY
 ├─ STATUS
 ├─ EQUIP_BEST
@@ -91,7 +92,7 @@ The original plan of categories and leaves (what is built and asked today is in 
 | `COMBAT` | `ATTACK_NEAREST`, `ATTACK_STRONGEST`, `DEFEND_PLAYER`, `SHOOT_BOW`, `FLEE` |
 | `FOOD` | `EAT`, `GIVE_FOOD`, `FIND_FOOD`, `HARVEST` (ripe crops on farmland, replanted) |
 | `MINING` | `COLLECT(resource, count)`, `MINE_DOWN` |
-| `INVENTORY` | `PICK_UP`, `GIVE(resource)`, `REPORT_INVENTORY`, `EQUIP_BEST`, `DROP_ITEMS` |
+| `INVENTORY` | `PICK_UP`, `GIVE(resource)`, `REPORT_INVENTORY`, `EQUIP_BEST`, `DROP_ITEMS`, `LOOT_CHESTS` |
 | `CRAFTING` | `CRAFT(item, count)`, `SMELT`, `PLACE` |
 | `TALK` | `JOKE`, `STATUS`, `GREETING` |
 | `UNKNOWN` | → LLM |
