@@ -55,12 +55,13 @@ function woodBot ({ house = false, logs = 10 } = {}) {
   return bot
 }
 
-function run (bot, params) {
+function run (bot, params, { quiet = false, started = () => {} } = {}) {
   const said = []
   const movements = { companion: 'companion', mining: { allowedTargets: new Set() } }
-  const task = { params }
+  const task = { params, quiet: quiet || undefined }
   const behavior = new Collect({ bot, say: (key, arg) => said.push(arg === undefined ? key : `${key}:${arg}`), movements }, task)
   behavior.start()
+  started(task)
   return new Promise(resolve => {
     const check = setInterval(() => {
       if (!behavior.done) return
@@ -308,7 +309,7 @@ test('no torches before mining: it fetches wood from a tree nearby, makes torche
     const { said } = await run(bot, { resource: 'diamond', count: 1 })
     assert.deepStrictEqual(fetched, ['wood'])
     assert.ok(inventory.some(i => i.name === 'torch'))
-    assert.deepStrictEqual(said.slice(0, 2), ['collecting:diamentów', 'preparingTorches'])
+    assert.deepStrictEqual(said.slice(0, 2), ['collecting:diamentów', 'preparingTorches:diamentów'])
     assert.match(said.at(-1), /^collected:/)
   } finally {
     Collect.prototype.fetch = original
@@ -410,4 +411,17 @@ test('ancient debris asked for in the overworld with no portal known: it says so
   const { said, behavior } = debrisCollect(new PortalPairs(null))
   await behavior.run()
   assert.deepStrictEqual(said, [['onlyInNether', 'pradawne zgliszcza']])
+})
+
+test('a collect for torch materials says nothing of starting or being done, only what goes wrong', async () => {
+  // Nov 20: "Szukam drewna… Gotowe! Mam 3." in the middle of "wykop cenne rudy" sounded like another job.
+  assert.deepStrictEqual((await run(woodBot(), { resource: 'wood', count: 3 }, { quiet: true })).said, [])
+  assert.deepStrictEqual((await run(woodBot({ house: true }), { resource: 'wood', count: 3 }, { quiet: true })).said, ['nothingToCollect:drewna'])
+})
+
+test('a count raised while it collects is collected in full', async () => {
+  const bot = woodBot()
+  const { said, task } = await run(bot, { resource: 'wood', count: 2 }, { started: task => { task.params.count = 5 } })
+  assert.strictEqual(task.progress, 5)
+  assert.strictEqual(said.at(-1), 'collected:5')
 })

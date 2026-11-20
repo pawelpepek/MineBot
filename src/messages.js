@@ -6,6 +6,7 @@ const nr = n => n > 1 ? ` ${n}` : '' // " 2" after "dom", nothing for home 1
 module.exports = {
   greeting: 'Cześć! MineBot gotowy do drogi.',
   status: text => text, // "co robisz?" — src/tasks/status.js
+  alreadyDoing: text => `Już to robię. ${text}`, // the same job said again: it goes on
   recipe: text => text, // "jak zrobić kompostownik?" — src/behaviors/info.js
   didntUnderstand: 'Nie rozumiem.',
   llmReply: text => text, // the LLM fallback's answer, cleaned (src/decision/llmFallback.js)
@@ -107,7 +108,13 @@ module.exports = {
   crafted: what => `Gotowe: ${what}.`,
   missingForCraft: (what, lacking) => `Do zrobienia: ${what} brakuje mi: ${lacking.join(', ')}.`,
   cantCraft: what => `Nie umiem zrobić: ${what}.`,
-  preparingTorches: 'Nie mam pochodni, najpierw je zrobię.',
+  // what: the ore it is after ("cennych rud"); needs: 'wood' | 'coal' | 'both' | null
+  preparingTorches: (what, needs) => {
+    const first = { wood: 'zetnę drewno', coal: 'zdobędę węgiel', both: 'zetnę drewno i zdobędę węgiel' }[needs]
+    return first
+      ? `Nie mam pochodni. Najpierw ${first} na pochodnie, potem szukam ${what}.`
+      : `Nie mam pochodni, najpierw je zrobię. Potem szukam ${what}.`
+  },
   noTorches: 'Nie mam pochodni ani z czego ich zrobić, idę bez nich.',
   cantSeeWhere: 'Nie widzę, gdzie patrzysz.',
   goingThere: 'Idę tam.',

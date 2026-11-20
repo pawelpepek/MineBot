@@ -109,7 +109,9 @@ class Collect extends Job {
         ? resolveOreGroup(bot.registry, params.ores) // "szukaj wszystkich rud", "wykop cenne rudy"
         : resolveItems(bot.registry, params.items, params.label) // "wykop andezyt": named in the game's words
     if (resource.blockIds.length === 0) return say('wontMine', params.label)
-    const goal = params.count ?? resource.defaultCount
+    // read afresh each round: the same command said again may change the count (src/tasks/taskManager.js)
+    const goalNow = () => params.count ?? resource.defaultCount
+    const goal = goalNow()
     const failed = this.task.failed ?? (this.task.failed = new Set())
     const progressAtStart = this.task.progress ?? 0
     const itemsAtStart = countItems(bot, resource.drops)
@@ -120,9 +122,9 @@ class Collect extends Job {
       return say(hasPickaxe(bot) ? 'needBetterTool' : 'needTool')
     }
     if (resource.dimension && resource.dimension !== botDimension(bot) && !await this.crossTo(resource)) return
-    if (progressAtStart === 0) say('collecting', resource.label)
+    if (progressAtStart === 0) this.announce('collecting', resource.label)
     bot.pathfinder.setMovements(movements.mining)
-    if (resource.underground) await this.prepareTorches()
+    if (resource.underground) await this.prepareTorches(resource.label)
     if (this.stopped) return
     const mine = resource.underground ? this.mine() : null
     if (mine && bot.entity.position.distanceTo(mine) > AT_MINE && !this.oreNearby(resource, failed)) {
@@ -150,8 +152,8 @@ class Collect extends Job {
       this.task.progress = collected
       // Enough — but ore comes in veins, and leaving half a vein of diamonds behind is a waste:
       // the rest of the vein it is in still gets mined (only that vein, not every ore in sight).
-      const enough = collected >= goal
-      if (enough && (!resource.ore || veinExtra >= VEIN_EXTRA)) return say('collected', collected)
+      const enough = collected >= goalNow()
+      if (enough && (!resource.ore || veinExtra >= VEIN_EXTRA)) return this.announce('collected', collected)
       if (bot.inventory.emptySlotCount() <= MIN_FREE_SLOTS) {
         // room for stone may cost junk, not blocks or gear; room for ore or logs may cost more
         const dropped = await makeSpace(bot, { owner: this.ctx.owner, keep: resource.drops, forTier })
@@ -161,12 +163,12 @@ class Collect extends Job {
       if (bot.inventory.emptySlotCount() === 0) return say('noRoomFor', resource.label)
 
       const block = enough ? this.nextInVein(resource, failed, mined) : this.nextTarget(resource, failed, mine)
-      if (!block && enough) return say('collected', collected)
+      if (!block && enough) return this.announce('collected', collected)
       if (!block) {
         // in a plan, why the step isn't done goes to the repair: "zetnij 4 drewna" with no tree near
         // was rewritten twice into the same steps (Nov 4)
         if (collected === 0) this.failed = `nie widzę w pobliżu: ${resource.label}`
-        return say(collected > 0 ? 'collectedSome' : 'nothingToCollect', collected > 0 ? collected : resource.label)
+        return collected > 0 ? this.announce('collectedSome', collected) : say('nothingToCollect', resource.label)
       }
       if (enough) veinExtra++
 
@@ -231,17 +233,37 @@ class Collect extends Job {
     return null
   }
 
+  // What a torch-material collect says of itself: nothing about starting or being done — the player
+  // asked for ore, and "Szukam drewna… Gotowe! Mam 3." sounded like another job (Nov 20).
+  announce (key, ...args) {
+    if (!this.task.quiet) this.ctx.say(key, ...args)
+  }
+
   // Before mining underground without torches or anything to make them from: logs from a tree
   // within 24 blocks (for sticks), and coal — mined nearby, or charcoal smelted from a log — so the
   // corridors can be lit (src/torches.js). With no tree near it goes without, and says so. Once per task.
-  async prepareTorches () {
+  // It says what it fetches first and that the ore comes after ("co robisz?" says so too, task.preparing).
+  async prepareTorches (what) {
     const { bot, say } = this.ctx
     if (this.task.prepared || hasTorches(bot)) return
-    this.task.prepared = true
     if (await craftTorches(bot)) return
     const { wood, coal } = torchMaterialsMissing(bot)
-    if (wood && !this.nearby(RESOURCES.wood, PREP_TREES)) return say('noTorches')
-    say('preparingTorches')
+    if (wood && !this.nearby(RESOURCES.wood, PREP_TREES)) {
+      this.task.prepared = true
+      return say('noTorches')
+    }
+    if (!this.task.preparing) say('preparingTorches', what, wood && coal ? 'both' : wood ? 'wood' : coal ? 'coal' : null)
+    this.task.preparing = true
+    await this.makeTorches(wood, coal)
+    // Stopped half-way (a fight, eating), the task resumes and prepares again, without saying so
+    // twice. After a stop this run must not touch the task: the resumed one owns it.
+    if (this.stopped) return
+    this.task.preparing = false
+    this.task.prepared = true
+  }
+
+  async makeTorches (wood, coal) {
+    const { bot, say } = this.ctx
     if (wood) await this.fetch({ resource: 'wood', count: 3 })
     if (coal && !this.stopped) {
       if (this.nearby(RESOURCES.coal, PREP_COAL)) {
@@ -267,7 +289,7 @@ class Collect extends Job {
   // running: after the fight a new collect started beside it, the two pulled pathfinder both ways,
   // and the bot stood in a doorway giving up 48 coal ores one after another (Nov 1).
   async fetch (params) {
-    const nested = this.nested = new Collect(this.ctx, { params, prepared: true })
+    const nested = this.nested = new Collect(this.ctx, { params, prepared: true, quiet: true })
     nested.addListeners()
     try {
       await nested.run()

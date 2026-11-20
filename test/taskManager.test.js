@@ -405,3 +405,40 @@ test('going round: paths avoid the creeper until it is far behind or a new order
   assert.strictEqual(avoided.at(-1), null, 'a new order starts afresh')
   tasks.stop()
 })
+
+test('the same job said again goes on with its progress; another count is taken, another job replaces it', () => {
+  // Nov 20: "wykop cenne rudy" three times in 15 s started over each time, and no ore was mined.
+  const bot = fakeBot()
+  const said = []
+  const tasks = new TaskManager({ bot, owner: 'Owner', say: (key, ...args) => said.push([key, ...args]) })
+  tasks.behaviors.create = () => ({ start () {}, stop () {}, done: false }) // a job that takes a while
+  tasks.handle([{ action: ACTIONS.COLLECT, params: { resource: null, count: null, ores: 'valuable' } }])
+  const task = tasks.queue[0]
+  const running = tasks.running
+  task.progress = 3
+
+  tasks.handle([{ action: ACTIONS.COLLECT, params: { resource: null, count: 64, ores: 'valuable' } }])
+  assert.strictEqual(tasks.queue[0], task, 'the same task')
+  assert.strictEqual(tasks.running, running, 'not started over')
+  assert.strictEqual(task.params.count, 64)
+  assert.deepStrictEqual(said.at(-1), ['alreadyDoing', 'Szukam cennych rud, mam już 3 z 64.'])
+
+  tasks.handle([{ action: ACTIONS.COLLECT, params: { resource: null, count: null, ores: 'valuable' } }])
+  assert.strictEqual(task.params.count, 64, 'no count said: the count stays')
+
+  tasks.handle([{ action: ACTIONS.COLLECT, params: { resource: 'iron', count: 4 } }])
+  assert.notStrictEqual(tasks.queue[0], task)
+  assert.strictEqual(tasks.queue[0].params.resource, 'iron')
+  tasks.stop()
+})
+
+test("a plan's step is not taken for the player's own job", () => {
+  const bot = fakeBot()
+  const tasks = new TaskManager({ bot, owner: 'Owner', say () {} })
+  tasks.behaviors.create = () => ({ start () {}, stop () {}, done: false })
+  const step = { id: 99, action: ACTIONS.COLLECT, params: { resource: 'iron', count: 4 }, plan: 1 }
+  tasks.queue = [step]
+  tasks.handle([{ action: ACTIONS.COLLECT, params: { resource: 'iron', count: 4 } }])
+  assert.notStrictEqual(tasks.queue[0], step)
+  tasks.stop()
+})

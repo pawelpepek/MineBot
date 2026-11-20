@@ -25,6 +25,10 @@ const INTERJECTIONS = new Set([ACTIONS.GIVE, ACTIONS.EQUIP_BEST]) // done in bet
 const ANSWERS = new Set([ACTIONS.STATUS, ACTIONS.REPORT_INVENTORY, ACTIONS.RECIPE]) // said at once, the work goes on
 const KEEPS_PLAN = new Set([...ANSWERS, ACTIONS.DEFEND_PLAYER,
   ACTIONS.PLAN, ACTIONS.RESUME_PLAN, ACTIONS.LIST_PLANS, ACTIONS.DROP_PLAN, ...INTERJECTIONS])
+// Long jobs a player repeats when nothing seems to happen: the same job already in hand goes on, with
+// its progress, instead of starting over. On Nov 20 "wykop cenne rudy" came three times in 15 s;
+// each started from scratch, went for wood for torches again, and no ore was ever mined.
+const CONTINUES = new Set([ACTIONS.COLLECT, ACTIONS.HARVEST, ACTIONS.RECOVER_ITEMS, ACTIONS.GO_HOME])
 
 // Owns the task queue and the base mode, and runs exactly one behavior at a time:
 // whatever selectBehavior() picks. A pre-empted task stays queued and restarts later.
@@ -133,8 +137,19 @@ class TaskManager {
         say('defending')
         return null
       default:
-        return this.enqueue(action, params)
+        return this.continueSame(action, params) ?? this.enqueue(action, params)
     }
+  }
+
+  // The same job (another count allowed) already queued by the player: it goes on, taking the new
+  // count if one was said, and the player hears what it is doing. → that task, or null.
+  continueSame (action, params) {
+    if (!CONTINUES.has(action)) return null
+    const task = this.queue.find(other => !INTERJECTIONS.has(other.action))
+    if (!task || task.action !== action || task.plan !== undefined || !sameJob(task.params, params)) return null
+    if (params.count !== null && params.count !== undefined) task.params.count = params.count
+    this.ctx.say('alreadyDoing', this.describe())
+    return task
   }
 
   // "daj mi rudy" while mining: hand them over, then mine on (the task keeps its progress).
@@ -310,6 +325,19 @@ class TaskManager {
     const target = this.selection?.kind === 'TASK' ? this.selection.target ?? this.running?.target : null
     return describeActivity({ kind: task ? 'TASK' : null, task, target, base: this.base, sleeping: this.ctx.bot.isSleeping })
   }
+}
+
+// Two commands' params ask for the same job when they differ at most in the count.
+function sameJob (a = {}, b = {}) {
+  return canonical({ ...a, count: null }) === canonical({ ...b, count: null })
+}
+
+function canonical (value) {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value).filter(key => value[key] !== undefined).sort().map(key => `${key}:${canonical(value[key])}`).join(',')}}`
+  }
+  return JSON.stringify(value ?? null)
 }
 
 module.exports = { TaskManager }

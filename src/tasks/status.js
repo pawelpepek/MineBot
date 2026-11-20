@@ -51,6 +51,7 @@ function describeTask (task, target) {
       if (!resource) return 'Zbieram surowce.'
       const goal = params.count ?? resource.defaultCount
       const have = task.progress ?? 0
+      if (task.preparing) return `Szukam ${resource.label}, potrzebuję ${goal}. Najpierw robię pochodnie.`
       return have > 0 ? `Szukam ${resource.label}, mam już ${have} z ${goal}.` : `Szukam ${resource.label}, potrzebuję ${goal}.`
     }
     case ACTIONS.HARVEST: {
