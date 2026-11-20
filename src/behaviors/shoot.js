@@ -1,17 +1,13 @@
 const { distanceTo } = require('../world')
 const { Job } = require('./job')
-const { sleep } = require('../delay')
+const { rangedWeapon, shootOnce } = require('../archery')
 
 const MAX_RANGE = 40
-const DRAW_MS = 1100 // a full draw: arrows fly fastest and straightest
 const TIMEOUT_MS = 30000
-const ARROW_SPEED = 3 // blocks per tick at full draw
-const GRAVITY = 0.05 // blocks per tick², arrows
-const TARGET_HEIGHT = 0.9 // aim at the middle of a mob, not its feet
 
 // "Strzelaj z łuku": shoots arrows at a mob — the one named or the nearest hostile one (chosen by
-// the task manager) — from where it stands, raising the bow for distance, until the mob is dead,
-// out of range, or the arrows are gone. Needs a bow and arrows.
+// the task manager) — from where it stands, with a bow or a crossbow (src/archery.js), until the
+// mob is dead, out of range, or the arrows are gone.
 class Shoot extends Job {
   constructor (ctx, target) {
     super(ctx)
@@ -20,31 +16,17 @@ class Shoot extends Job {
 
   async run () {
     const { bot, say } = this.ctx
-    const bow = bot.inventory.items().find(item => item.name === 'bow' || item.name === 'crossbow')
-    if (!bow) return say('noBow')
-    if (!hasArrows(bot)) return say('noArrows')
+    const has = name => bot.inventory.items().some(item => item.name === name)
+    if (!has('bow') && !has('crossbow')) return say('noBow')
+    if (!rangedWeapon(bot)) return say('noArrows')
     if (!this.target) return say('noEnemies')
-    await bot.equip(bow, 'hand')
     const until = Date.now() + TIMEOUT_MS
-    while (!this.stopped && this.target.isValid && Date.now() < until && distanceTo(bot, this.target) <= MAX_RANGE) {
-      if (!hasArrows(bot)) return say('noArrows')
-      bot.activateItem()
-      await sleep(DRAW_MS)
-      if (this.stopped || !this.target.isValid) break
-      await this.aim()
-      bot.deactivateItem()
-      await sleep(100)
+    const stopped = () => this.stopped || !this.target.isValid
+    while (!stopped() && Date.now() < until && distanceTo(bot, this.target) <= MAX_RANGE) {
+      const weapon = rangedWeapon(bot)
+      if (!weapon) return say('noArrows')
+      await shootOnce(bot, this.target, weapon, stopped)
     }
-  }
-
-  async aim () {
-    const { bot } = this.ctx
-    const from = bot.entity.position.offset(0, bot.entity.height ?? 1.62, 0)
-    const to = this.target.position.offset(0, TARGET_HEIGHT, 0)
-    const dx = to.x - from.x
-    const dz = to.z - from.z
-    const yaw = Math.atan2(-dx, -dz)
-    await bot.look(yaw, bowPitch(Math.hypot(dx, dz), to.y - from.y), true)
   }
 
   cleanUp () {
@@ -52,18 +34,4 @@ class Shoot extends Job {
   }
 }
 
-// The pitch (radians, up positive) that drops an arrow onto a point `distance` away and `rise`
-// higher: the flatter of the two ballistic solutions; straight at it when out of reach.
-function bowPitch (distance, rise) {
-  const v2 = ARROW_SPEED * ARROW_SPEED
-  const root = v2 * v2 - GRAVITY * (GRAVITY * distance * distance + 2 * rise * v2)
-  if (distance === 0) return rise >= 0 ? Math.PI / 2 : -Math.PI / 2
-  if (root < 0) return Math.atan2(rise, distance)
-  return Math.atan((v2 - Math.sqrt(root)) / (GRAVITY * distance))
-}
-
-function hasArrows (bot) {
-  return bot.inventory.items().some(item => item.name.endsWith('arrow'))
-}
-
-module.exports = { Shoot, bowPitch }
+module.exports = { Shoot }

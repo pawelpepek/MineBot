@@ -122,6 +122,7 @@ module.exports = {
   cantReachThere: 'Nie mogę tam dojść.',
   noBow: 'Nie mam łuku.',
   noArrows: 'Nie mam strzał.',
+  shootingInstead: weapon => `Nie dojdę do niego, strzelam z ${weapon}.`, // a fight it can't walk up to
   noChest: 'Nie wiem, która skrzynia jest moja. Stań przy niej i powiedz: tu jest twoja skrzynia.',
   chestElsewhere: 'Moja skrzynia jest w innym wymiarze.',
   chestGone: 'Mojej skrzyni już tam nie ma.',

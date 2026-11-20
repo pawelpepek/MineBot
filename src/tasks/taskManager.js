@@ -9,6 +9,7 @@ const { chestByHome } = require('../behaviors/store')
 const { describeActivity } = require('./status')
 const { BehaviorFactory } = require('./behaviorFactory')
 const { CreeperAvoidance, CREEPER_RADIUS } = require('./creeperAvoidance')
+const { Attackers } = require('./attackers')
 const { describeRecipe } = require('../behaviors/info')
 const { PlanRunner } = require('../plans/planRunner')
 const { PlanStore } = require('../plans/planStore')
@@ -42,6 +43,8 @@ class TaskManager {
     this.selection = null // what selectBehavior picked for the running behavior
     this.reflexPauseUntil = 0
     this.creepers = new CreeperAvoidance(ctx)
+    this.attackers = new Attackers() // mobs that hurt the bot from further than the threat radius
+    ctx.bot.on?.('entityHurt', (entity, source) => this.attackers.noteHurt(ctx.bot, entity, source))
     this.behaviors = new BehaviorFactory(ctx)
     this.nextTaskId = 1
     this.timer = null
@@ -177,6 +180,7 @@ class TaskManager {
     this.stopRunning()
     this.queue = []
     this.creepers.reset()
+    this.attackers.reset()
   }
 
   snapshot () {
@@ -185,7 +189,9 @@ class TaskManager {
     // Distance first: the sight check casts rays, and nearestEntity asks about every entity.
     const within = (e, radius) => world.distanceTo(bot, e) <= radius &&
       (world.distanceTo(bot, e) <= UNSEEN_RADIUS || world.inSight(bot, e))
-    const nearBot = world.nearestEntity(bot, e => world.isHostile(e) && within(e, THREAT_RADIUS_BOT), THREAT_RADIUS_BOT)
+    // …or one that hurt the bot lately from further off, or out of sight (src/tasks/attackers.js)
+    const nearBot = world.nearestEntity(bot, e => world.isHostile(e) && within(e, THREAT_RADIUS_BOT), THREAT_RADIUS_BOT) ??
+      this.attackers.nearest(bot)
     const nearOwner = ownerEntity
       ? world.nearestEntity(bot, world.isHostile, THREAT_RADIUS_OWNER, ownerEntity.position)
       : null

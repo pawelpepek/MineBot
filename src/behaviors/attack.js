@@ -1,6 +1,8 @@
 const { goals } = require('mineflayer-pathfinder')
-const { distanceTo } = require('../world')
+const world = require('../world')
 const { equipBestWeapon } = require('../equipment')
+const { rangedWeapon } = require('../archery')
+const { RangedFallback } = require('./rangedFallback')
 
 const MAX_CHASE_DISTANCE = 24
 const PICKUP_MS = 3000 // walking onto the spot where a hunted animal fell, for what it dropped
@@ -9,6 +11,8 @@ const PICKUP_MS = 3000 // walking onto the spot where a hunted animal fell, for 
 // pickUpDrops (hunting): when the target dies, the bot walks onto the spot where it fell, so the
 // meat it dropped ends up in its inventory instead of lying there.
 // noTarget: why it counts as failed when there is nothing to fight (read by a plan's repair).
+// A hostile mob the bot can't get to soon (on a ledge, across water, while pathfinder still
+// thinks) is shot at instead, with a bow or crossbow it carries (src/behaviors/rangedFallback.js).
 class Attack {
   constructor (ctx, target, { pickUpDrops = false, noTarget = null } = {}) {
     this.ctx = ctx
@@ -19,18 +23,46 @@ class Attack {
     this.pickingUntil = null
     this.done = false
     this.onStopped = () => this.finish()
+    // animals are hunted on foot: an arrow over a fence leaves the meat where the bot can't get it
+    this.ranged = target && (world.isHostile(target) || world.isExplosive(target))
+      ? new RangedFallback(ctx, target, {
+        canShoot: () => this.canShoot(),
+        inSight: () => world.inSight(ctx.bot, target),
+        holdStill: () => this.holdStill(),
+        toMelee: () => this.melee()
+      })
+      : null
   }
 
   start () {
-    const { bot } = this.ctx
     if (!this.target) {
       this.done = true
       return
     }
+    this.melee()
+  }
+
+  // Chasing and hitting, with the best sword in hand; the chase starts meanwhile, the first swing
+  // is a moment off anyway.
+  melee () {
+    const { bot } = this.ctx
+    bot.removeListener('stoppedAttacking', this.onStopped)
     bot.on('stoppedAttacking', this.onStopped)
-    // The best sword into the hand first; the chase starts meanwhile, the first swing is a moment off anyway.
     equipBestWeapon(bot).catch(err => console.log(`Taking a weapon failed: ${err.message}`))
     bot.pvp.attack(this.target)
+  }
+
+  // The chase let go of, for shooting from where it stands.
+  holdStill () {
+    const { bot } = this.ctx
+    bot.removeListener('stoppedAttacking', this.onStopped) // forceStop() says so too
+    bot.pvp.forceStop()
+    clearPendingStop(bot)
+  }
+
+  canShoot () {
+    const { bot } = this.ctx
+    return rangedWeapon(bot) !== null && world.inSight(bot, this.target)
   }
 
   update () {
@@ -41,11 +73,18 @@ class Attack {
     }
     if (!this.target.isValid) return this.finish()
     this.lastPosition = this.target.position.clone()
-    if (distanceTo(this.ctx.bot, this.target) > MAX_CHASE_DISTANCE) this.done = true
+    const distance = world.distanceTo(this.ctx.bot, this.target)
+    if (distance > MAX_CHASE_DISTANCE) {
+      this.ranged?.stop()
+      this.done = true
+      return
+    }
+    this.ranged?.update(distance)
   }
 
   finish () {
     if (this.done || this.pickingUntil) return
+    this.ranged?.stop()
     if (!this.pickUpDrops || this.target.isValid) {
       this.done = true
       return
@@ -58,6 +97,7 @@ class Attack {
 
   stop () {
     const { bot } = this.ctx
+    this.ranged?.stop()
     bot.removeListener('stoppedAttacking', this.onStopped)
     bot.pvp.forceStop()
     clearPendingStop(bot) // also lets go of the walk to the drops

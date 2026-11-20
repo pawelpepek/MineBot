@@ -442,3 +442,38 @@ test("a plan's step is not taken for the player's own job", () => {
   assert.notStrictEqual(tasks.queue[0], step)
   tasks.stop()
 })
+
+test('a skeleton shooting from beyond the threat radius is fought once it hits the bot', () => {
+  // Nov 20: shot at from 12 blocks, the bot stood there and took it — a threat counts within 8
+  const bot = fakeBot()
+  arm(bot)
+  const skeleton = { id: 9, name: 'skeleton', type: 'hostile', isValid: true, position: new Vec3(12, 64, 0) }
+  bot.entities[skeleton.id] = skeleton
+  const tasks = new TaskManager({ bot, owner: 'Owner', movements: {}, say () {} })
+
+  tasks.tick()
+  assert.strictEqual(tasks.selection.kind, 'FOLLOW', 'not yet: it may not even have seen the bot')
+  bot.emit('entityHurt', bot.entity, skeleton)
+  tasks.tick()
+  assert.strictEqual(tasks.selection.kind, 'DEFEND')
+  assert.strictEqual(bot.pvp.target, skeleton)
+  tasks.stop()
+})
+
+test('without a weapon it runs from a skeleton that hit it from afar; hits by others are not mobs to fight', () => {
+  const bot = fakeBot()
+  const skeleton = { id: 9, name: 'skeleton', type: 'hostile', isValid: true, position: new Vec3(12, 64, 0) }
+  const owner = { id: 2, name: 'player', type: 'player', username: 'Owner', isValid: true, position: new Vec3(3, 64, 0) }
+  bot.entities[skeleton.id] = skeleton
+  bot.entities[owner.id] = owner
+  const tasks = new TaskManager({ bot, owner: 'Owner', movements: {}, say () {} })
+
+  bot.emit('entityHurt', bot.entity, owner) // the player hit it by mistake
+  bot.emit('entityHurt', owner, skeleton) // the player was shot, not the bot
+  tasks.tick()
+  assert.strictEqual(tasks.selection.kind, 'FOLLOW')
+  bot.emit('entityHurt', bot.entity, skeleton)
+  tasks.tick()
+  assert.strictEqual(tasks.selection.kind, 'FLEE')
+  tasks.stop()
+})
