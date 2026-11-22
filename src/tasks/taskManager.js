@@ -14,6 +14,7 @@ const { describeRecipe } = require('../behaviors/info')
 const { PlanRunner } = require('../plans/planRunner')
 const { PlanStore } = require('../plans/planStore')
 const { combatGear, shieldOf } = require('../equipment')
+const { Shelter } = require('../shelter')
 
 const TICK_MS = 250
 const REFLEX_PAUSE_MS = 10000 // after "stój" the bot doesn't pick new fights for a while
@@ -44,6 +45,7 @@ class TaskManager {
     this.reflexPauseUntil = 0
     this.creepers = new CreeperAvoidance(ctx)
     this.attackers = new Attackers() // mobs that hurt the bot from further than the threat radius
+    this.shelter = new Shelter(ctx) // shut in a closed home, mobs outside it don't count
     ctx.bot.on?.('entityHurt', (entity, source) => this.attackers.noteHurt(ctx.bot, entity, source))
     this.behaviors = new BehaviorFactory(ctx)
     this.nextTaskId = 1
@@ -187,13 +189,18 @@ class TaskManager {
     const { bot, owner } = this.ctx
     const ownerEntity = world.ownerEntity(bot, owner)
     // Distance first: the sight check casts rays, and nearestEntity asks about every entity.
+    // Shut in a closed home, mobs outside it can't get to the bot (src/shelter.js) — checked last,
+    // as it looks round the house.
+    const shutOut = e => this.shelter.shutOut(e)
     const within = (e, radius) => world.distanceTo(bot, e) <= radius &&
-      (world.distanceTo(bot, e) <= UNSEEN_RADIUS || world.inSight(bot, e))
+      (world.distanceTo(bot, e) <= UNSEEN_RADIUS || world.inSight(bot, e)) && !shutOut(e)
     // …or one that hurt the bot lately from further off, or out of sight (src/tasks/attackers.js)
     const nearBot = world.nearestEntity(bot, e => world.isHostile(e) && within(e, THREAT_RADIUS_BOT), THREAT_RADIUS_BOT) ??
       this.attackers.nearest(bot)
+    // The owner in the house with the bot: mobs outside can't get to them either.
     const nearOwner = ownerEntity
-      ? world.nearestEntity(bot, world.isHostile, THREAT_RADIUS_OWNER, ownerEntity.position)
+      ? world.nearestEntity(bot, e => world.isHostile(e) && !(shutOut(e) && this.shelter.inside(ownerEntity)),
+        THREAT_RADIUS_OWNER, ownerEntity.position)
       : null
     const ownerDistance = ownerEntity ? world.distanceTo(bot, ownerEntity) : null
     const threat = pickThreat({ nearBot, nearOwner, ownerDistance })
@@ -205,8 +212,8 @@ class TaskManager {
       ? this.running.threat
       : null
     const creeper = world.nearestEntity(bot, e => world.isExplosive(e) && within(e, this.creepers.radiusFor(e)), CREEPER_RADIUS)
-    const danger = world.nearestEntity(bot, world.isAvoided, SAFE_DISTANCE) ??
-      creeper ?? (escaping && world.isExplosive(escaping) ? escaping : null)
+    const danger = world.nearestEntity(bot, e => world.isAvoided(e) && !shutOut(e), SAFE_DISTANCE) ??
+      creeper ?? (escaping && world.isExplosive(escaping) && !shutOut(escaping) ? escaping : null)
     const gear = combatGear(bot)
     return {
       health: bot.health,

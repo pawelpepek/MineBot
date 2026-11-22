@@ -150,6 +150,31 @@ test('only natural terrain and the target block may be broken', () => {
   assert.ok(!walking.safeToBreak(at('oak_planks', 3)), 'but never a build')
 })
 
+test('no terrain is broken on home ground; a tree there still may be, and the ground by a mine', () => {
+  const { HomeGround } = require('../src/homeGround')
+  const bot = hutBot()
+  bot.game.dimension = 'minecraft:overworld'
+  const spots = [
+    { name: 'home', position: new Vec3(0, 64, 0), dimension: 'overworld' },
+    { name: 'mine', position: new Vec3(30, 64, 0), dimension: 'overworld' }
+  ]
+  const places = { all: () => spots }
+  const movements = new MiningMovements(bot)
+  movements.homeGround = new HomeGround(bot, places)
+  const at = (name, x, y, properties = {}) => {
+    const block = Block.fromProperties(name, properties, 0)
+    block.position = new Vec3(x, y, 0)
+    return block
+  }
+  assert.ok(!movements.safeToBreak(at('stone', 5, 40)), 'under the house, however deep')
+  assert.ok(!movements.safeToBreak(at('iron_ore', -20, 60)))
+  assert.ok(movements.safeToBreak(at('oak_leaves', 3, 70, { persistent: false })), 'a tree by the house')
+  movements.allowedTargets = new Set([new Vec3(4, 70, 0).toString()])
+  assert.ok(movements.safeToBreak(at('oak_log', 4, 70)))
+  assert.ok(movements.safeToBreak(at('stone', 20, 40)), 'by the mine the player showed')
+  assert.ok(movements.safeToBreak(at('stone', -30, 40)), 'away from home')
+})
+
 test('digging and pillaring cost far more when walking than when mining', () => {
   const walking = new CompanionMovements(hutBot())
   const mining = new MiningMovements(hutBot())

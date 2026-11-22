@@ -56,6 +56,7 @@ class CompanionMovements extends Movements {
     this.scafoldingBlocks.push(bot.registry.itemsByName.cobbled_deepslate.id, bot.registry.itemsByName.netherrack.id)
     this.liquidCost = 3 // swim only when there's no reasonable way around: getting out of water is fiddly
     this.allowedTargets = new Set() // "(x, y, z)" of a block the bot may break although it isn't terrain
+    this.homeGround = null // src/homeGround.js: the ground round the homes, never dug (set in src/bot.js)
     // walking through them hurts: in game the bot lost health to berry bushes while following
     this.blocksToAvoid.add(bot.registry.blocksByName.sweet_berry_bush.id)
     this.handOpenable = new Set(bot.registry.blocksArray.filter(b => isHandOpenable(b.name)).map(b => b.id))
@@ -124,6 +125,7 @@ class CompanionMovements extends Movements {
     if (!super.safeToBreak(block)) return false
     if (this.allowedTargets.has(block.position.toString())) return true
     if (block.name.endsWith('_leaves')) return block.getProperties?.().persistent === false // placed leaves are persistent
+    if (this.homeGround?.protects(block.position)) return false // no holes round the house (src/homeGround.js)
     return isNaturalTerrain(block.name)
   }
 

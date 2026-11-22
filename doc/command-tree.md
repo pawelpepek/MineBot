@@ -56,7 +56,7 @@ What Basal is asked today (`src/decision/basalOptions.js`): one main question wi
 └─ UNKNOWN
 ```
 
-`RECIPE` ("jak zrobić kompostownik?") is not among Basal's options: the rules decide it before Basal is asked, and the LLM may pick it ([architecture.md](architecture.md#llm)). Neither are the [metal smelter](#metal-smelter)'s `SET_SMELTER` and `SERVE_SMELTER`: the rules decide them first, and the LLM may pick `SERVE_SMELTER`. Basal would read "to skrzynia na żelazo" as `SET_CHEST`, and everything the bot brings home would then go into a furnace. Adding them to Basal's question would need measuring first.
+`RECIPE` ("jak zrobić kompostownik?") is not among Basal's options: the rules decide it before Basal is asked, and the LLM may pick it ([architecture.md](architecture.md#llm)). Neither are the [metal smelter](#metal-smelter)'s `SET_SMELTER` and `SERVE_SMELTER`: the rules decide them first, and the LLM may pick `SERVE_SMELTER`. Basal would read "to skrzynia na żelazo" as `SET_CHEST`, and everything the bot brings home would then go into a furnace. Adding them to Basal's question would need measuring first. `FILL_HOLES` ("zasyp dziury pod domem", `src/behaviors/fillHoles.js`) is the same: rules first, the LLM may pick it, Basal isn't asked.
 
 A new command gets its own option in the main question. It joins a group only if Basal keeps confusing it with that group's commands — measure that on the logged utterances first, as the measurements in [Rules](#rules) were.
 

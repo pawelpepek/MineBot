@@ -92,6 +92,7 @@ function describeTask (task, target) {
     case ACTIONS.SET_HOME: return `Zapamiętuję dom${params.home > 1 ? ` ${params.home}` : ''}.`
     case ACTIONS.GO_HOME: return `Idę do domu${params.home > 1 ? ` ${params.home}` : ''}.`
     case ACTIONS.LEAD_HOME: return `Prowadzę cię do domu${params.home > 1 ? ` ${params.home}` : ''}.`
+    case ACTIONS.FILL_HOLES: return `Zasypuję dziury przy domu${params.home > 1 ? ` ${params.home}` : ''}.`
     case ACTIONS.SLEEP: return 'Idę spać.'
     default: return 'Wykonuję polecenie.'
   }

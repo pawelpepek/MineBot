@@ -273,6 +273,38 @@ test('a creeper behind the rock is left alone until it is right there', () => {
   tasks.stop()
 })
 
+test('shut in at home, it lets the mobs outside be; one that gets in, or hits it, is dealt with', () => {
+  // in game it kept shouting "Uciekam, bo zombie jest za blisko" in the house and ran out (Nov 22)
+  const bot = fakeBot()
+  arm(bot)
+  bot.entity.position = new Vec3(0.5, 64, 0.5)
+  bot.game = { dimension: 'minecraft:overworld' }
+  // a room x, z -1..1, y 64..65; everything round it is wall
+  const room = cell => Math.abs(cell.x) <= 1 && Math.abs(cell.z) <= 1 && (cell.y === 64 || cell.y === 65)
+  // .floored() as mineflayer's bot.blockAt does: a plain { x, y, z } crashed the bot (Nov 22)
+  bot.blockAt = cell => room(cell.floored()) ? { name: 'air', boundingBox: 'empty' } : { name: 'oak_planks', boundingBox: 'block' }
+  bot.world.raycast = () => ({ name: 'oak_planks' })
+  const places = { all: () => [{ name: 'home', position: new Vec3(0, 64, 0), dimension: 'overworld' }], get: () => null }
+  const tasks = new TaskManager({ bot, owner: 'Owner', movements: {}, places, say () {} })
+  const zombie = { id: 7, name: 'zombie', type: 'hostile', isValid: true, position: new Vec3(3.5, 64, 0.5) }
+  const creeper = { id: 8, name: 'creeper', type: 'hostile', isValid: true, height: 1.7, position: new Vec3(0.5, 64, 3.5) }
+  bot.entities[zombie.id] = zombie
+  bot.entities[creeper.id] = creeper
+  tasks.tick()
+  assert.strictEqual(tasks.selection.kind, 'FOLLOW', 'behind the wall, 3 blocks off')
+
+  bot.emit('entityHurt', bot.entity, zombie) // it hit the bot after all (through a gap the bot doesn't know of)
+  tasks.tick()
+  assert.strictEqual(tasks.selection.kind, 'DEFEND')
+  tasks.stop()
+
+  const later = new TaskManager({ bot, owner: 'Owner', movements: {}, places, say () {} })
+  zombie.position = new Vec3(-0.5, 64, -0.5) // in the room
+  later.tick()
+  assert.strictEqual(later.selection.kind, 'DEFEND')
+  later.stop()
+})
+
 test("the shadow Basal hears the task, not the rules' flight from a creeper", () => {
   const bot = fakeBot()
   const tasks = new TaskManager({ bot, owner: 'Owner', movements: {}, say () {} })

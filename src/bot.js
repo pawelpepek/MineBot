@@ -28,6 +28,7 @@ const { loadLang } = require('./minecraftLang')
 const { Places } = require('./places')
 const { PortalPairs, attachPortalMemory } = require('./portalMemory')
 const { HomeContents } = require('./homeContents')
+const { HomeGround } = require('./homeGround')
 const { LootMemory } = require('./lootMemory')
 const { ItemNames, useItemNames, itemNames } = require('./itemNames')
 const { PlanStore } = require('./plans/planStore')
@@ -79,7 +80,8 @@ function createBot (config, voice = null) {
   const planner = llm
     ? new Planner({ url: config.llm.url, model: config.llm.model, numCtx: config.llm.numCtx, doable: step => stepDoable(bot.registry, step) && (huntProblem(bot, step) ?? true) })
     : null
-  const ctx = { bot, owner: config.owner, say, movements, places, portals, homes, deaths, lootMemory, plans, planner } // shared with every behavior
+  const homeGround = new HomeGround(bot, places) // never dug: no holes round the house
+  const ctx = { bot, owner: config.owner, say, movements, places, portals, homes, deaths, lootMemory, plans, planner, homeGround } // shared with every behavior
   attachPortalMemory(bot, portals) // every crossing, however it got into the portal
   const tasks = new TaskManager(ctx)
   // Basal judges situations too, for now only into logs/situations.jsonl next to the rules' decision
@@ -104,6 +106,7 @@ function createBot (config, voice = null) {
       movements.companion = new CompanionMovements(bot)
       movements.mining = new MiningMovements(bot)
       movements.flee = new FleeMovements(bot)
+      for (const kind of [movements.companion, movements.mining, movements.flee]) kind.homeGround = homeGround
       bot.pathfinder.setMovements(movements.companion)
       // Out of time, pathfinder walks to the node nearest the goal as the crow flies, and a dead end
       // can be that: 29 blocks under a Nether portal, with a lava lake between, the bot stood still

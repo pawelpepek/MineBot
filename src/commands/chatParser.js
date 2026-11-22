@@ -42,6 +42,9 @@ const PATTERNS = [
   // before COLLECT ("zbierz swoje rzeczy") and COME_HERE ("wróć po rzeczy")
   // "swoje rzeczy" alone isn't enough: "daj mi wszystkie swoje rzeczy" is GIVE
   [ACTIONS.RECOVER_ITEMS, /\b(po (swoje |moje )?rzeczy|(zbierz|podnies|wez)\w* (swoje|moje) rzeczy|odzyskaj\w*)\b/],
+  // "zasyp dziury pod domem", "zakop tunele przy domu 2", "załataj dziury" (src/behaviors/fillHoles.js) —
+  // before COLLECT: "zakop", "wypełnij" aren't digging.
+  [ACTIONS.FILL_HOLES, /\b(zasyp|zakop|zalataj|zatkaj|wypelnij|zapchaj|zamuruj)\w*\b.*\b(dziur\w*|jam\w*|tunel\w*|korytarz\w*|jaskin\w*|szyb\w*|wykop\w*)\b/, homeParams],
   // The metal smelter (src/smelter.js): "to skrzynia na żelazo", "zapomnij skrzynię na węgiel",
   // "zapomnij hutę"; "obsługuj hutę", "zanieś rudy do huty" — before SET_CHEST and STORE, whose
   // words these have too.
@@ -323,6 +326,7 @@ const PARAMS_OF = {
   [ACTIONS.SET_CHEST]: forgetParams,
   [ACTIONS.GO_HOME]: homeOnly,
   [ACTIONS.LEAD_HOME]: homeOnly,
+  [ACTIONS.FILL_HOLES]: homeOnly,
   [ACTIONS.REPORT_INVENTORY]: inventoryQuestion,
   [ACTIONS.ATTACK_NEAREST]: attackParams,
   [ACTIONS.SHOOT_BOW]: attackParams,

@@ -293,6 +293,8 @@ class Collect extends Job {
         if (failed.has(position.toString())) continue
         const block = bot.blockAt(position)
         if (block.name.endsWith('_log') && !isNaturalTree(bot, position)) continue
+        // no holes round the house: only a tree's logs are taken there (src/homeGround.js)
+        if (!block.name.endsWith('_log') && this.ctx.homeGround?.protects(position)) continue
         if (isDeepWaterAt(bot, position)) continue // it would mine it with its head under water
         return block
       }

@@ -4,6 +4,7 @@ const { polishPlural } = require('./inventory')
 const LOOT_BACK = { dusk: 'Robi się ciemno. ', full: 'Mam pełny plecak. ', time: 'Szukam już długo. ', blocked: 'Dalej nie przejdę. ' }
 
 const nr = n => n > 1 ? ` ${n}` : '' // " 2" after "dom", nothing for home 1
+const blocks = n => `${n} ${polishPlural(n, ['blok', 'bloki', 'bloków'])}`
 
 // Everything the bot says in game chat. Polish, short.
 module.exports = {
@@ -203,6 +204,19 @@ module.exports = {
   waitingForYou: 'Czekam na ciebie.',
   homeReached: (n = 1) => `Jesteśmy w domu${nr(n)}!`,
   cantSetSpawn: 'Nie udało się ustawić spawnu.',
+  // "zasyp dziury pod domem" (src/behaviors/fillHoles.js)
+  noHoles: cave => cave
+    ? 'Przy domu nie ma dziur, które dam radę zasypać. Jest tylko duża jaskinia.'
+    : 'Przy domu nie ma dziur do zasypania.',
+  noFillBlocks: n => `Nie mam czym zasypać dziur. Potrzebuję ${blocks(n)} bruku albo ziemi.`,
+  fillingHoles: (n, have, { caves, cellars }) => `Zasypuję dziury przy domu: ${blocks(n)}, mam ${have}.` +
+    (have < n ? ` Zabraknie mi ${blocks(n - have)}.` : '') +
+    (caves ? ' Dużej jaskini nie zasypię.' : '') +
+    (cellars ? ' Piwnice i korytarze z budowlami zostawiam.' : ''),
+  fillBlocksOut: (filled, left) => `Skończył mi się bruk. Zasypałem ${blocks(filled)}, do zasypania zostało: ${blocks(left)}.`,
+  holesFilled: (filled, left) => left > 0
+    ? `Zasypałem ${blocks(filled)}. Nie wszędzie dałem radę się dostać, zostało: ${blocks(left)}.`
+    : `Gotowe, dziury zasypane: ${blocks(filled)}.`,
   goingToSleep: 'Idę spać.',
   notNight: 'Jeszcze nie jest noc.',
   cantSleep: 'Nie mogę teraz spać.'

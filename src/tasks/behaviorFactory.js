@@ -25,6 +25,7 @@ const { Store } = require('../behaviors/store')
 const { TakeFromChest } = require('../behaviors/takeFromChest')
 const { HuntForDrops } = require('../behaviors/huntForDrops')
 const { SurveyHome } = require('../behaviors/surveyHome')
+const { FillHoles } = require('../behaviors/fillHoles')
 const { GoTo } = require('../behaviors/goTo')
 const { Shoot } = require('../behaviors/shoot')
 const { SetChest } = require('../behaviors/setChest')
@@ -67,6 +68,7 @@ const TASK_BEHAVIORS = {
   [ACTIONS.SET_HOME]: (ctx, task) => new SetHome(ctx, task.params),
   [ACTIONS.GO_HOME]: (ctx, task) => new GoHome(ctx, task.params),
   [ACTIONS.LEAD_HOME]: (ctx, task) => new LeadHome(ctx, task.params),
+  [ACTIONS.FILL_HOLES]: (ctx, task) => new FillHoles(ctx, task.params),
   [ACTIONS.SET_SPAWN]: (ctx, task) => task.params.here ? new SetSpawnPoint(ctx) : new UseBed(ctx, 'spawn'),
   [ACTIONS.SLEEP]: ctx => new UseBed(ctx, 'sleep')
 }

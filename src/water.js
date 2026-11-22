@@ -481,4 +481,4 @@ function isFree (block) {
   return block.boundingBox === 'empty' && !WET.has(block.name)
 }
 
-module.exports = { attachWaterHandler, nearestBank, airLevel, isDeepWaterAt, isSubmerged, surroundings, routeToAir, airDistance, rockAbove, breathLeftMs }
+module.exports = { attachWaterHandler, nearestBank, airLevel, isDeepWaterAt, isSubmerged, surroundings, routeToAir, airDistance, rockAbove, breathLeftMs, placeAgainst }
