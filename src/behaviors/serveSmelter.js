@@ -1,17 +1,27 @@
+const { goals } = require('mineflayer-pathfinder')
 const { ContainerJob } = require('./job')
 const { CHESTS, stacksOf } = require('./surveyHome')
 const { withdrawFrom } = require('./takeFromChest')
 const { nearestHome } = require('../homeContents')
 const { botDimension } = require('../ownerLocator')
-const { SLOTS, ORE_SLOTS, ITEMS_PER_COAL, smelterChests, countOf, coalNeeded } = require('../smelter')
+const { ACTIONS } = require('../actions')
+const { sleep } = require('../delay')
+const { RESOURCES } = require('../resources')
+const { SLOTS, ORE_SLOTS, ITEMS_PER_COAL, smelterChests, countOf, coalNeeded, tripFor } = require('../smelter')
 
 const MAX_ORE = 256 // taken from the home's chests in one go: four stacks
+const RECHECK_MS = 120000 // nothing short: it looks again after this (16 ores take a blast furnace 80 s)
+const PAUSE_STEP_MS = 500
+const DRY_TRIPS = 2 // trips in a row that brought nothing: it stops serving
+const KEEP_COAL = 4 // kept for torches (one coal and a stick make four)
 
 // "Obsługuj hutę": puts the raw iron, copper and gold it has (and ore blocks) into the smelter's
 // chest for each, and as much coal into the coal chest as the ores waiting there need
 // (src/smelter.js). What it doesn't carry it first takes from the chests of the home it is near — it
-// puts its ores into its own chest on coming home — never from the smelter's chests. It never opens
-// a furnace: the experience stays there for the player.
+// puts its ores into its own chest on coming home — never from the smelter's chests. Still short, it
+// digs what is missing and serves again (tripFor; params.trip: back from a trip, params.dry: how
+// many trips in a row brought nothing); with nothing short it looks again later (params.waitMs). It
+// goes on until another command. It never opens a furnace: the experience stays there for the player.
 class ServeSmelter extends ContainerJob {
   constructor (ctx, params) {
     super(ctx, params)
@@ -24,28 +34,86 @@ class ServeSmelter extends ContainerJob {
     if (Object.keys(known).length === 0) return this.fail('noSmelter', 'nie znam huty')
     const chests = Object.fromEntries(Object.entries(known).filter(([, place]) => place.dimension === botDimension(bot)))
     if (Object.keys(chests).length === 0) return this.fail('smelterElsewhere', 'huta jest w innym wymiarze')
+    if (this.params.waitMs) await this.pause(this.params.waitMs)
+    if (this.stopped) return
 
     await this.fetchFromHome(chests)
     if (this.stopped) return
 
     const put = [] // [label, count] for the report
-    let waiting = 0 // ores in the ore chests after filling them
+    const waiting = {} // slot → ores in its chest after filling it
     for (const slot of ORE_SLOTS.filter(slot => chests[slot])) {
       const filled = await this.fill(slot, chests[slot].position)
       if (this.stopped) return
       if (!filled) continue
       if (filled.put > 0) put.push([SLOTS[slot].label, filled.put])
-      waiting += countOf(filled.inside, SLOTS[slot].inputs)
+      waiting[slot] = countOf(filled.inside, SLOTS[slot].inputs)
     }
-    let missingCoal = 0
+    if (chests.other) { // diamonds, redstone…: no furnace takes them, they wait for the player
+      const filled = await this.fill('other', chests.other.position)
+      if (this.stopped) return
+      if (filled?.put > 0) put.push([SLOTS.other.label, filled.put])
+    }
+    const ores = Object.values(waiting).reduce((sum, count) => sum + count, 0)
+    let fuel = null // what is in the coal chest after filling it
     if (chests.fuel) {
-      const filled = await this.fill('fuel', chests.fuel.position, inside => coalNeeded(waiting, inside))
+      // what the waiting ores need, and the rest of its coal as a store for the next ones — but for a
+      // few, which make its torches (src/torches.js), unless the furnaces need those too
+      const carried = countOf(bot.inventory.items(), SLOTS.fuel.inputs)
+      const filled = await this.fill('fuel', chests.fuel.position, inside => Math.max(coalNeeded(ores, inside), carried - KEEP_COAL))
       if (this.stopped) return
       if (filled?.put > 0) put.push([SLOTS.fuel.label, filled.put])
-      if (filled) missingCoal = coalNeeded(waiting, filled.inside)
+      fuel = filled?.inside ?? null
     }
-    say(put.length > 0 ? 'smelterFilled' : 'nothingForSmelter', put)
-    if (missingCoal > 0) say('smelterLowOnCoal', missingCoal)
+    if (put.length > 0) say('smelterFilled', put)
+
+    // It goes on until another command (Nov 22: "ma tę hutę obsługiwać w nieskończoność"): the task
+    // manager queues followUps next, and any new command drops them. Short of ores or coal, it digs
+    // them and serves again; with nothing short, it looks again in a while. Trips that bring nothing
+    // DRY_TRIPS times running end it: the mine has no more, and it would dig in vain forever.
+    const dry = this.params.trip && put.length === 0 ? (this.params.dry ?? 0) + 1 : 0
+    if (dry >= DRY_TRIPS) return say('smelterNoOre')
+    const trip = tripFor({ oreSlots: Object.keys(waiting), waiting, fuel })
+    if (trip) {
+      this.followUps = [
+        { action: ACTIONS.COLLECT, params: trip },
+        { action: ACTIONS.SERVE_SMELTER, params: { trip: true, dry } }
+      ]
+      return say('smelterTrip', Object.entries(trip.each).map(([key, count]) => `${count} ${RESOURCES[key].label}`), trip.deep !== undefined)
+    }
+    this.followUps = [{ action: ACTIONS.SERVE_SMELTER, params: { waitMs: RECHECK_MS } }]
+    if (put.length === 0 && !this.params.waitMs) say('smelterStocked') // once, not every round
+  }
+
+  // Waits by the smelter before looking again; a stop ends it at once.
+  async pause (ms) {
+    const until = Date.now() + ms
+    while (!this.stopped && Date.now() < until) await sleep(Math.min(PAUSE_STEP_MS, until - Date.now()))
+  }
+
+  // A chest over a furnace stands high. On Nov 22 one didn't open twice running (windowOpen timed out
+  // after GoalNear), then opened at once the third time. Once more from where it can see the chest;
+  // after that the chest is skipped. → the window, or null.
+  async openChest (block, label) {
+    const { bot, say } = this.ctx
+    try {
+      return await bot.openContainer(block)
+    } catch (err) {
+      if (this.stopped) return null
+      const distance = bot.entity.position.offset(0, 1.62, 0).distanceTo(block.position.offset(0.5, 0.5, 0.5)).toFixed(1)
+      console.log(`ServeSmelter: the chest for ${label} at ${block.position} didn't open (${err.message}); ` +
+        `eyes ${distance} away, above it: ${bot.blockAt(block.position.offset(0, 1, 0))?.name}`)
+    }
+    try {
+      await bot.pathfinder.goto(new goals.GoalLookAtBlock(block.position, bot.world, { reach: 4 }))
+      if (this.stopped) return null
+      return await bot.openContainer(block)
+    } catch (err) {
+      if (this.stopped) return null
+      console.log(`ServeSmelter: the chest for ${label} didn't open again (${err.message})`)
+      say('smelterCantOpen', label)
+      return null
+    }
   }
 
   // Puts what it carries for `slot` into that chest, at most `limit(what is inside)` of it.
@@ -61,7 +129,8 @@ class ServeSmelter extends ContainerJob {
       say('smelterChestGone', label)
       return null
     }
-    const window = this.window = await bot.openContainer(block)
+    const window = this.window = await this.openChest(block, label)
+    if (!window) return null
     let left = limit(stacksOf(window.containerItems()))
     let put = 0
     for (const item of items) {

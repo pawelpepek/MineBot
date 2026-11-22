@@ -213,13 +213,25 @@ function parseOreGroup (normalized) {
   return /\bcenn\w*\b/.test(normalized) ? 'valuable' : 'all'
 }
 
-// An ore group shaped like resolveResource: the blocks and drops of all its ores together.
-function resolveOreGroup (registry, group) {
-  const parts = ORE_GROUPS[group].keys.map(key => resolveResource(registry, key))
+// A group by its name in ORE_GROUPS, or a list of resource keys ("obsługuj hutę": ['coal', 'iron'])
+// named by their labels: "węgla, żelaza i złota". → { label, keys }
+function oreGroup (ores) {
+  if (!Array.isArray(ores)) return ORE_GROUPS[ores]
+  const labels = ores.map(key => RESOURCES[key].label)
+  const label = labels.length > 1 ? `${labels.slice(0, -1).join(', ')} i ${labels.at(-1)}` : labels[0]
+  return { label, keys: ores }
+}
+
+// An ore group shaped like resolveResource: the blocks and drops of all its ores together, and each
+// ore's own (parts, by key).
+function resolveOreGroup (registry, ores) {
+  const { label, keys } = oreGroup(ores)
+  const parts = keys.map(key => resolveResource(registry, key))
   const blockIds = parts.flatMap(part => part.blockIds)
   return {
     key: null,
-    label: ORE_GROUPS[group].label,
+    label,
+    parts: Object.fromEntries(keys.map((key, i) => [key, parts[i]])),
     underground: true,
     ore: true,
     dimension: null, // overworld ores
@@ -274,4 +286,4 @@ function isCountWord (word) {
   return /^\d+$/.test(word) || NUMBER_WORDS[word] !== undefined
 }
 
-module.exports = { RESOURCES, ORE_GROUPS, parseResource, parseOreGroup, resolveResource, resolveOreGroup, resolveItems, isNaturalTerrain, isCountWord }
+module.exports = { RESOURCES, ORE_GROUPS, parseResource, parseOreGroup, oreGroup, resolveResource, resolveOreGroup, resolveItems, richYOf, isNaturalTerrain, isCountWord }

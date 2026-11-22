@@ -45,4 +45,4 @@ function viewDirection (yaw, pitch) {
   return new Vec3(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch))
 }
 
-module.exports = { GoTo, viewDirection }
+module.exports = { GoTo, viewDirection, lookedAt }

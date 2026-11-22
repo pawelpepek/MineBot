@@ -34,8 +34,6 @@ const ACTIONS = Object.freeze({
   SURVEY_HOME: 'SURVEY_HOME', // queued on coming home; nobody asks for it
   GO_HOME: 'GO_HOME',
   LEAD_HOME: 'LEAD_HOME',
-  // "zasyp dziury pod domem" (src/behaviors/fillHoles.js); only the rules and the LLM pick it
-  FILL_HOLES: 'FILL_HOLES',
   SLEEP: 'SLEEP',
   // "jak zrobić kompostownik?": answered from the game's recipes; only the rules and the LLM pick it
   RECIPE: 'RECIPE',

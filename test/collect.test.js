@@ -361,6 +361,41 @@ test('diamonds far below: found where they lie, dug down to in short stretches, 
   assert.ok(legs.at(-1).y - -58 <= 8, 'the last stretch ends close above the ore')
 })
 
+test('down in the mine, the ore nearest the bot comes before the one nearest the entrance', async () => {
+  // Nov 22: at y 35 by the mine it climbed to iron under the home, nearest the entrance, and failed there
+  const { bot } = deepBot({ ores: [] })
+  const world = new Map()
+  bot.entity.position = new Vec3(0, 35, 0)
+  for (const [x, y] of [[4, 60], [20, 35]]) world.set(`${x},${y}`, block('iron_ore', new Vec3(x, y, 0)))
+  bot.blockAt = pos => world.get(`${pos.x},${pos.y}`) ?? block('air', pos.clone())
+  bot.findBlocks = ({ matching, maxDistance, point }) => {
+    const from = point ?? bot.entity.position
+    return [...world.values()].filter(b => matching.includes(b.type) && b.position.distanceTo(from) <= maxDistance)
+      .map(b => b.position).sort((a, b) => a.distanceTo(from) - b.distanceTo(from))
+  }
+  const dug = []
+  bot.collectBlock.collect = async target => {
+    world.delete(`${target.position.x},${target.position.y}`)
+    dug.push(target.position.toString())
+    bot.inventory.items().push({ name: 'raw_iron', count: 1 })
+  }
+  bot.game = { dimension: 'minecraft:overworld' }
+  const places = { get: name => name === 'mine' ? { position: new Vec3(0, 63, 0), dimension: 'overworld' } : null }
+  const said = []
+  const behavior = new Collect({ bot, places, say: key => said.push(key), movements: { companion: 'c', mining: { allowedTargets: new Set() } } }, { params: { resource: 'iron', count: 1 } })
+  behavior.start()
+  while (!behavior.done) await new Promise(resolve => setImmediate(resolve))
+  assert.deepStrictEqual(dug.slice(0, 1), ['(20, 35, 0)'], 'the iron 20 blocks along the tunnel, not the one 25 up by the entrance')
+})
+
+test('a trip with a level to go down to looks there first, past ore nearer the surface', async () => {
+  // Nov 22: "ważne, żeby schodził na poziom, gdzie są diamenty i złoto"
+  const { bot } = deepBot({ ores: [[9, 55], [6, -54]] })
+  const { task } = await run(bot, { ores: ['diamond'], each: { diamond: 1 }, deep: -54, count: 1, label: 'rud dla huty' })
+  assert.deepStrictEqual(bot.entity.position, new Vec3(6, -54, 0), 'it went down and mined the deep one')
+  assert.deepStrictEqual(task.shares, [{ key: 'diamond', got: 1, count: 1 }])
+})
+
 test('with no way down to deep ore, it gives up after three and says so', async () => {
   const { bot, legs } = deepBot({ ores: [[6, -58], [20, -58], [30, -58], [40, -58]], noWay: true })
   const { said, task } = await run(bot, { resource: 'diamond', count: 2 })

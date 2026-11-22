@@ -42,15 +42,14 @@ const PATTERNS = [
   // before COLLECT ("zbierz swoje rzeczy") and COME_HERE ("wróć po rzeczy")
   // "swoje rzeczy" alone isn't enough: "daj mi wszystkie swoje rzeczy" is GIVE
   [ACTIONS.RECOVER_ITEMS, /\b(po (swoje |moje )?rzeczy|(zbierz|podnies|wez)\w* (swoje|moje) rzeczy|odzyskaj\w*)\b/],
-  // "zasyp dziury pod domem", "zakop tunele przy domu 2", "załataj dziury" (src/behaviors/fillHoles.js) —
-  // before COLLECT: "zakop", "wypełnij" aren't digging.
-  [ACTIONS.FILL_HOLES, /\b(zasyp|zakop|zalataj|zatkaj|wypelnij|zapchaj|zamuruj)\w*\b.*\b(dziur\w*|jam\w*|tunel\w*|korytarz\w*|jaskin\w*|szyb\w*|wykop\w*)\b/, homeParams],
   // The metal smelter (src/smelter.js): "to skrzynia na żelazo", "zapomnij skrzynię na węgiel",
   // "zapomnij hutę"; "obsługuj hutę", "zanieś rudy do huty" — before SET_CHEST and STORE, whose
   // words these have too.
   [ACTIONS.SET_SMELTER, forgets(SMELTER), { clear: true }],
   [ACTIONS.SET_SMELTER, /\b(skrzyn\w*|beczk\w*)\b.*\bna\b/, smelterChestParams],
   [ACTIONS.SERVE_SMELTER, new RegExp(`\\b(obsluz|obsluguj|zaladuj|nakarm|uzupelnij|zanies|zawiez|dostarcz|wloz|wrzuc|odloz|zasil|napelnij)\\w*\\b.*${SMELTER}|${SMELTER}.*\\b(obsluz|obsluguj)\\w*\\b`)],
+  // "Obsługuj piec hutniczy" — and as Whisper heard it on Nov 22: "pies chutniczy", "piec krupniczy"
+  [ACTIONS.SERVE_SMELTER, /\b(obsluz|obsluguj)\w*\b.*\b(piec\w*|pieca|piecami|pies|hutnicz\w*|chutnicz\w*|krupnicz\w*)\b/],
   // "tu jest twoja skrzynia", "zapomnij skrzynię"; "odłóż rzeczy do skrzyni", "schowaj wszystko"
   [ACTIONS.SET_CHEST, forgets('\\bskrzyn\\w*\\b'), { clear: true }],
   [ACTIONS.STORE, /\b(odloz|odkladaj|schowaj|wloz|wrzuc)\w*\b/, storeParams],
@@ -99,7 +98,9 @@ const PATTERNS = [
   [ACTIONS.COME_HERE, /\b(do mnie|chodz tu|chodz tutaj|wracaj|wroc)\b/],
   [ACTIONS.DEFEND_PLAYER, /\b(bron mnie|pilnuj mnie|ochraniaj mnie)\b/],
   [ACTIONS.FOLLOW, /\b(chodz|za mna)\b/],
-  [ACTIONS.STAY, /\b(zostan|czekaj)\b/],
+  // "Czekaj, bo ja gadam." was said to someone in the room (Nov 22): the bot stopped its trip for ore
+  // and stood on the smelter. "Czekaj, bo…" gives a reason, which people do and commands don't.
+  [ACTIONS.STAY, /\b(zostan|czekaj)\b/, normalized => /\b(zostan|czekaj)\s+bo\b/.test(normalized) ? null : {}],
   [ACTIONS.FLEE, /\b(uciekaj)\b/],
   [ACTIONS.ATTACK_NEAREST, /\b(atakuj|zaatakuj|zabij|bij|upoluj|poluj)\b/, attackParams]
 ]
@@ -326,7 +327,6 @@ const PARAMS_OF = {
   [ACTIONS.SET_CHEST]: forgetParams,
   [ACTIONS.GO_HOME]: homeOnly,
   [ACTIONS.LEAD_HOME]: homeOnly,
-  [ACTIONS.FILL_HOLES]: homeOnly,
   [ACTIONS.REPORT_INVENTORY]: inventoryQuestion,
   [ACTIONS.ATTACK_NEAREST]: attackParams,
   [ACTIONS.SHOOT_BOW]: attackParams,

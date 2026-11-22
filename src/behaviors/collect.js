@@ -1,5 +1,5 @@
 const { Vec3 } = require('vec3')
-const { RESOURCES, resolveResource, resolveItems, resolveOreGroup, isNaturalTerrain } = require('../resources')
+const { RESOURCES, resolveResource, resolveItems, resolveOreGroup, richYOf, isNaturalTerrain } = require('../resources')
 const { makeSpace, tierOf, MIN_FREE_SLOTS } = require('../inventorySpace')
 const { botDimension } = require('../ownerLocator')
 const { portalJoins, findPortal } = require('../portals')
@@ -23,6 +23,9 @@ const PREP_TREES = 24 // trees further than this aren't worth the walk for torch
 const PREP_COAL = 32
 const STUCK_RESETS = 3 // pathfinder gave up this many times on the same spot: the block is given up
 const STUCK_SPOT = 1 // "the same spot": within this many blocks of the last such reset
+const VEIN_GIVE_UP = 3 // given up while stuck, the ore this close to that block goes with it
+const EXTRA_REACH = 5 // ore of a kind set aside (Collect's params.aside) is dug only this close to the bot
+const IN_MINE_DEPTH = 8 // this far below the mine entrance (and near it), the bot is down in the mine
 // One block may take this long, walking and digging to it included. In game the bot went for coal
 // 10 blocks below it and was still at it 6 minutes later, silently (Nov 1).
 const TARGET_TIMEOUT_MS = 120000
@@ -69,17 +72,25 @@ class Collect extends Job {
       const same = this.stuck && this.stuck.at.distanceTo(at) <= STUCK_SPOT
       this.stuck = { at, count: same ? this.stuck.count + 1 : 1 }
       if (this.stuck.count < STUCK_RESETS) return
-      if (this.target) this.giveUpTarget(`stuck at ${at.floored()}`)
+      if (this.target) this.giveUpTarget(`stuck at ${at.floored()}`, { vein: true })
       else this.ctx.bot.pathfinder.setGoal(null) // goto() rejects: "Nie mogę dojść do kopalni."
     }
     this.nested = null // the collect for torch materials, while it runs (prepareTorches)
   }
 
-  // Gives up the block it is on the way to: never tried again in this task.
-  giveUpTarget (why) {
+  // Gives up the block it is on the way to: never tried again in this task. vein: and the blocks of
+  // its kind around it, which lie behind the same obstacle — on Nov 22 the bot gave up 13 coal ores
+  // of one vein one after another, 11 s each, stuck in the same spot.
+  giveUpTarget (why, { vein = false } = {}) {
     if (!this.target) return
+    const { bot } = this.ctx
     this.task.failed?.add(this.target.position.toString())
-    console.log(`Collect: giving up ${this.target.name} at ${this.target.position} (${why}; path resets: ${JSON.stringify(this.resets)})`)
+    const near = vein && this.resource?.ore
+      ? bot.findBlocks({ point: this.target.position, matching: this.resource.blockIds, maxDistance: VEIN_GIVE_UP, count: 64 }) ?? []
+      : []
+    const around = near.filter(position => position.distanceTo(this.target.position) <= VEIN_GIVE_UP)
+    for (const position of around) this.task.failed?.add(position.toString())
+    console.log(`Collect: giving up ${this.target.name} at ${this.target.position}${around.length > 1 ? ` and ${around.length - 1} more around it` : ''} (${why}; path resets: ${JSON.stringify(this.resets)})`)
     this.ctx.bot.collectBlock.cancelTask().catch(() => {})
   }
 
@@ -118,6 +129,8 @@ class Collect extends Job {
         ? resolveOreGroup(bot.registry, params.ores) // "szukaj wszystkich rud", "wykop cenne rudy"
         : resolveItems(bot.registry, params.items, params.label) // "wykop andezyt": named in the game's words
     if (resource.blockIds.length === 0) return say('wontMine', params.label)
+    if (params.ores && params.label) resource.label = params.label // "rud dla huty", not every ore by name
+    this.resource = resource
     // read afresh each round: the same command said again may change the count (src/tasks/taskManager.js)
     const goalNow = () => params.count ?? resource.defaultCount
     const goal = goalNow()
@@ -136,7 +149,7 @@ class Collect extends Job {
     if (resource.underground) await this.prepareTorches(resource.label)
     if (this.stopped) return
     const mine = resource.underground ? this.mine() : null
-    if (mine && bot.entity.position.distanceTo(mine) > AT_MINE && !this.oreNearby(resource, failed)) {
+    if (mine && bot.entity.position.distanceTo(mine) > AT_MINE && !this.inMine(mine) && !this.oreNearby(resource, failed)) {
       say('goingToMine')
       this.walking = true
       this.stuck = null
@@ -154,15 +167,43 @@ class Collect extends Job {
     this.ctx.collecting = resource.drops // making space never drops what is being collected
     const forTier = Math.max(...[...resource.drops].map(tierOf))
 
+    // Shares of an ore group (params.each — "obsługuj hutę": 8 coal, 16 iron, and the other ores on
+    // the way): a kind that has its share is left alone, or coal, which is everywhere, would fill the
+    // count; it is done when every share is. Kinds without a share are mined as they come, nearest
+    // first ("niech kopie to, co jest najbliżej"), except those in params.aside — the least wanted
+    // (copper) — which are mined only right beside it. So is a kind once it has its share: more coal
+    // within reach is still worth taking ("to ma brać", Nov 22), just not a detour.
+    const shares = params.each && resource.parts
+      ? Object.entries(params.each).map(([key, count]) => ({ count, part: resource.parts[key], atStart: countItems(bot, resource.parts[key].drops) }))
+      : null
+    const got = share => countItems(bot, share.part.drops) - share.atStart
+    const aside = params.aside ?? []
+    const free = shares
+      ? Object.entries(resource.parts).filter(([key]) => !(key in params.each) && !aside.includes(key)).map(([, part]) => part)
+      : []
+    const asideParts = shares ? Object.entries(resource.parts).filter(([key]) => aside.includes(key)).map(([, part]) => part) : []
+    // params.deep: the level the trip goes down to first (diamonds and gold), src/smelter.js
+    this.deep = params.deep
+
     const mined = [] // where it took blocks: the vein it is in
     let veinExtra = 0
     let descentFails = 0
     while (!this.stopped) {
-      const collected = progressAtStart + countItems(bot, resource.drops) - itemsAtStart
+      const open = shares?.filter(share => got(share) < share.count)
+      const collected = shares
+        ? progressAtStart + shares.reduce((sum, share) => sum + Math.min(got(share), share.count), 0)
+        : progressAtStart + countItems(bot, resource.drops) - itemsAtStart
       this.task.progress = collected
+      // "co robisz?" names each share: "węgiel 8 z 8, żelazo 0 z 16" (src/tasks/status.js)
+      if (shares) this.task.shares = Object.keys(params.each).map((key, i) => ({ key, got: Math.min(got(shares[i]), shares[i].count), count: shares[i].count }))
       // Enough — but ore comes in veins, and leaving half a vein of diamonds behind is a waste:
       // the rest of the vein it is in still gets mined (only that vein, not every ore in sight).
-      const enough = collected >= goalNow()
+      const enough = shares ? open.length === 0 : collected >= goalNow()
+      const active = shares ? withoutDone(bot.registry, resource, shares, open) : resource
+      const wanted = shares ? kindsOf(bot.registry, resource, [...open.map(share => share.part), ...free]) : resource
+      const extras = shares
+        ? kindsOf(bot.registry, resource, [...asideParts, ...shares.filter(share => !open.includes(share)).map(share => share.part)])
+        : null
       if (enough && (!resource.ore || veinExtra >= VEIN_EXTRA)) return this.announce('collected', collected)
       if (bot.inventory.emptySlotCount() <= MIN_FREE_SLOTS) {
         // room for stone may cost junk, not blocks or gear; room for ore or logs may cost more
@@ -172,7 +213,10 @@ class Collect extends Job {
       }
       if (bot.inventory.emptySlotCount() === 0) return say('noRoomFor', resource.label)
 
-      let block = enough ? this.nextInVein(resource, failed, mined) : this.nextTarget(resource, failed, mine)
+      const beside = !enough && extras?.blockIds.length > 0
+        ? this.firstUsable(extras, failed, [{ point: undefined, maxDistance: EXTRA_REACH }])
+        : null
+      let block = enough ? this.nextInVein(active, failed, mined) : beside ?? this.nextTarget(wanted, failed, mine)
       if (!block && enough) return this.announce('collected', collected)
       if (!block) {
         // in a plan, why the step isn't done goes to the repair: "zetnij 4 drewna" with no tree near
@@ -185,7 +229,7 @@ class Collect extends Job {
       if (isFarBelow(bot, block)) {
         if (!this.task.descending) say('diggingDown', resource.label)
         this.task.descending = true
-        const reached = await this.descendTo(block, resource, failed)
+        const reached = await this.descendTo(block, wanted, failed)
         if (this.stopped) return
         if (!reached) {
           failed.add(block.position.toString())
@@ -234,13 +278,24 @@ class Collect extends Job {
   // Ore that lies deep (resource.richY: diamonds around y -58) is searched for there too, under the
   // mine entrance and under the bot: from y 63 a search 64 blocks round barely reaches y 0, and the
   // bot said "Nie widzę tu diamentów." every time (Nov 20). Nearer ore still comes first.
+  // Down in the mine already, the ore nearest the bot comes first: on Nov 22, at y 35 by the mine,
+  // it chose the iron nearest the entrance, climbed to it under the home, failed there, and spent a
+  // minute looking for a way back down to iron next to where it had been.
+  // A trip with a level to go down to (this.deep, "schodź na poziom diamentów i złota") looks there
+  // first, under the bot, while it is still above it; ore right beside it on the way down comes first.
   nextTarget (resource, failed, mine = null) {
+    const at = this.ctx.bot.entity.position
+    const inMine = mine && this.inMine(mine)
     const searches = mine
-      ? [{ point: mine, maxDistance: MINE_RADIUS }, { point: undefined, maxDistance: MINE_RADIUS }]
+      ? (inMine
+          ? [{ point: undefined, maxDistance: SEARCH_RADIUS }, { point: undefined, maxDistance: MINE_RADIUS }, { point: mine, maxDistance: MINE_RADIUS }]
+          : [{ point: mine, maxDistance: MINE_RADIUS }, { point: undefined, maxDistance: MINE_RADIUS }])
       : [{ point: undefined, maxDistance: SEARCH_RADIUS }, { point: undefined, maxDistance: MINE_RADIUS }]
+    if (this.deep !== undefined && at.y > this.deep + CLOSE_BELOW) {
+      searches.unshift({ point: new Vec3(Math.floor(at.x), this.deep, Math.floor(at.z)), maxDistance: SEARCH_RADIUS })
+    }
     if (mine && resource.ore) searches.unshift({ point: undefined, maxDistance: ORE_NEARBY })
     if (resource.richY !== undefined) {
-      const at = this.ctx.bot.entity.position
       if (mine) searches.push({ point: new Vec3(mine.x, resource.richY, mine.z), maxDistance: MINE_RADIUS })
       searches.push({ point: new Vec3(Math.floor(at.x), resource.richY, Math.floor(at.z)), maxDistance: MINE_RADIUS })
     }
@@ -416,6 +471,12 @@ class Collect extends Job {
     return place && place.dimension === botDimension(this.ctx.bot) ? place.position : null
   }
 
+  // Below the mine entrance and within its reach: where the mine's own tunnels are.
+  inMine (mine) {
+    const at = this.ctx.bot.entity.position
+    return at.y < mine.y - IN_MINE_DEPTH && Math.hypot(at.x - mine.x, at.z - mine.z) <= MINE_RADIUS
+  }
+
   cleanUp () {
     this.removeListeners()
     const { bot, movements } = this.ctx
@@ -434,6 +495,20 @@ class Collect extends Job {
 }
 
 // The block lies more than `depth` blocks below the bot's feet.
+// The group narrowed to these kinds (resolveResource results), searched as deep as they lie.
+function kindsOf (registry, resource, parts) {
+  const blockIds = parts.flatMap(part => part.blockIds)
+  return { ...resource, blockIds, richY: richYOf(blockIds.map(id => registry.blocks[id])) }
+}
+
+// The group without the kinds whose share is done (Collect's shares), searched as deep as what is left lies.
+function withoutDone (registry, resource, shares, open) {
+  const done = new Set(shares.filter(share => !open.includes(share)).flatMap(share => share.part.blockIds))
+  if (done.size === 0) return resource
+  const blockIds = resource.blockIds.filter(id => !done.has(id))
+  return { ...resource, blockIds, richY: richYOf(blockIds.map(id => registry.blocks[id])) }
+}
+
 function isFarBelow (bot, block, depth = FAR_BELOW) {
   return block.position.y < bot.entity.position.y - depth
 }

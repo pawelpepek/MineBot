@@ -3,7 +3,7 @@ const assert = require('node:assert')
 const { Vec3 } = require('vec3')
 const { SetSmelter } = require('../src/behaviors/setSmelter')
 const { ServeSmelter } = require('../src/behaviors/serveSmelter')
-const { coalNeeded, smelterSlot } = require('../src/smelter')
+const { coalNeeded, smelterSlot, tripFor } = require('../src/smelter')
 const { parseCommand } = require('../src/commands/chatParser')
 const { normalize } = require('../src/commands/normalize')
 const { ACTIONS } = require('../src/actions')
@@ -13,6 +13,7 @@ const IRON = new Vec3(0, 67, 0)
 const COPPER = new Vec3(2, 67, 0)
 const GOLD = new Vec3(4, 67, 0)
 const COAL = new Vec3(-1, 67, 1)
+const OTHER = new Vec3(6, 67, 0)
 const HOME_CHEST = new Vec3(10, 64, 5)
 const OVERWORLD = 'overworld'
 
@@ -29,7 +30,7 @@ const smelter = (slots = { iron: IRON, copper: COPPER, gold: GOLD, fuel: COAL })
 function smelterBot (carried, chests, { room = 27 } = {}) {
   const inventory = carried.map(([name, count]) => ({ name, count, type: registry.itemsByName[name].id }))
   const contents = new Map(Object.entries(chests).map(([key, items]) => [key, items.map(([name, count]) => ({ name, count }))]))
-  const positions = { iron: IRON, copper: COPPER, gold: GOLD, fuel: COAL, home: HOME_CHEST }
+  const positions = { iron: IRON, copper: COPPER, gold: GOLD, fuel: COAL, other: OTHER, home: HOME_CHEST }
   const keyAt = pos => Object.keys(positions).find(key => positions[key].equals(pos) && contents.has(key))
   const fromInventory = (name, count) => {
     const item = inventory.find(i => i.name === name)
@@ -82,6 +83,7 @@ async function run (Behavior, ctx, params = {}) {
   const behavior = new Behavior({ say: (...args) => said.push(args), ...ctx }, params)
   behavior.start()
   for (let i = 0; i < 100 && !behavior.done; i++) await new Promise(resolve => setImmediate(resolve))
+  for (let i = 0; i < 40 && !behavior.done; i++) await new Promise(resolve => setTimeout(resolve, 25)) // a round that waits first
   assert.ok(behavior.done)
   return { said, behavior }
 }
@@ -95,6 +97,9 @@ test('the smelter commands', () => {
   assert.deepStrictEqual(parseCommand('Zapomnij hutę.'), { action: ACTIONS.SET_SMELTER, params: { clear: true } })
   assert.deepStrictEqual(parseCommand('Obsługuj hutę metali.'), { action: ACTIONS.SERVE_SMELTER, params: {} })
   assert.deepStrictEqual(parseCommand('zanieś rudy do huty'), { action: ACTIONS.SERVE_SMELTER, params: {} })
+  for (const heard of ['Obsługuj piec hutniczy.', 'Obsługuj pies chutniczy.', 'Obsługuj piec krupniczy.', 'obsłuż piece']) {
+    assert.deepStrictEqual(parseCommand(heard), { action: ACTIONS.SERVE_SMELTER, params: {} }, heard)
+  }
 })
 
 test('the chest commands are what they were', () => {
@@ -110,6 +115,89 @@ test('which smelter chest a command names', () => {
   assert.strictEqual(smelterSlot(normalize('na paliwo')), 'fuel')
   assert.strictEqual(smelterSlot(normalize('na węgiel drzewny')), 'fuel')
   assert.strictEqual(smelterSlot(normalize('na kamień')), null)
+  assert.strictEqual(smelterSlot(normalize('to skrzynia na inne rudy')), 'other')
+  assert.strictEqual(smelterSlot(normalize('na pozostałe rudy')), 'other')
+  assert.deepStrictEqual(parseCommand('To jest skrzynia na inne rudy.'), { action: ACTIONS.SET_SMELTER, params: { slot: 'other' } })
+})
+
+test('one trip for all that is short: down to diamonds and gold, copper only beside the bot', () => {
+  assert.strictEqual(tripFor({ oreSlots: ['iron'], waiting: { iron: 16 }, fuel: [{ name: 'coal', count: 2 }] }), null)
+  assert.deepStrictEqual(tripFor({ oreSlots: ['iron', 'copper', 'gold'], waiting: { iron: 0, copper: 0, gold: 0 }, fuel: [] }), {
+    ores: ['coal', 'iron', 'gold', 'diamond', 'redstone', 'lapis', 'emerald', 'copper'],
+    each: { coal: 8, iron: 16, gold: 8 },
+    aside: ['copper'],
+    deep: -54,
+    count: 32,
+    label: 'rud dla huty'
+  })
+  // ores waiting: no ore digging, only the coal they lack, and not deep; without a coal chest, nothing
+  const coal = tripFor({ oreSlots: ['iron'], waiting: { iron: 64 }, fuel: [] })
+  assert.deepStrictEqual([coal.each, coal.deep], [{ coal: 8 }, undefined])
+  assert.strictEqual(tripFor({ oreSlots: ['iron'], waiting: { iron: 64 }, fuel: null }), null)
+  // Nov 22: copper put in, iron and gold empty — those are dug too
+  assert.deepStrictEqual(tripFor({ oreSlots: ['iron', 'copper', 'gold'], waiting: { iron: 0, copper: 19, gold: 0 }, fuel: [{ name: 'coal', count: 3 }] }).each,
+    { coal: 8, iron: 16, gold: 8 })
+  // a trip for ore always lasts until 16 iron and 8 gold, whichever chest was empty
+  assert.deepStrictEqual(tripFor({ oreSlots: ['iron', 'gold'], waiting: { iron: 30, gold: 0 }, fuel: [{ name: 'coal', count: 10 }] }).each,
+    { iron: 16, gold: 8 })
+  // copper, the least wanted, has a share only when nothing else is short
+  const copper = tripFor({ oreSlots: ['iron', 'copper'], waiting: { iron: 30, copper: 0 }, fuel: [{ name: 'coal', count: 8 }] })
+  assert.deepStrictEqual([copper.each, copper.aside, copper.deep], [{ copper: 16 }, [], undefined])
+})
+
+test('"czekaj, bo…" said to someone in the room is no command; "czekaj" still is', () => {
+  assert.strictEqual(parseCommand('Czekaj, bo ja gadam.'), null)
+  assert.deepStrictEqual(parseCommand('Czekaj tutaj.'), { action: ACTIONS.STAY, params: {} })
+})
+
+test('a share-dug ore group: nearest first, a kind with its share left alone, the aside kind only beside it', async () => {
+  const { Collect } = require('../src/behaviors/collect')
+  // coal right by the bot, iron further: without shares coal alone would fill the count
+  const ores = [['coal_ore', 1], ['coal_ore', 2], ['coal_ore', 3], ['iron_ore', 12], ['iron_ore', 13], ['diamond_ore', 5],
+    ['redstone_ore', 8], ['redstone_ore', 9], ['copper_ore', 4], ['copper_ore', 18], ['coal_ore', 25]]
+  const world = new Map(ores.map(([name, x]) => [x, { name, type: registry.blocksByName[name].id, position: new Vec3(x, 60, 0) }]))
+  const inventory = [{ name: 'iron_pickaxe', count: 1 }, { name: 'torch', count: 16 }]
+  const drop = { coal_ore: 'coal', iron_ore: 'raw_iron', diamond_ore: 'diamond', redstone_ore: 'redstone', copper_ore: 'raw_copper' }
+  const dug = []
+  const bot = new (require('node:events').EventEmitter)()
+  Object.assign(bot, {
+    registry,
+    game: { dimension: 'minecraft:overworld' },
+    entity: { position: new Vec3(0, 61, 0) },
+    inventory: { items: () => inventory, emptySlotCount: () => 20 },
+    pathfinder: { setMovements () {}, setGoal () {}, goto: async () => {} },
+    blockAt: pos => world.get(pos.x) ?? { name: 'stone', type: 1, position: pos },
+    findBlocks: ({ matching, point, maxDistance = 64 }) => [...world.values()]
+      .filter(b => matching.includes(b.type) && b.position.distanceTo(point ?? bot.entity.position) <= maxDistance)
+      .sort((a, b) => a.position.x - b.position.x).map(b => b.position),
+    findBlock: () => null,
+    collectBlock: {
+      async collect (target) {
+        world.delete(target.position.x)
+        dug.push(target.name)
+        const name = drop[target.name]
+        const stack = inventory.find(i => i.name === name)
+        if (stack) stack.count++
+        else inventory.push({ name, count: 1 })
+      },
+      cancelTask: async () => {}
+    }
+  })
+  const task = { params: { ores: ['coal', 'iron', 'diamond', 'redstone', 'copper'], each: { coal: 2, iron: 2 }, aside: ['copper'], count: 4, label: 'rud dla huty' } }
+  const said = []
+  const job = new Collect({ bot, say: (...args) => said.push(args.join(':')), movements: { mining: {} } }, task)
+  job.start()
+  for (let i = 0; i < 200 && !job.done; i++) await new Promise(resolve => setImmediate(resolve))
+  assert.ok(job.done)
+  // copper beside it (5 or closer) first; then nearest first: two coal for the share, the third as it is beside it
+  // too (a done share is taken like copper), the diamond, the redstone, the iron; not the copper or coal far off
+  assert.deepStrictEqual(dug, ['copper_ore', 'coal_ore', 'coal_ore', 'coal_ore', 'diamond_ore', 'redstone_ore', 'redstone_ore', 'iron_ore', 'iron_ore'])
+  assert.strictEqual(said[0], 'collecting:rud dla huty')
+  assert.deepStrictEqual(task.shares, [{ key: 'coal', got: 2, count: 2 }, { key: 'iron', got: 2, count: 2 }])
+  const { describeActivity } = require('../src/tasks/status')
+  task.action = ACTIONS.COLLECT
+  task.shares[1].got = 1
+  assert.strictEqual(describeActivity({ kind: 'TASK', task, base: ACTIONS.FOLLOW }), 'Szukam rud dla huty: węgiel 2 z 2, żelazo 1 z 2.')
 })
 
 test('the coal the waiting ores need, less what is in the coal chest', () => {
@@ -129,18 +217,35 @@ test('"to skrzynia na żelazo" remembers the chest the owner stands at; one ches
     game: { dimension: 'minecraft:overworld' }
   }
   let { said } = await run(SetSmelter, { bot, owner: 'Owner', places: where }, { slot: 'gold' })
-  assert.deepStrictEqual(said, [['smelterChestSet', 'złoto']])
+  assert.deepStrictEqual(said, [['smelterChestSet', 'złoto', null]])
   ;({ said } = await run(SetSmelter, { bot, owner: 'Owner', places: where }, { slot: 'iron' }))
-  assert.deepStrictEqual(said, [['smelterChestSet', 'żelazo']])
+  assert.deepStrictEqual(said, [['smelterChestSet', 'żelazo', 'złoto']], 'the player hears the chest was for gold')
   assert.ok(where.get('smelter_iron').position.equals(IRON))
   assert.strictEqual(where.get('smelter_gold'), null, 'shown again, the chest is for iron now')
+})
+
+test('the chest the owner looks at wins over the one nearest their feet', async () => {
+  const where = places()
+  const owner = { position: new Vec3(0, 64, -1), yaw: 0, pitch: 0 }
+  const bot = {
+    registry,
+    findBlock: () => ({ name: 'chest', position: IRON }), // nearest the feet
+    players: { Owner: { entity: owner } },
+    world: { raycast: () => ({ name: 'chest', position: GOLD }) },
+    game: { dimension: 'minecraft:overworld' }
+  }
+  await run(SetSmelter, { bot, owner: 'Owner', places: where }, { slot: 'gold' })
+  assert.ok(where.get('smelter_gold').position.equals(GOLD))
+  bot.world.raycast = () => ({ name: 'stone', position: new Vec3(0, 70, 3) }) // looking at the ceiling
+  await run(SetSmelter, { bot, owner: 'Owner', places: where }, { slot: 'iron' })
+  assert.ok(where.get('smelter_iron').position.equals(IRON))
 })
 
 test('a smelter chest that was its own chest is its own no more', async () => {
   const where = places({ chest: { position: IRON, dimension: OVERWORLD } })
   const bot = { registry, findBlock: () => ({ name: 'chest', position: IRON }), players: { Owner: { entity: { position: new Vec3(0, 64, -1) } } }, game: { dimension: 'minecraft:overworld' } }
   const { said } = await run(SetSmelter, { bot, owner: 'Owner', places: where }, { slot: 'iron' })
-  assert.deepStrictEqual(said, [['smelterChestSet', 'żelazo'], ['smelterTookMyChest']])
+  assert.deepStrictEqual(said, [['smelterChestSet', 'żelazo', null], ['smelterTookMyChest']])
   assert.strictEqual(where.get('chest'), null)
 })
 
@@ -161,17 +266,103 @@ test('each ore goes into its chest, and the coal the ores need into the coal che
   assert.strictEqual(total(contents.get('iron'), 'raw_iron'), 32)
   assert.strictEqual(total(contents.get('gold'), 'raw_gold') + total(contents.get('gold'), 'gold_ore'), 6)
   assert.strictEqual(total(contents.get('copper'), 'raw_copper'), 3)
-  // 41 ores waiting: 6 coal, one of them was already there
-  assert.strictEqual(total(contents.get('fuel'), 'coal'), 6)
-  assert.strictEqual(total(inventory, 'coal'), 5)
+  // 41 ores waiting need 5 coal more; all its coal goes in but 4 kept for torches
+  assert.strictEqual(total(contents.get('fuel'), 'coal'), 7)
+  assert.strictEqual(total(inventory, 'coal'), 4)
   assert.strictEqual(total(inventory, 'cobblestone'), 30)
-  assert.deepStrictEqual(said, [['smelterFilled', [['żelazo', 20], ['miedź', 3], ['złoto', 6], ['węgiel', 5]]]])
+  assert.deepStrictEqual(said, [['smelterFilled', [['żelazo', 20], ['miedź', 3], ['złoto', 6], ['węgiel', 6]]]])
 })
 
-test('too little coal: it puts in what it has and says how much is missing', async () => {
+test('too little coal: it puts in what it has and goes to dig the rest, then serves again', async () => {
   const { bot } = smelterBot([['raw_iron', 64], ['coal', 3]], { iron: [], fuel: [] })
-  const { said } = await run(ServeSmelter, { bot, places: places(smelter({ iron: IRON, fuel: COAL })) })
-  assert.deepStrictEqual(said, [['smelterFilled', [['żelazo', 64], ['węgiel', 3]]], ['smelterLowOnCoal', 5]])
+  const { said, behavior } = await run(ServeSmelter, { bot, places: places(smelter({ iron: IRON, fuel: COAL })) })
+  assert.deepStrictEqual(said, [['smelterFilled', [['żelazo', 64], ['węgiel', 3]]], ['smelterTrip', ['8 węgla'], false]])
+  assert.deepStrictEqual(behavior.followUps.map(step => step.action), [ACTIONS.COLLECT, ACTIONS.SERVE_SMELTER])
+  assert.deepStrictEqual(behavior.followUps[0].params.each, { coal: 8 })
+  assert.deepStrictEqual(behavior.followUps[1].params, { trip: true, dry: 0 })
+})
+
+test('it serves on and on: after a trip that brought ore, another trip when still short', async () => {
+  const { bot } = smelterBot([['raw_iron', 64], ['coal', 3]], { iron: [], fuel: [] })
+  const { said, behavior } = await run(ServeSmelter, { bot, places: places(smelter({ iron: IRON, fuel: COAL })) }, { trip: true, dry: 1 })
+  assert.deepStrictEqual(said, [['smelterFilled', [['żelazo', 64], ['węgiel', 3]]], ['smelterTrip', ['8 węgla'], false]])
+  assert.deepStrictEqual(behavior.followUps[1].params, { trip: true, dry: 0 })
+})
+
+test('trips that bring nothing: once it tries again, twice running it stops', async () => {
+  const where = places(smelter({ iron: IRON, fuel: COAL }))
+  let { bot } = smelterBot([], { iron: [], fuel: [] })
+  let { said, behavior } = await run(ServeSmelter, { bot, places: where }, { trip: true })
+  assert.deepStrictEqual(behavior.followUps[1].params, { trip: true, dry: 1 })
+  ;({ bot } = smelterBot([], { iron: [], fuel: [] }))
+  ;({ said, behavior } = await run(ServeSmelter, { bot, places: where }, { trip: true, dry: 1 }))
+  assert.deepStrictEqual(said, [['smelterNoOre']])
+  assert.strictEqual(behavior.followUps, undefined)
+})
+
+test('nothing to put in and the ore chests empty: one trip for the ores, their coal and other ores', async () => {
+  const { bot } = smelterBot([['iron_pickaxe', 1]], { iron: [], copper: [['raw_copper', 2]], gold: [], fuel: [] })
+  const { said, behavior } = await run(ServeSmelter, { bot, places: places(smelter()) })
+  assert.deepStrictEqual(said, [['smelterTrip', ['8 węgla', '16 żelaza', '8 złota'], true]])
+  assert.deepStrictEqual(behavior.followUps[0], {
+    action: ACTIONS.COLLECT,
+    params: { ores: ['coal', 'iron', 'gold', 'diamond', 'redstone', 'lapis', 'emerald', 'copper'], each: { coal: 8, iron: 16, gold: 8 }, aside: ['copper'], deep: -54, count: 32, label: 'rud dla huty' }
+  })
+})
+
+test('diamonds and redstone go into the chest for other ores, and alone call for no trip', async () => {
+  const { bot, contents, inventory } = smelterBot([['diamond', 3], ['redstone', 20], ['iron_pickaxe', 1]],
+    { iron: [['raw_iron', 16]], other: [], fuel: [['coal', 2]] })
+  const { said, behavior } = await run(ServeSmelter, { bot, places: places(smelter({ iron: IRON, fuel: COAL, other: OTHER })) })
+  assert.strictEqual(total(contents.get('other'), 'diamond'), 3)
+  assert.strictEqual(total(contents.get('other'), 'redstone'), 20)
+  assert.strictEqual(total(inventory, 'iron_pickaxe'), 1)
+  assert.deepStrictEqual(said, [['smelterFilled', [['inne rudy', 23]]]])
+  assert.deepStrictEqual(behavior.followUps, [{ action: ACTIONS.SERVE_SMELTER, params: { waitMs: 120000 } }])
+})
+
+test('a smelter full of ores and coal: it says so once and looks again in a while', async () => {
+  const where = places(smelter({ iron: IRON, fuel: COAL }))
+  const { bot, opened } = smelterBot([], { iron: [['raw_iron', 16]], fuel: [['coal', 4]] })
+  let { said, behavior } = await run(ServeSmelter, { bot, places: where })
+  assert.deepStrictEqual(said, [['smelterStocked']])
+  assert.deepStrictEqual(behavior.followUps, [{ action: ACTIONS.SERVE_SMELTER, params: { waitMs: 120000 } }])
+  // the next round waits first, then looks quietly
+  const started = Date.now()
+  ;({ said, behavior } = await run(ServeSmelter, { bot, places: where }, { waitMs: 30 }))
+  assert.ok(Date.now() - started >= 30)
+  assert.deepStrictEqual(said, [])
+  assert.strictEqual(opened.length, 4)
+  assert.deepStrictEqual(behavior.followUps, [{ action: ACTIONS.SERVE_SMELTER, params: { waitMs: 120000 } }])
+})
+
+test('a stop while it waits by the smelter ends the wait at once', async () => {
+  const { bot, opened } = smelterBot([], { iron: [['raw_iron', 16]], fuel: [['coal', 4]] })
+  const job = new ServeSmelter({ bot, places: places(smelter({ iron: IRON, fuel: COAL })), say () {} }, { waitMs: 60000 })
+  job.start()
+  await new Promise(resolve => setTimeout(resolve, 20))
+  job.stop()
+  for (let i = 0; i < 20 && !job.done; i++) await new Promise(resolve => setTimeout(resolve, 100))
+  assert.ok(job.done)
+  assert.deepStrictEqual(opened, [])
+})
+
+test('a chest that doesn\'t open is tried once more from where the bot sees it, then skipped', async () => {
+  const { bot, contents } = smelterBot([['raw_iron', 5], ['raw_gold', 2]], { iron: [], gold: [] })
+  const open = bot.openContainer
+  let ironTries = 0
+  bot.openContainer = async block => {
+    if (block.position.equals(IRON) && ironTries++ < 2) throw new Error('Event windowOpen did not fire within timeout of 20000ms')
+    return open(block)
+  }
+  bot.world = {}
+  const goals = []
+  bot.pathfinder.goto = async goal => goals.push(goal.constructor.name)
+  const { said } = await run(ServeSmelter, { bot, places: places(smelter({ iron: IRON, gold: GOLD })) }, { trip: true })
+  assert.strictEqual(ironTries, 2)
+  assert.ok(goals.includes('GoalLookAtBlock'))
+  assert.strictEqual(total(contents.get('gold'), 'raw_gold'), 2)
+  assert.deepStrictEqual(said, [['smelterCantOpen', 'żelazo'], ['smelterFilled', [['złoto', 2]]]])
 })
 
 test('what it lacks it takes from the home\'s chests, never from the smelter\'s', async () => {
@@ -190,7 +381,8 @@ test('what it lacks it takes from the home\'s chests, never from the smelter\'s'
   assert.strictEqual(total(contents.get('home'), 'coal'), 18, 'coal for the 16 ores it took')
   assert.strictEqual(total(contents.get('home'), 'bread'), 5)
   assert.deepStrictEqual(opened, ['home', 'home', 'iron', 'fuel'])
-  assert.deepStrictEqual(said, [['smelterFilled', [['żelazo', 16], ['węgiel', 2]]], ['smelterLowOnCoal', 1]])
+  // 24 ores waiting want 3 coal, there are 2: a trip for the least worth one
+  assert.deepStrictEqual(said, [['smelterFilled', [['żelazo', 16], ['węgiel', 2]]], ['smelterTrip', ['8 węgla'], false]])
 })
 
 test('no smelter shown, or one in another dimension: it says so', async () => {

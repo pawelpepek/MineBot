@@ -289,6 +289,10 @@ class TaskManager {
   finishRunning () {
     const { task, needsPlan, failed } = this.running
     if (task && this.queue[0] === task) this.queue.shift()
+    // A job that wants more done next, in order ("obsługuj hutę" short of ore: dig it, then serve
+    // again). Not a plan's step: a plan has its own next steps. A new command drops them with the rest.
+    const followUps = task?.plan === undefined ? this.running.followUps ?? [] : []
+    this.queue.unshift(...followUps.map(step => ({ id: this.nextTaskId++, ...step })))
     if (this.running instanceof Block && this.running.timedOut) this.creepers.noteStandoff(this.running.threat)
     // "zrób żelazny kilof" with no iron, "wykop żelazo" with no pickaxe: the player's command becomes
     // a plan the LLM writes, which gets what was missing first. Not a plan's own step: its failure

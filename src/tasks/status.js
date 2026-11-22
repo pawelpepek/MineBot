@@ -1,12 +1,15 @@
 const { DEFAULT_COUNT } = require('../behaviors/huntForDrops')
 const { ACTIONS } = require('../actions')
-const { RESOURCES, ORE_GROUPS } = require('../resources')
+const { RESOURCES, oreGroup } = require('../resources')
 const { isHuntable, MOBS } = require('../mobs')
 const { polishPlural } = require('../inventory')
 
 // Polish names of the mobs the bot knows, by entity, in the nominative ("Walczę z potworem: szkielet.");
 // any other goes by its game name.
 const MOB_NAMES = Object.fromEntries(Object.values(MOBS).flatMap(mob => mob.entities.map(entity => [entity, mob.label])))
+
+// Ores in the nominative, for a list ("węgiel 8 z 8, żelazo 0 z 16")
+const SHARE_NAMES = { coal: 'węgiel', iron: 'żelazo', copper: 'miedź', gold: 'złoto' }
 
 function mobName (entity) {
   return MOB_NAMES[entity.name] ?? entity.name.replace(/_/g, ' ')
@@ -46,8 +49,12 @@ function describeTask (task, target) {
   switch (task.action) {
     case ACTIONS.COLLECT: {
       if (params.food) return target ? `Poluję na jedzenie: ${mobName(target)}.` : 'Szukam jedzenia.'
+      if (task.shares) { // ores dug in shares ("obsługuj hutę"): each one, so 8 of 40 isn't a mystery
+        const each = task.shares.map(({ key, got, count }) => `${SHARE_NAMES[key] ?? key} ${got} z ${count}`)
+        return `Szukam ${params.label ?? 'rud'}: ${each.join(', ')}.`
+      }
       if (params.items?.includes('leather')) return `Szukam krów i koni, mam ${task.progress ?? 0} z ${params.count ?? DEFAULT_COUNT} skóry.`
-      const resource = RESOURCES[params.resource] ?? (params.ores ? { ...ORE_GROUPS[params.ores], defaultCount: 8 } : null)
+      const resource = RESOURCES[params.resource] ?? (params.ores ? { ...oreGroup(params.ores), label: params.label ?? oreGroup(params.ores).label, defaultCount: 8 } : null)
       if (!resource) return 'Zbieram surowce.'
       const goal = params.count ?? resource.defaultCount
       const have = task.progress ?? 0
@@ -76,7 +83,7 @@ function describeTask (task, target) {
     case ACTIONS.SHOOT_BOW: return target ? `Strzelam z łuku: ${mobName(target)}.` : 'Strzelam z łuku.'
     case ACTIONS.SET_CHEST: return 'Zapamiętuję skrzynię.'
     case ACTIONS.SET_SMELTER: return 'Zapamiętuję skrzynię huty.'
-    case ACTIONS.SERVE_SMELTER: return 'Zanoszę rudy i węgiel do huty.'
+    case ACTIONS.SERVE_SMELTER: return params.waitMs ? 'Pilnuję huty, zaraz do niej zajrzę.' : 'Zanoszę rudy i węgiel do huty.'
     case ACTIONS.RECOVER_ITEMS: return 'Wracam po swoje rzeczy.'
     case ACTIONS.LOOT_CHESTS: {
       if (task.loot?.returning) return 'Wracam z wyprawy po skarby.'
@@ -92,7 +99,6 @@ function describeTask (task, target) {
     case ACTIONS.SET_HOME: return `Zapamiętuję dom${params.home > 1 ? ` ${params.home}` : ''}.`
     case ACTIONS.GO_HOME: return `Idę do domu${params.home > 1 ? ` ${params.home}` : ''}.`
     case ACTIONS.LEAD_HOME: return `Prowadzę cię do domu${params.home > 1 ? ` ${params.home}` : ''}.`
-    case ACTIONS.FILL_HOLES: return `Zasypuję dziury przy domu${params.home > 1 ? ` ${params.home}` : ''}.`
     case ACTIONS.SLEEP: return 'Idę spać.'
     default: return 'Wykonuję polecenie.'
   }

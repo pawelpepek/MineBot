@@ -339,6 +339,29 @@ test('home after "wróć do domu", it empties its pockets into the chest by the 
   assert.deepStrictEqual(tasks.queue, [])
 })
 
+test('a job that wants more done next has it queued in order; a new command drops it', () => {
+  const bot = fakeBot()
+  const tasks = new TaskManager({ bot, owner: 'Owner', say () {} })
+  tasks.behaviors.forTask = task => ({ task, done: false, start () {}, stop () {} })
+
+  tasks.handle([{ action: ACTIONS.SERVE_SMELTER, params: {} }])
+  Object.assign(tasks.running, {
+    done: true,
+    followUps: [
+      { action: ACTIONS.COLLECT, params: { resource: 'coal', count: 8 } },
+      { action: ACTIONS.SERVE_SMELTER, params: { trip: true } }
+    ]
+  })
+  tasks.tick()
+  assert.deepStrictEqual(tasks.queue.map(t => [t.action, t.params]), [
+    [ACTIONS.COLLECT, { resource: 'coal', count: 8 }], [ACTIONS.SERVE_SMELTER, { trip: true }]
+  ])
+  assert.strictEqual(tasks.running.task, tasks.queue[0])
+
+  tasks.handle([{ action: ACTIONS.COME_HERE, params: {} }])
+  assert.deepStrictEqual(tasks.queue.map(t => t.action), [ACTIONS.COME_HERE])
+})
+
 // A shield in the off-hand (slot 45), and just enough of mineflayer to raise it.
 function giveShield (bot) {
   bot.getEquipmentDestSlot = slot => ({ head: 5, torso: 6, legs: 7, feet: 8 })[slot] ?? 45

@@ -6,7 +6,8 @@ const { resolveResource } = require('../resources')
 const { botDimension } = require('../ownerLocator')
 
 const KEPT = new Set(['torch']) // it lights its way with them
-// Back home it empties its pockets: everything but its gear, tools, food, torches and the bow with arrows.
+// Back home it empties its pockets: everything but its gear, tools, food, torches, the bow with
+// arrows and common blocks (stone, cobblestone, dirt…: a chest full of them is clutter).
 const KEPT_AT_HOME = new Set(['torch', 'bow', 'crossbow', 'arrow', 'spectral_arrow', 'tipped_arrow'])
 const HOME_CHEST_RADIUS = 32 // a chest further from home isn't the home's: no detour after "wróć do domu"
 
@@ -15,7 +16,7 @@ const HOME_CHEST_RADIUS = 32 // a chest further from home isn't the home's: no d
 // common blocks (cobblestone, dirt…) unless asked: "odłóż wszystko" puts those in too, and
 // "odłóż kamień do skrzyni" puts in just that. A full chest is said, not worked around.
 // params.home: the bot came home ("wróć do domu", "prowadź do domu") and puts in everything but
-// what it keeps for work and fights (KEPT_AT_HOME), blocks too; quietly, when there's nothing to put in.
+// what it keeps for work and fights (KEPT_AT_HOME) and common blocks; quietly, when there's nothing to put in.
 class Store extends ContainerJob {
   async run () {
     const { bot, say, places } = this.ctx
@@ -53,11 +54,10 @@ class Store extends ContainerJob {
     const { bot } = this.ctx
     const { resource, items: named, all, home } = this.params
     const inventory = bot.inventory.items()
-    if (home) return itemsToGive(inventory, bot.registry).filter(item => !KEPT_AT_HOME.has(item.name))
     if (named) return inventory.filter(item => named.includes(item.name))
     if (resource) return inventory.filter(item => resolveResource(bot.registry, resource).drops.has(item.name))
     return itemsToGive(inventory, bot.registry)
-      .filter(item => !KEPT.has(item.name))
+      .filter(item => !(home ? KEPT_AT_HOME : KEPT).has(item.name))
       .filter(item => all || categoryOf(item.name, bot.registry) !== 'common')
   }
 }

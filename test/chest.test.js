@@ -93,15 +93,15 @@ test('no chest shown, or a full one: it says so', async () => {
   assert.deepStrictEqual(said, [['chestFull', 1]])
 })
 
-test('back home it puts in everything but gear, tools, food, torches, bow and arrows', async () => {
+test('back home it puts in everything but gear, tools, food, torches, bow, arrows and plain blocks', async () => {
   const { bot, deposited } = chestBot([
-    ['raw_iron', 5], ['oak_log', 12], ['cobblestone', 64], ['dirt', 20], ['string', 3],
+    ['raw_iron', 5], ['oak_log', 12], ['cobblestone', 64], ['stone', 20], ['dirt', 20], ['andesite', 8], ['string', 3],
     ['iron_pickaxe', 1], ['iron_shovel', 1], ['iron_sword', 1], ['iron_axe', 1], ['shield', 1], ['iron_helmet', 1],
     ['bread', 4], ['torch', 10], ['bow', 1], ['arrow', 32]
   ])
   const said = await run(Store, { bot, places: places({ chest: { position: CHEST, dimension: 'overworld' } }) }, { home: true })
-  assert.deepStrictEqual(deposited.sort(), ['cobblestone', 'dirt', 'oak_log', 'raw_iron', 'string'])
-  assert.deepStrictEqual(said, [['storingAtHome'], ['stored', 5]])
+  assert.deepStrictEqual(deposited.sort(), ['oak_log', 'raw_iron', 'string'])
+  assert.deepStrictEqual(said, [['storingAtHome'], ['stored', 3]])
 })
 
 test('back home with nothing to put in, it says nothing', async () => {

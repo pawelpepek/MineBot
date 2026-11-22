@@ -10,7 +10,7 @@ const TIMEOUT_MS = 1500
 // nor is the recipe question ("jak zrobić kompostownik?" would be its CRAFT too), nor the smelter
 // ("to skrzynia na żelazo" would be its SET_CHEST: everything the bot brings home would go into a furnace).
 const RULES_FIRST = new Set([ACTIONS.STOP, ACTIONS.PLAN, ACTIONS.RESUME_PLAN, ACTIONS.LIST_PLANS, ACTIONS.DROP_PLAN, ACTIONS.RECIPE,
-  ACTIONS.SET_SMELTER, ACTIONS.SERVE_SMELTER, ACTIONS.FILL_HOLES])
+  ACTIONS.SET_SMELTER, ACTIONS.SERVE_SMELTER])
 
 // Decision interface backed by Basal (basal-serve, /v1/systemone): one question over all actions,
 // look-alike ones grouped and resolved by a second question (basalOptions.js).
