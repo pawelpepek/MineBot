@@ -1,8 +1,8 @@
 // MineBot's services on one PC, each started and stopped on its own, with their state: used by the
 // MineBot panel (scripts/panel.js) for this PC and by an agent session (scripts/agentSession.js) for
-// another. States: stopped, setup (installing what it needs), starting, running, failed.
+// another. States: stopped, setup (installing what it needs), starting, running, stopping, failed.
 // The Minecraft server runs in its own window: it counts as running while its port answers, whoever
-// started it. The LLM counts as running while its model is in VRAM: Ollama may run from the tray, where
+// started it, and stops through that window (scripts/serverControl.js) when MineBot started it there. The LLM counts as running while its model is in VRAM: Ollama may run from the tray, where
 // killing it would only bring it back, so stopping the LLM unloads the model and leaves such an Ollama be.
 const { spawn } = require('child_process')
 const fs = require('fs')
@@ -11,8 +11,10 @@ const { DEFAULTS } = require('../src/config')
 const { portOf, DEFAULT_BASAL_PORT, DEFAULT_LLM_PORT } = require('../src/topology')
 const { ROOT, VOICE_PYTHON, Supervisor, startService, isListening } = require('./services')
 const { setup } = require('./setup')
+const { serverControl, askServerToStop } = require('./serverControl')
 
 const POLL_MS = 2000
+const SERVER_STOP_MS = 120000 // saving a big world takes a while
 const MIC_CHECK = path.join(ROOT, 'voice', 'mic_check.py')
 
 // The port that tells whether a service is up, or null for the ones that are just a process.
@@ -113,7 +115,7 @@ class ServiceHost {
   }
 
   async stop (name) {
-    if (name === 'server') throw new Error('The Minecraft server runs in its own window: type stop there')
+    if (name === 'server') return this.stopServer()
     this.stopping.add(name)
     try {
       await this.supervisor.stop(name)
@@ -125,6 +127,20 @@ class ServiceHost {
       throw new Error(`Something else listens on port ${this.ports[name]}`)
     }
     this.set(name, 'stopped')
+  }
+
+  // As typing stop in its window: the server saves the world and exits, which may take a minute.
+  async stopServer () {
+    const port = this.ports.server
+    await askServerToStop(port)
+    this.set('server', 'stopping', 'saving the world')
+    const until = Date.now() + SERVER_STOP_MS
+    while (Date.now() < until && await isListening('127.0.0.1', port)) await new Promise(resolve => setTimeout(resolve, 1000))
+    if (await isListening('127.0.0.1', port)) {
+      this.set('server', 'running', 'in its own window')
+      throw new Error('The Minecraft server is still running 2 minutes after stop - check its window')
+    }
+    this.set('server', 'stopped')
   }
 
   // An Ollama MineBot didn't start keeps running; its models leave the GPU.
@@ -173,12 +189,12 @@ class ServiceHost {
   async refresh () {
     for (const name of Object.keys(this.states)) {
       const { state } = this.states[name]
-      if (state === 'setup') continue
+      if (state === 'setup' || state === 'stopping') continue
       const alive = this.supervisor.isRunning(name)
       const port = this.ports[name]
       const listening = port ? await isListening('127.0.0.1', port) : false
       if (name === 'server') {
-        if (listening) this.set(name, 'running', 'in its own window')
+        if (listening) this.set(name, 'running', serverControl(port) ? 'in its own window' : 'in a window MineBot did not start')
         else if (state !== 'starting') this.set(name, 'stopped')
       } else if (name === 'llm') {
         await this.refreshLlm(state, alive, listening)

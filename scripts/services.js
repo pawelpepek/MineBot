@@ -156,12 +156,18 @@ async function startService (name, { raw, config, supervisor, log, passConfig })
 }
 
 // In its own console window, so the server keeps running (and takes commands) when MineBot stops.
+// MineBot can still stop it, as typing stop there does (scripts/serverControl.js).
 async function startServer (server, log) {
   if (await isListening('127.0.0.1', server.port)) return log(`Minecraft server already running on port ${server.port}`)
   const pathError = serverPathError(server.path) // it goes into a cmd command line below
   if (pathError) throw new Error(`config.json: ${pathError}`)
   if (!fs.existsSync(path.join(server.path, 'start.bat'))) throw new Error(`No start.bat in ${server.path} - run npm run setup on this PC`)
-  spawn(`start "Minecraft server" /D "${server.path}" start.bat`, { shell: true, detached: true, stdio: 'ignore' }).unref()
+  // Through scripts/serverWindow.js, which runs start.bat in that window and lets MineBot stop it cleanly.
+  const node = process.execPath
+  const script = path.join(__dirname, 'serverWindow.js')
+  if (/["%]/.test(node + script)) throw new Error(`MineBot's folder or Node's must not contain " or %: ${script}, ${node}`)
+  spawn(`start "Minecraft server" /D "${server.path}" "${node}" "${script}" "${server.path}" ${Number(server.port)}`,
+    { shell: true, detached: true, stdio: 'ignore' }).unref()
   log(`Minecraft server starting in its own window (${server.path})`)
   if (await waitForPort('127.0.0.1', server.port, 180000)) log('Minecraft server is up')
   else log('Minecraft server did not open its port within 3 minutes - check its window')

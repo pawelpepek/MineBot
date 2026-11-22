@@ -194,8 +194,8 @@ main {
 }
 .pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .pill.running { background: var(--run-bg); color: var(--run); }
-.pill.starting, .pill.setup { background: var(--wait-bg); color: var(--wait); }
-.pill.starting::before, .pill.setup::before { animation: pulse 1s ease-in-out infinite; }
+.pill.starting, .pill.setup, .pill.stopping { background: var(--wait-bg); color: var(--wait); }
+.pill.starting::before, .pill.setup::before, .pill.stopping::before { animation: pulse 1s ease-in-out infinite; }
 .pill.failed { background: var(--fail-bg); color: var(--fail); }
 .pill.none { background: transparent; color: var(--muted); font-weight: 400; padding-left: 0; }
 .pill.none::before { display: none; }

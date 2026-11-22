@@ -216,7 +216,7 @@ class PanelController {
   }
 
   isRunning (service) {
-    return ['setup', 'starting', 'running'].includes(this.stateOf(service).state)
+    return ['setup', 'starting', 'running', 'stopping'].includes(this.stateOf(service).state)
   }
 
   async startService (service) {

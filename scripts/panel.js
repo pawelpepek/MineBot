@@ -15,6 +15,7 @@ const os = require('os')
 const path = require('path')
 const { PanelController } = require('./panelControl')
 const { SERVICES } = require('./panelSettings')
+const { icon } = require('./panelIcon')
 
 const ROOT = path.join(__dirname, '..')
 const CONFIG_PATH = path.join(ROOT, 'config.json')
@@ -74,12 +75,14 @@ function install () {
   const launcher = path.join(APP_DIR, 'panel.vbs')
   const quote = text => text.replace(/"/g, '""')
   fs.writeFileSync(launcher, `CreateObject("WScript.Shell").Run """${quote(process.execPath)}"" ""${quote(__filename)}""", 0, False\r\n`)
+  const iconFile = path.join(APP_DIR, 'minebot.ico')
+  fs.writeFileSync(iconFile, icon())
   const script = ['Desktop', 'Programs'].map(folder =>
     `$s = (New-Object -ComObject WScript.Shell).CreateShortcut([IO.Path]::Combine([Environment]::GetFolderPath('${folder}'), 'MineBot.lnk')); ` +
     '$s.TargetPath = "$env:SystemRoot\\System32\\wscript.exe"; $s.Arguments = \'"\' + $env:MINEBOT_LAUNCHER + \'"\'; ' +
     '$s.WorkingDirectory = $env:MINEBOT_ROOT; $s.IconLocation = $env:MINEBOT_ICON; $s.Description = \'MineBot panel\'; $s.Save()').join('; ')
   execFileSync('powershell', ['-NoProfile', '-Command', script], {
-    env: { ...process.env, MINEBOT_LAUNCHER: launcher, MINEBOT_ROOT: ROOT, MINEBOT_ICON: `${process.execPath},0` },
+    env: { ...process.env, MINEBOT_LAUNCHER: launcher, MINEBOT_ROOT: ROOT, MINEBOT_ICON: `${iconFile},0` },
     stdio: 'inherit'
   })
   console.log('Shortcut "MineBot" added to the desktop and the Start menu. It opens the panel without a console window.')

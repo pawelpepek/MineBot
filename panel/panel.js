@@ -3,13 +3,15 @@
 // and asks the panel's API to start, stop and change things.
 'use strict'
 
-const STATES = { stopped: 'zatrzymany', setup: 'instalacja', starting: 'uruchamianie', running: 'działa', failed: 'błąd' }
+const STATES = { stopped: 'zatrzymany', setup: 'instalacja', starting: 'uruchamianie', running: 'działa', stopping: 'zatrzymywanie', failed: 'błąd' }
 const DETAILS = {
   'in its own window': 'w osobnym oknie',
   'loading the model': 'ładuje model',
   'downloading the model': 'pobiera model',
   'started outside MineBot': 'uruchomiony poza MineBotem',
   'checking the installation': 'sprawdza instalację',
+  'saving the world': 'zapisuje świat',
+  'in a window MineBot did not start': 'okno uruchomione bez MineBota: wpisz tam stop',
   'model in VRAM': 'model w pamięci GPU',
   'model in VRAM, Ollama outside MineBot': 'model w GPU, Ollama z zasobnika',
   'no model in VRAM': 'bez modelu w GPU',
@@ -116,7 +118,14 @@ function serviceRow (service) {
   select.addEventListener('change', () => save({ [`roles.${rows[service].role}`]: select.value || null }))
   const pill = element('span', { className: 'pill' })
   const start = element('button', { className: 'primary', textContent: 'Uruchom', onclick: () => act('/api/start', { service }) })
-  const stop = element('button', { textContent: 'Zatrzymaj', onclick: () => act('/api/stop', { service }) })
+  const stop = element('button', {
+    textContent: 'Zatrzymaj',
+    onclick: () => {
+      // The server is shared: stopping it disconnects every player.
+      if (service === 'server' && !window.confirm('Zatrzymać serwer Minecraft? Wszyscy gracze zostaną rozłączeni, a świat zapisany.')) return
+      act('/api/stop', { service })
+    }
+  })
   const restart = element('button', { textContent: 'Restart', title: 'Zatrzymaj i uruchom z nowymi ustawieniami', onclick: () => act('/api/restart', { service }) })
   const node = element('div', { className: 'service' }, [
     element('div', {}, [name, detail]), select, pill, element('div', { className: 'buttons' }, [start, stop, restart])
@@ -133,7 +142,7 @@ function renderServices () {
     }
     const row = rows[service.service]
     row.role = service.role
-    const active = ['setup', 'starting', 'running'].includes(service.state)
+    const active = ['setup', 'starting', 'running', 'stopping'].includes(service.state)
 
     row.name.textContent = service.label
     if (service.stale) row.name.append(element('span', { className: 'stale', textContent: 'zmiany po restarcie' }))
@@ -169,12 +178,13 @@ function renderServices () {
     row.start.disabled = !usable || !reachable
     row.start.title = !usable ? '' : reachable ? `Uruchom na: ${machineName(service.machine)}` : `${machineName(service.machine)} nie jest połączony`
     // The panel can't stop what it didn't start: the server's window, Ollama from the tray.
-    const own = service.service !== 'server' && service.detail !== 'started outside MineBot'
-    row.stop.hidden = !active || !own
-    row.restart.hidden = !(service.state === 'running' && own)
+    // The server stops only through MineBot's own server window; restarting it is left to the player.
+    const own = service.service === 'server' ? service.detail === 'in its own window' : service.detail !== 'started outside MineBot'
+    row.stop.hidden = !active || !own || service.state === 'stopping'
+    row.restart.hidden = !(service.state === 'running' && own && service.service !== 'server')
     row.restart.className = service.stale ? 'primary' : ''
   }
-  const anyActive = state.services.some(service => service.service !== 'server' && ['setup', 'starting', 'running'].includes(service.state))
+  const anyActive = state.services.some(service => service.service !== 'server' && ['setup', 'starting', 'running', 'stopping'].includes(service.state))
   $('#stop-all').disabled = !anyActive
   $('#assumed').hidden = !state.assumed
 }
