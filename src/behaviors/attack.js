@@ -34,6 +34,12 @@ class Attack {
       : null
   }
 
+  // The mob it fights (null: nothing to fight). The task manager reads it: a behavior with an
+  // opponent is a fight, and a commanded one keeps the reflexes from picking another (state.fighting).
+  get opponent () {
+    return this.target
+  }
+
   start () {
     if (!this.target) {
       this.done = true

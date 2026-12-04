@@ -28,7 +28,7 @@ const HURT = 1 // health lost between two ticks that counts as an event
 // whether Basal would have judged better (e.g. just before the deaths in logs/hazards.jsonl).
 // observe() runs on every task-manager tick and never waits for Basal.
 class SituationShadow {
-  // whereMob(entity) → 'bot' | 'owner' | null: where the rules count a mob (TaskManager.whereMob).
+  // whereMob(entity) → 'bot' | 'owner' | null: where the rules count a mob (Perception.whereMob, src/tasks/perception.js).
   constructor ({ bot, owner, url, whereMob, activity = () => '', ask = askSituation, log = line => appendJson(LOG_PATH, line), now = Date.now }) {
     Object.assign(this, { bot, owner, url, whereMob, activity, ask, log, now })
     this.seen = new Map() // mob id → last time it was seen near
@@ -100,7 +100,7 @@ class SituationShadow {
   }
 
   // Hostiles, creepers and wardens the rules count — near the bot, or only near the owner — nearest
-  // to the bot first. whereMob is the rules' own test (TaskManager.whereMob): radius, sight, shelter.
+  // to the bot first. whereMob is the rules' own test (Perception.whereMob, src/tasks/perception.js): radius, sight, shelter.
   nearbyMobs () {
     const { bot } = this
     const owner = world.ownerEntity(bot, this.owner)

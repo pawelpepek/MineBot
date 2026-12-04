@@ -47,7 +47,7 @@ const DANGER = {
 //   ownerDistance, // blocks, or null when the owner is out of sight
 //   night,
 //   mobs,          // [{ name, danger: key of DANGER, nearBot, distance, ownerDistance }], nearest first; nearBot:
-//                  // the rules count it near the bot itself (TaskManager.whereMob), not only near the owner
+//                  // the rules count it near the bot itself (Perception.whereMob, src/tasks/perception.js), not only near the owner
 //   recent         // short Polish sentences about the last seconds ("bot stracił 3 punkty zdrowia")
 // }
 function describeSituation (facts) {
@@ -66,7 +66,7 @@ function describeSituation (facts) {
 
 // Mobs only near the owner go in a sentence of their own: in one list a skeleton 129 blocks away
 // made Basal flee as if it stood next to the bot (51 times in the Oct 31 log). Which mobs are listed,
-// and where, the rules decide (TaskManager.whereMob): with every mob within 16 blocks "przy bocie",
+// and where, the rules decide (Perception.whereMob, src/tasks/perception.js): with every mob within 16 blocks "przy bocie",
 // Basal fled or fought in 774 logged situations where the rules carried on (Dec 4).
 function describeMobs (mobs) {
   if (mobs.length === 0) return ['W pobliżu nie ma wrogów.']

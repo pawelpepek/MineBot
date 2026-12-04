@@ -1,26 +1,20 @@
 const { ACTIONS } = require('../actions')
-const { KINDS, selectBehavior, selectionKey, pickThreat, THREAT_RADIUS_BOT, GUARD_RADIUS } = require('./selector')
+const { KINDS, selectBehavior, selectionKey } = require('./selector')
 const world = require('../world')
-const { Attack } = require('../behaviors/attack')
-const { Flee, SAFE_DISTANCE } = require('../behaviors/flee')
-const { Block } = require('../behaviors/block')
 const { ReportInventory } = require('../behaviors/reportInventory')
 const { chestByHome } = require('../behaviors/store')
 const { describeActivity } = require('./status')
 const { BehaviorFactory } = require('./behaviorFactory')
-const { CreeperAvoidance, CREEPER_RADIUS } = require('./creeperAvoidance')
+const { CreeperAvoidance } = require('./creeperAvoidance')
 const { Attackers } = require('./attackers')
+const { Perception } = require('./perception')
 const { describeRecipe } = require('../behaviors/info')
 const { PlanRunner } = require('../plans/planRunner')
 const { PlanStore } = require('../plans/planStore')
-const { combatGear, shieldOf } = require('../equipment')
 const { Shelter } = require('../shelter')
 
 const TICK_MS = 250
 const REFLEX_PAUSE_MS = 10000 // after "stój" the bot doesn't pick new fights for a while
-const THREAT_RADIUS_OWNER = 10
-const THREAT_CLOSE = 4
-const UNSEEN_RADIUS = 4 // behind blocks, a mob counts only this close (src/world.js inSight)
 const INTERJECTIONS = new Set([ACTIONS.GIVE, ACTIONS.EQUIP_BEST]) // done in between, then back to the task
 // Commands that leave a running plan alone: answers, defending, and the plan commands, which handle
 // the plan themselves. Every other command replaces the work and puts the plan aside.
@@ -47,6 +41,7 @@ class TaskManager {
     this.attackers = new Attackers() // mobs that hurt the bot from further than the threat radius
     this.shelter = new Shelter(ctx) // shut in a closed home, mobs outside it don't count
     ctx.bot.on?.('entityHurt', (entity, source) => this.attackers.noteHurt(ctx.bot, entity, source))
+    this.perception = new Perception(ctx, { creepers: this.creepers, attackers: this.attackers, shelter: this.shelter })
     this.behaviors = new BehaviorFactory(ctx)
     this.nextTaskId = 1
     this.timer = null
@@ -84,7 +79,7 @@ class TaskManager {
     if (!ANSWERS.has(action)) this.creepers.newOrder()
     if (action === ACTIONS.FOLLOW || action === ACTIONS.COME_HERE) {
       this.creepers.calledPast()
-      if (this.creepers.brave() && this.running instanceof Flee && !this.running.task && world.isExplosive(this.running.threat)) this.stopRunning()
+      if (this.creepers.brave() && this.selection?.kind === KINDS.FLEE && world.isExplosive(this.selection.target)) this.stopRunning()
     }
     // A command that replaces the work puts a running plan aside ("kontynuuj plan" resumes it).
     if (!KEEPS_PLAN.has(action)) this.plans.suspend()
@@ -185,78 +180,36 @@ class TaskManager {
     this.attackers.reset()
   }
 
-  // A mob within the radius counts if the bot can see it (or it is right next to it) and no closed
-  // house is between them. Distance first: the sight check casts rays, and nearestEntity asks about
-  // every entity. Shut in a closed home, mobs outside it can't get to the bot (src/shelter.js) —
-  // checked last, as it looks round the house.
-  reaches (e, radius) {
-    const distance = world.distanceTo(this.ctx.bot, e)
-    return distance <= radius && (distance <= UNSEEN_RADIUS || world.inSight(this.ctx.bot, e)) && !this.shelter.shutOut(e)
-  }
-
-  // Where the rules count a dangerous mob, as snapshot() does: 'bot' — a danger or threat to the bot
-  // itself; 'owner' — a hostile only near an owner the bot is close enough to help; null — too far,
-  // out of sight or shut out, so the rules ignore it. The shadow Basal gets the same list: given every
-  // mob within 16 blocks, it fled or fought in 774 situations where the rules carried on
-  // (doc/basal-experiments.md#situations).
+  // Where the rules count a dangerous mob (src/tasks/perception.js); the shadow Basal asks.
   whereMob (e) {
-    const { bot, owner } = this.ctx
-    if (world.isAvoided(e)) return world.distanceTo(bot, e) <= SAFE_DISTANCE && !this.shelter.shutOut(e) ? 'bot' : null
-    if (world.isExplosive(e) && this.reaches(e, this.creepers.radiusFor(e))) return 'bot'
-    if (!world.isHostile(e)) return null
-    if (this.reaches(e, THREAT_RADIUS_BOT) || this.attackers.counts(bot, e)) return 'bot'
-    const ownerEntity = world.ownerEntity(bot, owner)
-    if (!ownerEntity || world.distanceTo(bot, ownerEntity) > GUARD_RADIUS) return null
-    if (e.position.distanceTo(ownerEntity.position) > THREAT_RADIUS_OWNER) return null
-    return this.shelter.shutOut(e) && this.shelter.inside(ownerEntity) ? null : 'owner'
+    return this.perception.whereMob(e)
   }
 
+  // selectBehavior's state: the world as the rules see it, and what the bot is doing.
   snapshot () {
-    const { bot, owner } = this.ctx
-    const ownerEntity = world.ownerEntity(bot, owner)
-    const shutOut = e => this.shelter.shutOut(e)
-    const within = (e, radius) => this.reaches(e, radius)
-    // …or one that hurt the bot lately from further off, or out of sight (src/tasks/attackers.js)
-    const nearBot = world.nearestEntity(bot, e => world.isHostile(e) && within(e, THREAT_RADIUS_BOT), THREAT_RADIUS_BOT) ??
-      this.attackers.nearest(bot)
-    // The owner in the house with the bot: mobs outside can't get to them either.
-    const nearOwner = ownerEntity
-      ? world.nearestEntity(bot, e => world.isHostile(e) && !(shutOut(e) && this.shelter.inside(ownerEntity)),
-        THREAT_RADIUS_OWNER, ownerEntity.position)
-      : null
-    const ownerDistance = ownerEntity ? world.distanceTo(bot, ownerEntity) : null
-    const threat = pickThreat({ nearBot, nearOwner, ownerDistance })
-    const defending = this.running instanceof Attack && !this.running.done && !this.running.task ? this.running.target : null
-    const enemy = defending ?? threat
-    // Once running from a creeper or blocking it, it keeps on until Flee or Block is done (far
-    // enough, gone, or time up), not just until the creeper is out of its radius.
-    const escaping = (this.running instanceof Flee || this.running instanceof Block) && !this.running.done && !this.running.task
-      ? this.running.threat
-      : null
-    const creeper = world.nearestEntity(bot, e => world.isExplosive(e) && within(e, this.creepers.radiusFor(e)), CREEPER_RADIUS)
-    const danger = world.nearestEntity(bot, e => world.isAvoided(e) && !shutOut(e), SAFE_DISTANCE) ??
-      creeper ?? (escaping && world.isExplosive(escaping) && !shutOut(escaping) ? escaping : null)
-    const gear = combatGear(bot)
+    const { defending, escaping, fighting } = this.engagement()
     return {
-      health: bot.health,
-      food: bot.food,
-      hasFood: world.bestFood(bot) !== null,
-      armed: gear.weapon !== null,
-      armor: gear.armor,
-      danger,
-      canBlock: danger !== null && world.isExplosive(danger) && shieldOf(bot) !== null,
-      threat,
-      threatNearBot: threat !== null && threat === nearBot,
-      threatClose: threat !== null && world.distanceTo(bot, threat) < THREAT_CLOSE,
-      enemyDistance: enemy ? world.distanceTo(bot, enemy) : null,
-      enemyMelee: enemy ? world.isMelee(enemy) : false,
+      ...this.perception.sense({ defending, escaping }),
       defending,
-      fighting: this.running instanceof Attack && !this.running.done && Boolean(this.running.task),
+      fighting,
       reflexesPaused: Date.now() < this.reflexPauseUntil,
       blockedBy: this.creepers.blockedBy(),
       stuck: Boolean(this.ctx.stuckWatch?.pending),
       task: this.queue[0] ?? null,
       base: this.base
+    }
+  }
+
+  // What the running behavior is in the middle of, by what was selected for it: a mob it fights off
+  // on its own (DEFEND), a danger it runs from or blocks (FLEE, BLOCK) — wherever that mob goes, until
+  // the behavior is done — or a commanded fight (a task whose behavior has an opponent: src/behaviors/attack.js).
+  engagement () {
+    const active = this.running && !this.running.done ? this.selection : null
+    const kind = active?.kind
+    return {
+      defending: kind === KINDS.DEFEND ? active.target : null,
+      escaping: kind === KINDS.FLEE || kind === KINDS.BLOCK ? active.target : null,
+      fighting: kind === KINDS.TASK && this.running.opponent !== undefined
     }
   }
 
@@ -316,7 +269,7 @@ class TaskManager {
     // again). Not a plan's step: a plan has its own next steps. A new command drops them with the rest.
     const followUps = task?.plan === undefined ? this.running.followUps ?? [] : []
     this.queue.unshift(...followUps.map(step => ({ id: this.nextTaskId++, ...step })))
-    if (this.running instanceof Block && this.running.timedOut) this.creepers.noteStandoff(this.running.threat)
+    if (this.selection?.kind === KINDS.BLOCK && this.running.timedOut) this.creepers.noteStandoff(this.selection.target)
     // "zrób żelazny kilof" with no iron, "wykop żelazo" with no pickaxe: the player's command becomes
     // a plan the LLM writes, which gets what was missing first. Not a plan's own step: its failure
     // is the plan's to repair. Next turn of the event loop: handle() ticks, and this is inside a tick.
