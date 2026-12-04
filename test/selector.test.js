@@ -140,3 +140,11 @@ test('keys identify the same selection across ticks', () => {
   assert.strictEqual(selectionKey({ kind: 'DEFEND', target: zombie }), 'DEFEND:1')
   assert.notStrictEqual(selectionKey({ kind: 'DEFEND', target: zombie }), selectionKey({ kind: 'DEFEND', target: warden }))
 })
+
+test('stalled: a rung of the escape ladder before the task or following, after safety, a fight and food', () => {
+  assert.deepStrictEqual(selectBehavior(state({ stuck: true, task })), { kind: 'ESCAPE' })
+  assert.deepStrictEqual(selectBehavior(state({ stuck: true })), { kind: 'ESCAPE' })
+  assert.strictEqual(selectBehavior(state({ stuck: true, danger: warden })).kind, 'FLEE')
+  assert.strictEqual(selectBehavior(state({ stuck: true, food: HUNGRY - 1 })).kind, 'EAT')
+  assert.strictEqual(selectBehavior(state({ stuck: true, defending: zombie, threat: zombie })).kind, 'DEFEND')
+})

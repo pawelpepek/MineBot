@@ -97,3 +97,13 @@ test('the same words are not repeated within seconds, different answers are', ()
   say('inventoryCount', 0, 'złota')
   assert.deepStrictEqual(bot.sent, ['Mam 9 sztuk żelaza.', 'Nie mam złota.'])
 })
+
+test('after an escape, what was said in the last minutes is not said again; other words are', () => {
+  const bot = fakeBot()
+  const say = createSay(bot)
+  say('walkingToYou')
+  say.holdRepeats(120000)
+  say('walkingToYou') // the behavior starting again after the escape
+  say('cantReach')
+  assert.deepStrictEqual(bot.sent, ['Jesteś daleko, idę do ciebie.', 'Nie mogę do ciebie dojść.'])
+})

@@ -35,6 +35,7 @@ const { SetHome } = require('../behaviors/setHome')
 const { GoHome } = require('../behaviors/goHome')
 const { LeadHome } = require('../behaviors/leadHome')
 const { PickUp } = require('../behaviors/pickUp')
+const { Escape } = require('../behaviors/escape')
 
 const TARGET_SEARCH_RADIUS = 16
 const HUNT_RADIUS = 32 // a named animal is looked for further than any hostile
@@ -88,6 +89,8 @@ class BehaviorFactory {
         return new Block(ctx, selection.target)
       case 'WAIT':
         return new Stay(ctx)
+      case 'ESCAPE':
+        return new Escape(ctx, ctx.stuckWatch?.take() ?? undefined)
       case 'EAT':
         say('eating')
         return new Eat(ctx)

@@ -46,6 +46,7 @@ function reactToThreat (state) {
 //   fighting,      // a commanded attack is in progress
 //   reflexesPaused,
 //   blockedBy,     // a creeper it keeps running from on the way: it waits for it to go, or null
+//   stuck,         // it stalled and a rung of the escape ladder waits (src/stuckWatch.js)
 //   task,          // head of the task queue, or null
 //   base           // 'FOLLOW' or 'STAY'
 // }
@@ -72,6 +73,8 @@ function selectBehavior (state) {
   // Going on would walk it straight back to the creeper it just ran from: in game it ran and came
   // back 75 times in eight minutes, shouting "Uciekam!" every time (Nov 1).
   if (state.blockedBy && (state.task || state.base === 'FOLLOW')) return { kind: 'WAIT', target: state.blockedBy }
+  // Stalled on the way: a rung of the escape ladder, then the task (or following) starts again.
+  if (state.stuck) return { kind: 'ESCAPE' }
   if (state.task) return { kind: 'TASK', task: state.task }
   return { kind: state.base }
 }

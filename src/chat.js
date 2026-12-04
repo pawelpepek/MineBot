@@ -21,13 +21,18 @@ function chatLine (text) {
 // don't flood the chat.
 function createSay (bot, onSay = () => {}) {
   const lastSent = new Map()
-  return function say (key, ...args) {
+  let held = { until: 0, window: 0 }
+  // For the next `ms`, nothing said in the last `ms` is said again: after an escape the behavior
+  // starts over, and "Jesteś daleko, idę do ciebie." once is enough (src/behaviors/escape.js).
+  say.holdRepeats = ms => { held = { until: Date.now() + ms, window: ms } }
+  return say
+  function say (key, ...args) {
     const message = messages[key]
     if (message === undefined) throw new Error(`Unknown message ${key}`)
     const text = chatLine(typeof message === 'function' ? message(...args) : message)
     // only the same words are held back: "Mam 9 sztuk żelaza." and then "Nie mam złota." both get said
     const now = Date.now()
-    if (now - (lastSent.get(text) ?? 0) < REPEAT_MS) return
+    if (now - (lastSent.get(text) ?? 0) < (now < held.until ? held.window : REPEAT_MS)) return
     lastSent.set(text, now)
     bot.chat(text)
     onSay(key, text)

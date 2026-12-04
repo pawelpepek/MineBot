@@ -38,6 +38,7 @@ function describeKind (kind, task, target) {
     case 'BLOCK': return 'Zasłaniam się tarczą przed creeperem.'
     case 'WAIT': return 'Czekam, aż creeper zejdzie mi z drogi.'
     case 'EAT': return 'Jem.'
+    case 'ESCAPE': return 'Utknąłem, próbuję się wydostać.'
     case 'DEFEND': return target ? `Walczę z potworem: ${mobName(target)}.` : 'Walczę.'
     case 'TASK': return describeTask(task, target)
     default: return null

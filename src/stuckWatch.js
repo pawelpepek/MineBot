@@ -1,12 +1,18 @@
 const path = require('path')
+const { Vec3 } = require('vec3')
 const { surroundings } = require('./water')
 const { appendJson } = require('./jsonLog')
 const { shutInWithoutPickaxe, pickaxeUsesLeft } = require('./pickaxe')
 
 const CHECK_MS = 1000
 const STALLED_MS = 20000 // a goal, not reached, and not a block further for this long: stalled
-const TELL_MS = 60000 // …for this long, and the owner hears where (no pickaxe: told at once)
 const MOVED_BLOCKS = 1
+const RUNGS = ['replan', 'backOff', 'safeSpot', 'digUp', 'giveUp'] // the escape ladder (src/behaviors/escape.js)
+const LADDER_SPOT = 4 // stalls this close together climb the same ladder
+const LADDER_FORGET_MS = 10 * 60000 // …unless the last was this long ago
+const TOLD_SPOT = 4 // the owner is told once about a spot this size
+const TOLD_FORGET_MS = 10 * 60000
+const PENDING_MS = 30000 // an escape nobody took up in this long is dropped (the behavior moved on)
 const RESETS_SEEN = 3 // this many path resets of one kind while stalled: that is the cause
 const CONTROLS = ['forward', 'back', 'left', 'right', 'jump', 'sprint', 'sneak']
 const LOG_PATH = path.join(__dirname, '..', 'logs', 'stuck.log')
@@ -15,8 +21,10 @@ const LOG_PATH = path.join(__dirname, '..', 'logs', 'stuck.log')
 // handlers catch their own cases within seconds; this catches the rest: pathfinder has a goal it
 // hasn't reached, and the bot hasn't moved a block for STALLED_MS. Finding a whole way standing
 // still (src/longWalk.js) sets no goal, so it doesn't count. Each stall goes to logs/stuck.log as
-// `kind: "stalled"` with a guess at the cause, and the owner is told — at once when only they can
-// help (shut in rock without a pickaxe), else after TELL_MS, once per spot.
+// `kind: "stalled"` with a guess at the cause, and the next rung of the escape ladder waits for the
+// task manager to run it (state.stuck → ESCAPE, src/behaviors/escape.js); each stall at the same spot
+// climbs one rung. The owner is told at once when only they can help (shut in rock without a
+// pickaxe), else when the ladder is used up — once per spot.
 // On Dec 4 the bot had stood in a pocket of deepslate since Nov 22, its pickaxe broken; Follow said
 // "Jesteś daleko, idę do ciebie." and nothing more, and nothing went to the log.
 class StuckWatch {
@@ -26,8 +34,11 @@ class StuckWatch {
     this.activity = activity
     this.logPath = logPath
     this.log = log
-    this.anchor = null // { position, since, statuses, resets, logged, told }
+    this.anchor = null // { position, since, statuses, resets, logged }
     this.lastStatus = null
+    this.pending = null // { rung, cause, heading }: an escape for the task manager to run
+    this.ladder = null // { at, next, since }: the rungs tried round one spot
+    this.told = null // { at, since }: where the owner last heard the bot is stuck
   }
 
   onPathUpdate (result) {
@@ -41,33 +52,60 @@ class StuckWatch {
 
   check (now = Date.now()) {
     const { bot } = this
-    if (!bot.entity) return
+    if (this.pending && !this.pending.taken && now - this.pending.since > PENDING_MS) this.escaped()
+    if (!bot.entity || this.pending) return // an escape is waiting or on its way
     const position = bot.entity.position
     if (!this.pathing()) {
       this.anchor = null
       return
     }
     if (!this.anchor || this.anchor.position.distanceTo(position) >= MOVED_BLOCKS) {
-      const told = this.anchor?.told && this.anchor.position.distanceTo(position) < MOVED_BLOCKS * 4 ? this.anchor.told : null
-      this.anchor = { position: position.clone(), since: now, statuses: {}, resets: {}, logged: false, told }
+      this.anchor = { position: position.clone(), since: now, statuses: {}, resets: {}, logged: false }
       return
     }
     const anchor = this.anchor
     const stalledFor = now - anchor.since
-    if (stalledFor < STALLED_MS) return
+    if (stalledFor < STALLED_MS || anchor.logged) return
+    anchor.logged = true
     const cause = this.cause(anchor)
-    if (!anchor.logged) {
-      anchor.logged = true
-      this.record(anchor, cause, stalledFor)
+    const rung = this.nextRung(position, now)
+    this.record(anchor, cause, stalledFor, rung)
+    if (cause === 'noPickaxe') this.tell(now, 'shutInNoPickaxe')
+    if (rung === 'giveUp') {
+      this.tell(now, 'stalledAt', position.floored())
+      return
     }
-    if (anchor.told) return
-    if (cause === 'noPickaxe') {
-      anchor.told = cause
-      this.say('shutInNoPickaxe')
-    } else if (stalledFor >= TELL_MS) {
-      anchor.told = cause
-      this.say('stalledAt', position.floored())
+    const goal = bot.pathfinder.goal
+    this.pending = { rung, cause, since: now, taken: false, heading: goal && Number.isFinite(goal.x) ? new Vec3(goal.x, goal.y, goal.z) : null }
+  }
+
+  // The escape the task manager starts now (src/tasks/behaviorFactory.js).
+  take () {
+    if (this.pending) this.pending.taken = true
+    return this.pending
+  }
+
+  // The escape ran (or was stopped): the stall clock starts again from where the bot is now.
+  escaped () {
+    this.pending = null
+    this.anchor = null
+  }
+
+  nextRung (position, now) {
+    const ladder = this.ladder
+    if (!ladder || ladder.at.distanceTo(position) > LADDER_SPOT || now - ladder.since > LADDER_FORGET_MS) {
+      this.ladder = { at: position.clone(), next: 0, since: now }
     }
+    this.ladder.since = now
+    return RUNGS[Math.min(this.ladder.next++, RUNGS.length - 1)]
+  }
+
+  // Once per spot (and only one message about it).
+  tell (now, key, ...args) {
+    const at = this.bot.entity.position
+    if (this.told && this.told.at.distanceTo(at) <= TOLD_SPOT && now - this.told.since < TOLD_FORGET_MS) return
+    this.told = { at: at.clone(), since: now }
+    this.say(key, ...args)
   }
 
   // Moving somewhere it hasn't got to: a goal set and not yet reached, not asleep.
@@ -93,7 +131,7 @@ class StuckWatch {
     return 'unknown'
   }
 
-  record (anchor, cause, stalledFor) {
+  record (anchor, cause, stalledFor, rung = null) {
     const { bot } = this
     const goal = bot.pathfinder.goal
     const target = goal && Number.isFinite(goal.x) ? { x: goal.x, y: goal.y, z: goal.z } : null
@@ -102,6 +140,7 @@ class StuckWatch {
       ts: new Date().toISOString(),
       kind: 'stalled',
       cause,
+      rung,
       stalledS: Math.round(stalledFor / 1000),
       activity: this.activity(),
       bot: round(bot.entity.position),
@@ -117,7 +156,7 @@ class StuckWatch {
       controls: CONTROLS.filter(name => bot.getControlState?.(name)),
       ...(bot.blockAt ? surroundings(bot) : {})
     }
-    this.log(`Stalled ${entry.stalledS} s at ${feet} (${cause}): ${entry.activity ?? 'no task'}, goal ${entry.goal?.type ?? 'none'}${target ? ` ${entry.goal.distance} blocks away` : ''}, resets ${JSON.stringify(anchor.resets)}, path ${JSON.stringify(anchor.statuses)}`)
+    this.log(`Stalled ${entry.stalledS} s at ${feet} (${cause}, next: ${rung}): ${entry.activity ?? 'no task'}, goal ${entry.goal?.type ?? 'none'}${target ? ` ${entry.goal.distance} blocks away` : ''}, resets ${JSON.stringify(anchor.resets)}, path ${JSON.stringify(anchor.statuses)}`)
     appendJson(this.logPath, entry)
   }
 }
@@ -148,4 +187,4 @@ function finiteOrNull (n) {
   return Number.isFinite(n) ? n : null
 }
 
-module.exports = { StuckWatch, attachStuckWatch, STALLED_MS, TELL_MS }
+module.exports = { StuckWatch, attachStuckWatch, STALLED_MS, RUNGS }

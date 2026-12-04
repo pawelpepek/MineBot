@@ -232,6 +232,7 @@ class TaskManager {
       fighting: this.running instanceof Attack && !this.running.done && Boolean(this.running.task),
       reflexesPaused: Date.now() < this.reflexPauseUntil,
       blockedBy: this.creepers.blockedBy(),
+      stuck: Boolean(this.ctx.stuckWatch?.pending),
       task: this.queue[0] ?? null,
       base: this.base
     }

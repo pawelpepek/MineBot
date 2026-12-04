@@ -4,7 +4,7 @@ const fs = require('fs')
 const os = require('os')
 const path = require('path')
 const { Vec3 } = require('vec3')
-const { StuckWatch, STALLED_MS, TELL_MS } = require('../src/stuckWatch')
+const { StuckWatch, STALLED_MS, RUNGS } = require('../src/stuckWatch')
 
 // A goal at `goalAt`, reached within 2 blocks; the bot at (0, -55, 0) under rock (no sky light).
 function watched ({ items = [{ name: 'iron_pickaxe', maxDurability: 250, durabilityUsed: 0 }], goalAt = new Vec3(0, 60, 0), skyLight = 0 } = {}) {
@@ -30,11 +30,12 @@ test('shut in rock without a pickaxe: logged and the owner told at once, only on
   watch.check(STALLED_MS - 1)
   assert.deepStrictEqual(said, [], 'not yet')
   watch.check(STALLED_MS)
-  watch.check(STALLED_MS + 30000)
-  watch.check(TELL_MS * 3)
+  watch.escaped()
+  watch.check(STALLED_MS + 1000)
+  watch.check(STALLED_MS * 3)
   assert.deepStrictEqual(said, ['shutInNoPickaxe'])
   const [entry] = entries()
-  assert.strictEqual(entries().length, 1)
+  assert.strictEqual(entries().length, 2)
   assert.strictEqual(entry.kind, 'stalled')
   assert.strictEqual(entry.cause, 'noPickaxe')
   assert.strictEqual(entry.activity, 'FOLLOW')
@@ -42,45 +43,52 @@ test('shut in rock without a pickaxe: logged and the owner told at once, only on
   assert.ok(entry.layers.length > 0, 'the blocks around it')
 })
 
-test('other stalls are logged at once but told only after a minute, with the spot', () => {
+test('stalls at one spot climb the escape ladder, then it says where it is stuck, once', () => {
   const { watch, said, entries } = watched()
-  watch.check(0)
-  for (let i = 0; i < 3; i++) watch.onPathReset('goal_moved')
-  watch.check(STALLED_MS)
-  assert.strictEqual(entries()[0].cause, 'goalMoving')
-  assert.deepStrictEqual(said, [])
-  watch.check(TELL_MS)
-  assert.deepStrictEqual(said, [['stalledAt', '(0, -55, 0)']])
-})
-
-test('moving, standing at the goal, or with no goal is not stalling', () => {
-  const { bot, watch, said, entries, goal } = watched()
-  watch.check(0)
-  for (let t = 1; t <= 10; t++) { // a block every 5 s: slow digging is still progress
-    bot.entity.position = bot.entity.position.offset(0, 1, 0)
-    watch.check(t * 5000)
+  const rungs = []
+  let t = 0
+  for (let i = 0; i < 6; i++) {
+    watch.check(t)
+    if (i === 0) for (let r = 0; r < 3; r++) watch.onPathReset('goal_moved')
+    t += STALLED_MS
+    watch.check(t)
+    if (watch.pending) {
+      rungs.push(watch.take().rung)
+      watch.check(t + 1) // the escape runs: nothing more is decided meanwhile
+      watch.escaped()
+    }
+    t += 1000
   }
-  bot.pathfinder.goal = null // finding a whole way, standing still, sets no goal
-  watch.check(100000)
-  watch.check(200000)
-  bot.pathfinder.goal = goal
-  bot.entity.position = new Vec3(0.5, 60, 0.5) // there: waiting by the owner or in a portal
-  watch.check(300000)
-  watch.check(400000)
-  assert.deepStrictEqual(said, [])
-  assert.deepStrictEqual(entries(), [])
+  assert.deepStrictEqual(rungs, RUNGS.slice(0, -1))
+  assert.deepStrictEqual(said, [['stalledAt', '(0, -55, 0)']])
+  assert.strictEqual(entries()[0].cause, 'goalMoving')
+  assert.deepStrictEqual(entries().map(e => e.rung), RUNGS, 'standing on after giving up is not logged again')
 })
 
-test('after telling, a shuffle of a block or two does not tell again; a new spot does', () => {
-  const { bot, watch, said } = watched()
+test('the escape knows where the bot was heading, for backing off', () => {
+  const { watch } = watched()
   watch.check(0)
-  watch.check(TELL_MS)
-  bot.entity.position = bot.entity.position.offset(1.5, 0, 0)
-  watch.check(TELL_MS + 1000)
-  watch.check(TELL_MS * 3)
-  assert.strictEqual(said.length, 1, 'the same place')
+  watch.check(STALLED_MS)
+  assert.deepStrictEqual(watch.pending.heading, new Vec3(0, 60, 0))
+})
+
+test('a stall somewhere else starts the ladder over', () => {
+  const { bot, watch } = watched()
+  watch.check(0)
+  watch.check(STALLED_MS)
+  assert.strictEqual(watch.take().rung, 'replan')
+  watch.escaped()
   bot.entity.position = bot.entity.position.offset(10, 0, 0)
-  watch.check(TELL_MS * 4)
-  watch.check(TELL_MS * 6)
-  assert.strictEqual(said.length, 2)
+  watch.check(STALLED_MS + 1000)
+  watch.check(STALLED_MS * 2 + 1000)
+  assert.strictEqual(watch.pending.rung, 'replan')
+})
+
+test('an escape nobody took up is dropped after a while, and watching goes on', () => {
+  const { watch } = watched()
+  watch.check(0)
+  watch.check(STALLED_MS)
+  assert.ok(watch.pending)
+  watch.check(STALLED_MS + 31000)
+  assert.strictEqual(watch.pending, null)
 })
