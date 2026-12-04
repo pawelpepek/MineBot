@@ -4,6 +4,7 @@ const { locateOwner, botDimension } = require('../ownerLocator')
 const { PortalFollow } = require('./portalFollow')
 const { walkFar } = require('../longWalk')
 const { shutInWithoutPickaxe } = require('../pickaxe')
+const { Behavior } = require('./behavior')
 
 const FOLLOW_DISTANCE = 2
 const LOCATE_EVERY_MS = 5000
@@ -15,11 +16,9 @@ const FOLLOW_FAR = 24 // further than this: walked to where they stand, like an 
 // Walks after the owner. When the owner is out of sight, it asks the server where they are
 // and walks there — however far — until it can see them again. An owner who went through a nether
 // portal is followed through it (src/behaviors/portalFollow.js).
-class Follow {
+class Follow extends Behavior {
   constructor (ctx) {
-    this.ctx = ctx
-    this.done = false
-    this.stopped = false
+    super(ctx)
     this.targetId = null
     this.lost = false
     this.locating = false
@@ -173,7 +172,7 @@ class Follow {
   }
 
   stop () {
-    this.stopped = true
+    super.stop()
     this.portal.end()
     this.ctx.bot.pathfinder.setGoal(null)
   }

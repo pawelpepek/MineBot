@@ -3,6 +3,7 @@ const { Vec3 } = require('vec3')
 const { ownerEntity, distanceTo } = require('../world')
 const { locateOwner, botDimension } = require('../ownerLocator')
 const { reachableHome, homeKey, goalAt, ARRIVE_DISTANCE } = require('./goHome')
+const { Behavior } = require('./behavior')
 
 const WAIT_DISTANCE = 10 // the owner is further behind than this: stop and wait
 const CATCH_UP_DISTANCE = 24 // …or further than this, or out of sight: walk back to them
@@ -19,13 +20,11 @@ const SEARCHING = 'searching' // owner out of sight: asking the server where the
 // and waits; when they are far off (or out of sight, then it asks the server where they are) it
 // walks back to them, and only then goes on. Once at home it just finishes — the owner is
 // arriving, and the base mode (following) goes on. params.home: the home's number; none is home 1.
-class LeadHome {
+class LeadHome extends Behavior {
   constructor (ctx, params = {}) {
-    this.ctx = ctx
+    super(ctx)
     this.number = params.home ?? 1
     this.homeKey = homeKey(this.number)
-    this.done = false
-    this.stopped = false
     this.mode = null
     this.home = null
     this.locating = false
@@ -133,7 +132,7 @@ class LeadHome {
   }
 
   stop () {
-    this.stopped = true
+    super.stop()
     this.ctx.bot.removeListener('path_update', this.onPath)
     this.ctx.bot.pathfinder.setGoal(null)
   }

@@ -1,15 +1,10 @@
-// Stands still. Reflexes (eating, defending, fleeing) still apply.
-class Stay {
-  constructor (ctx) {
-    this.ctx = ctx
-    this.done = false
-  }
+const { Behavior } = require('./behavior')
 
+// Stands still. Reflexes (eating, defending, fleeing) still apply.
+class Stay extends Behavior {
   start () {
     this.ctx.bot.pathfinder.setGoal(null)
   }
-
-  stop () {}
 }
 
 module.exports = { Stay }

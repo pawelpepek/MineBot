@@ -1,5 +1,6 @@
 const { goals } = require('mineflayer-pathfinder')
 const { distanceTo } = require('../world')
+const { Behavior } = require('./behavior')
 
 const SAFE_DISTANCE = 16
 const MAX_FLEE_MS = 15000
@@ -46,11 +47,10 @@ class GoalAway extends goals.Goal {
 }
 
 // Runs away from one entity until it is far enough, gone, or time is up.
-class Flee {
+class Flee extends Behavior {
   constructor (ctx, threat) {
-    this.ctx = ctx
+    super(ctx)
     this.threat = threat
-    this.done = false
   }
 
   start () {
@@ -59,9 +59,8 @@ class Flee {
       return
     }
     this.startedAt = Date.now()
-    const { bot, movements } = this.ctx
-    if (movements.flee) bot.pathfinder.setMovements(movements.flee)
-    bot.pathfinder.setGoal(new GoalAway(this.threat, SAFE_DISTANCE), true)
+    this.useMovements('flee')
+    this.ctx.bot.pathfinder.setGoal(new GoalAway(this.threat, SAFE_DISTANCE), true)
   }
 
   update () {
@@ -74,9 +73,8 @@ class Flee {
   }
 
   stop () {
-    const { bot, movements } = this.ctx
-    bot.pathfinder.setGoal(null)
-    if (this.startedAt && movements.companion) bot.pathfinder.setMovements(movements.companion)
+    super.stop()
+    this.ctx.bot.pathfinder.setGoal(null)
   }
 }
 

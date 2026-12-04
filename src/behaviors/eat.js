@@ -1,31 +1,25 @@
 const { bestFood } = require('../world')
+const { Job } = require('./job')
 
 // Stops, eats the best food in the inventory once, then finishes.
-class Eat {
-  constructor (ctx) {
-    this.ctx = ctx
-    this.done = false
-    this.stopped = false
-  }
-
-  start () {
+class Eat extends Job {
+  async run () {
     const { bot } = this.ctx
     const food = bestFood(bot)
-    if (!food) {
-      this.done = true
-      return
-    }
+    if (!food) return
     bot.pathfinder.setGoal(null)
-    bot.equip(food, 'hand')
-      .then(() => { if (!this.stopped) return bot.consume() })
+    try {
+      await bot.equip(food, 'hand')
+      if (!this.stopped) await bot.consume()
+    } catch (err) {
       // the selector decides again next tick. Interrupted is fine; anything else is logged: on Nov 20
       // the bot "ate" seven times on magma and its food bar never rose, with nothing in the logs.
-      .catch(err => { if (!this.stopped) console.log(`Eating ${food.name} failed: ${err.message}`) })
-      .finally(() => { this.done = true })
+      if (!this.stopped) console.log(`Eating ${food.name} failed: ${err.message}`)
+    }
   }
 
   stop () {
-    this.stopped = true
+    super.stop()
     this.ctx.bot.deactivateItem()
   }
 }

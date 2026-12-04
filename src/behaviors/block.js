@@ -1,5 +1,6 @@
 const { distanceTo } = require('../world')
 const { serialized, shieldOf } = require('../equipment')
+const { Behavior } = require('./behavior')
 
 const RELEASE_RADIUS = 10 // the creeper walked off past where it counts (8): the shield goes down
 const MAX_BLOCK_MS = 15000 // one that won't come: back to work, round it (src/tasks/creeperAvoidance.js standoff)
@@ -8,12 +9,10 @@ const AIM_HEIGHT = 0.9 // the middle of a creeper, where its blast starts
 // Stands facing a creeper behind a raised shield until it has blown up, walked off, or time is up.
 // In Java Edition a shield takes the whole of an explosion in front of the player
 // (doc/research.md#shields). The shield goes into the off-hand first if it is only carried.
-class Block {
+class Block extends Behavior {
   constructor (ctx, threat) {
-    this.ctx = ctx
+    super(ctx)
     this.threat = threat
-    this.done = false
-    this.stopped = false
     this.ready = false // the shield is in the off-hand
     this.timedOut = false
   }
@@ -65,7 +64,7 @@ class Block {
   }
 
   stop () {
-    this.stopped = true
+    super.stop()
     if (this.ready) this.ctx.bot.deactivateItem()
   }
 }

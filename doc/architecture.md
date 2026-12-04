@@ -113,6 +113,7 @@ A fight with a hostile mob the bot can't get to (on a ledge, across water or a r
 - Each entry is one action from the vocabulary plus parameters, e.g. `{ action: 'COLLECT', item: 'log', count: 16 }`.
 - A single command usually produces one entry; the LLM can produce several (a "scenario").
 - Every behavior is **interruptible** (has `stop()`) and, where it makes sense, **resumable** (keeps its progress, e.g. logs collected so far).
+- Every behavior extends `Behavior` (`src/behaviors/behavior.js`), which spells out what the task manager calls (`start`, `update`, `stop`) and reads (`done`, `task`, `target`, `opponent`, and once done `failed`, `needsPlan`, `followUps`, `staysAfter`, `arrivedHome`, `timedOut`), and switches pathfinder movements for it, putting the companion's back when it ends or is stopped. One that does a piece of work and finishes is a `Job` (`src/behaviors/job.js`): an async `run()`, `cleanUp()`, failures said and kept for a plan's repair (`fail()`).
 - `stop` clears the queue and stops all behaviors immediately.
 - A command that has to wait behind fleeing, fighting or eating is acknowledged at once with the status ("Walczę z potworem: fantom. Potem dalej: idę do domu."): without it, "Wróć do domu" during a fight went unanswered for 26 s and the player said it three times (Nov 2).
 - On death or respawn the queue is reset and the bot reports what it was doing.

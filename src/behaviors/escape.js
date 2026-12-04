@@ -2,6 +2,7 @@ const { Vec3 } = require('vec3')
 const { walkFar } = require('../longWalk')
 const { hasPickaxe } = require('../pickaxe')
 const { sleep } = require('../delay')
+const { Behavior } = require('./behavior')
 
 const BACK_OFF_MS = 1000 // backing off: this long walking back and jumping, away from where it was heading
 const SAFE_MIN = 3 // a safe spot is at least this far from where it got stuck
@@ -19,15 +20,12 @@ const HELD_REPEAT_MS = 120000 // after an escape, the behavior that starts again
 //   safeSpot  the nearest open spot SAFE_MIN or more away, digging or pillaring natural terrain only
 //   digUp     up to where the head is under the open sky, digging stairs (needs a pickaxe)
 // After the last rung the watch says where it is stuck and stops trying there.
-class Escape {
+class Escape extends Behavior {
   constructor (ctx, { rung = 'replan', cause = null, heading = null } = {}) {
-    this.ctx = ctx
+    super(ctx)
     this.rung = rung
     this.cause = cause
     this.heading = heading // where the stalled behavior was going, if known
-    this.done = false
-    this.stopped = false
-    this.task = null
   }
 
   start () {
@@ -43,10 +41,10 @@ class Escape {
   async run () {
     switch (this.rung) {
       case 'backOff': return this.backOff()
-      case 'safeSpot': return this.walkOut(new GoalOpenSpot(this.ctx.bot, this.ctx.bot.entity.position.floored(), SAFE_MIN), this.ctx.movements?.companion, 'to a safe spot')
+      case 'safeSpot': return this.walkOut(new GoalOpenSpot(this.ctx.bot, this.ctx.bot.entity.position.floored(), SAFE_MIN), 'companion', 'to a safe spot')
       case 'digUp':
         if (!hasPickaxe(this.ctx.bot)) return 'skipped: no pickaxe'
-        return this.walkOut(new GoalOpenSky(this.ctx.bot), this.ctx.movements?.mining, 'up to the sky')
+        return this.walkOut(new GoalOpenSky(this.ctx.bot), 'mining', 'up to the sky')
       default: return 'the behavior plans again'
     }
   }
@@ -63,18 +61,16 @@ class Escape {
     return 'backed off'
   }
 
-  async walkOut (goal, movements, label) {
+  // kind: the movements it walks with (a key of ctx.movements), which may dig home ground meanwhile
+  async walkOut (goal, kind, label) {
     const { bot } = this.ctx
-    if (movements) {
-      movements.escaping = true // home ground may be dug to get out (src/movements.js)
-      bot.pathfinder.setMovements(movements)
-    }
+    const movements = this.ctx.movements?.[kind]
+    if (movements) movements.escaping = true // home ground may be dug to get out (src/movements.js)
     try {
-      const reached = await walkFar(bot, goal, { stopped: () => this.stopped, label: `Escape ${label}` })
+      const reached = await this.withMovements(kind, () => walkFar(bot, goal, { stopped: () => this.stopped, label: `Escape ${label}` }))
       return reached ? `got ${label}` : `no way ${label}`
     } finally {
       if (movements) movements.escaping = false
-      if (this.ctx.movements?.companion) bot.pathfinder.setMovements(this.ctx.movements.companion)
     }
   }
 
@@ -86,11 +82,10 @@ class Escape {
   }
 
   stop () {
-    this.stopped = true
+    super.stop()
     const { bot } = this.ctx
     bot.clearControlStates?.()
     bot.pathfinder.setGoal(null)
-    if (this.ctx.movements?.companion) bot.pathfinder.setMovements(this.ctx.movements.companion)
     this.finish()
   }
 }

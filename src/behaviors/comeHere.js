@@ -5,6 +5,7 @@ const { ownerEntity } = require('../world')
 const { locateOwner, botDimension } = require('../ownerLocator')
 const { surroundings } = require('../water')
 const { shutInWithoutPickaxe } = require('../pickaxe')
+const { Behavior } = require('./behavior')
 
 const ARRIVE_DISTANCE = 2
 const NO_PROGRESS_MS = 30000 // not a block closer for this long: it isn't getting there
@@ -19,12 +20,10 @@ const LOG_PATH = path.join(__dirname, '..', '..', 'logs', 'stuck.log')
 // gives up, so goto() never settles: in game the bot answered "Już idę!" to every call and never
 // came, from a mine 70 blocks away. Without getting a block closer for NO_PROGRESS_MS it gives up,
 // says so, and writes the spot to logs/stuck.log.
-class ComeHere {
+class ComeHere extends Behavior {
   constructor (ctx, { logPath = LOG_PATH } = {}) {
-    this.ctx = ctx
+    super(ctx)
     this.logPath = logPath
-    this.done = false
-    this.stopped = false
     this.goal = null
     this.best = Infinity
     this.bestAt = 0
@@ -127,7 +126,7 @@ class ComeHere {
   }
 
   stop () {
-    this.stopped = true
+    super.stop()
     this.ctx.bot.removeListener('path_update', this.onPath)
     this.ctx.bot.pathfinder.setGoal(null)
   }

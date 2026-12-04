@@ -2,25 +2,24 @@ const { goals } = require('mineflayer-pathfinder')
 const { botDimension } = require('../ownerLocator')
 const { sleep } = require('../delay')
 const { walkFar } = require('../longWalk')
+const { Behavior } = require('./behavior')
 
 const REACH = 2 // close enough to open or use a block
 const WALK_ATTEMPTS = 3 // long walks can fail half-way; plan again from where it got to
 const PORTAL_WAIT_MS = 15000 // a survival player is moved after 4 s in a portal; the server may be slow
 const PORTAL_POLL_MS = 200
 
-// The common shape of a behavior that does one piece of work and finishes: start() runs the async
-// run() of the subclass, reports what went wrong (onFailure), and sets `done`; stop() sets `stopped`,
-// which run() checks between its steps, and lets go of the pathfinder goal. cleanUp() runs once, at
-// stop() or when run() ends by itself. After a stop run() is still on its way out while the next
+// A behavior (src/behaviors/behavior.js) that does one piece of work and finishes: start() runs the
+// async run() of the subclass, reports what went wrong (onFailure), and sets `done`; stop() sets
+// `stopped`, which run() checks between its steps, and lets go of the pathfinder goal. cleanUp() runs
+// at stop() or when run() ends by itself. After a stop run() is still on its way out while the next
 // behavior has started: it must not touch what that one uses (pathfinder, movements, ctx), and what
 // it took on the way out goes in cleanUpLate(). A second cleanUp() there turned a flight back into
 // a walk that digs, and wiped the next collect's target.
-class Job {
+class Job extends Behavior {
   constructor (ctx, params = {}) {
-    this.ctx = ctx
+    super(ctx)
     this.params = params
-    this.done = false
-    this.stopped = false
   }
 
   start () {
@@ -35,33 +34,6 @@ class Job {
         }
         this.done = true
       })
-  }
-
-  // Paths from now on with other movements than the companion's (`kind`, a key of ctx.movements:
-  // mining digs freely, farm walks round crops). They are put back when the job ends or is stopped —
-  // never after a stop: then the next behavior owns pathfinder.
-  useMovements (kind) {
-    const movements = this.ctx.movements?.[kind]
-    if (!movements) return
-    this.ctx.bot.pathfinder.setMovements(movements)
-    this.movementsChanged = true
-  }
-
-  restoreMovements () {
-    if (!this.movementsChanged) return
-    this.movementsChanged = false
-    const companion = this.ctx.movements?.companion
-    if (companion) this.ctx.bot.pathfinder.setMovements(companion)
-  }
-
-  // `walk` (an async function) with other movements, the companion's again after it.
-  async withMovements (kind, walk) {
-    this.useMovements(kind)
-    try {
-      return await walk()
-    } finally {
-      if (!this.stopped) this.restoreMovements()
-    }
   }
 
   async run () {}
@@ -134,9 +106,8 @@ class Job {
   }
 
   stop () {
-    this.stopped = true
+    super.stop()
     this.leavePortals()
-    this.restoreMovements()
     this.cleanUp()
     this.ctx.bot.pathfinder?.setGoal(null)
   }

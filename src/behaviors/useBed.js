@@ -1,6 +1,7 @@
 const { goals } = require('mineflayer-pathfinder')
 const { waitForMessage } = require('../chat')
 const { SetSpawnPoint } = require('./setSpawnPoint')
+const { Behavior } = require('./behavior')
 
 const BED_SEARCH_RADIUS = 32
 const REACH = 2
@@ -9,12 +10,10 @@ const SPAWN_REPLY_TIMEOUT_MS = 2000
 // Walks to the nearest free bed and either sets the respawn point there (mode 'spawn':
 // right-clicking a bed does that at any time of day) or sleeps in it until morning (mode 'sleep').
 // For 'spawn' without a usable bed it falls back to /spawnpoint where the owner stands.
-class UseBed {
+class UseBed extends Behavior {
   constructor (ctx, mode) {
-    this.ctx = ctx
+    super(ctx)
     this.mode = mode
-    this.done = false
-    this.stopped = false
     this.onWake = () => { this.done = true }
   }
 
@@ -73,7 +72,7 @@ class UseBed {
 
   stop () {
     const { bot } = this.ctx
-    this.stopped = true
+    super.stop()
     bot.removeListener('wake', this.onWake)
     bot.pathfinder.setGoal(null)
     if (bot.isSleeping) bot.wake().catch(() => {})

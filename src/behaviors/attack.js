@@ -3,6 +3,7 @@ const world = require('../world')
 const { equipBestWeapon } = require('../equipment')
 const { rangedWeapon } = require('../archery')
 const { RangedFallback } = require('./rangedFallback')
+const { Behavior } = require('./behavior')
 
 const MAX_CHASE_DISTANCE = 24
 const PICKUP_MS = 3000 // walking onto the spot where a hunted animal fell, for what it dropped
@@ -13,15 +14,14 @@ const PICKUP_MS = 3000 // walking onto the spot where a hunted animal fell, for 
 // noTarget: why it counts as failed when there is nothing to fight (read by a plan's repair).
 // A hostile mob the bot can't get to soon (on a ledge, across water, while pathfinder still
 // thinks) is shot at instead, with a bow or crossbow it carries (src/behaviors/rangedFallback.js).
-class Attack {
+class Attack extends Behavior {
   constructor (ctx, target, { pickUpDrops = false, noTarget = null } = {}) {
-    this.ctx = ctx
+    super(ctx)
     this.target = target
     this.pickUpDrops = pickUpDrops
     if (!target && noTarget) this.failed = noTarget
     this.lastPosition = target?.position.clone() ?? null
     this.pickingUntil = null
-    this.done = false
     this.onStopped = () => this.finish()
     // animals are hunted on foot: an arrow over a fence leaves the meat where the bot can't get it
     this.ranged = target && (world.isHostile(target) || world.isExplosive(target))
@@ -102,6 +102,7 @@ class Attack {
   }
 
   stop () {
+    super.stop()
     const { bot } = this.ctx
     this.ranged?.stop()
     bot.removeListener('stoppedAttacking', this.onStopped)
