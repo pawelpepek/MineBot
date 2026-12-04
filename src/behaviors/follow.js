@@ -9,6 +9,8 @@ const FOLLOW_DISTANCE = 2
 const LOCATE_EVERY_MS = 5000
 const PROGRESS_BLOCKS = 1 // walking to a portal: this much closer counts as getting there
 const IN_PORTAL = 1.5 // this close to the portal block it stands in it, waiting to be moved
+const REPLAN_DISTANCE = 32 // the owner out of sight moved this far from where it walks: walks to them anew
+const OWNER_WALK_ATTEMPTS = 2 // walks to the owner that failed in a row before it says it can't get there
 
 // Walks after the owner. When the owner is out of sight, it asks the server where they are
 // and walks there — however far — until it can see them again. An owner who went through a nether
@@ -41,6 +43,10 @@ class Follow {
     }
     this.onPathReset = reason => { this.pathLog.resets[reason] = (this.pathLog.resets[reason] ?? 0) + 1 }
     this.dimension = null
+    this.ownerWalk = null // { id, target }: walking to where the server last said the owner is
+    this.ownerWalkId = 0
+    this.ownerWalkFailures = 0
+    this.unreachableOwner = null // no way there: not tried again until the owner moves
   }
 
   start () {
@@ -58,6 +64,7 @@ class Follow {
     }
     this.lastSeen = target.position.clone()
     this.lost = false
+    this.endOwnerWalk()
     this.unreachablePortal = null // the owner came for it
     this.usePortal(null)
     if (target.id === this.targetId) return
@@ -71,6 +78,7 @@ class Follow {
     this.lastSeen = null
     this.targetId = null
     this.lost = false
+    this.endOwnerWalk()
     this.unreachablePortal = null
     this.usePortal(null)
     this.ctx.bot.pathfinder.setGoal(null)
@@ -96,19 +104,65 @@ class Follow {
   walkTowards (location) {
     const { bot } = this.ctx
     if (!location) {
+      this.endOwnerWalk()
       this.usePortal(null)
       bot.pathfinder.setGoal(null)
       this.report('cantSeeYou')
       return
     }
     if (location.dimension !== botDimension(bot)) {
+      this.endOwnerWalk()
       this.followThroughPortal(location.dimension)
       return
     }
     this.usePortal(null)
-    const { x, y, z } = location.position
-    bot.pathfinder.setGoal(new goals.GoalNear(x, y, z, FOLLOW_DISTANCE))
+    const position = location.position
+    if (this.ownerWalk?.goal && bot.pathfinder.goal !== this.ownerWalk.goal) this.ownerWalk = null // got there
+    if (this.ownerWalk && this.ownerWalk.target.distanceTo(position) <= REPLAN_DISTANCE) return // on its way there
+    if (this.unreachableOwner && this.unreachableOwner.distanceTo(position) <= REPLAN_DISTANCE) return // gave up on that spot
+    this.unreachableOwner = null
+    this.walkToOwner(position)
     this.report('walkingToYou')
+  }
+
+  // Where the server says the owner is, in the same world. It used to set a new goal on every locate
+  // (5 s), which threw the path away and aborted any dig: 60 blocks down in its own mine the way up
+  // took longer than that to find, and the bot stood digging and stopping for minutes (Nov 22). Now a
+  // walk is planned once — the whole way first (src/longWalk.js) when the spot is loaded, else
+  // pathfinder walks the best it can see — and only replaced when the owner moves REPLAN_DISTANCE away.
+  walkToOwner (position) {
+    const { bot } = this.ctx
+    const id = ++this.ownerWalkId
+    this.ownerWalk = { id, target: position.clone() }
+    const goal = new goals.GoalNear(position.x, position.y, position.z, FOLLOW_DISTANCE)
+    const loaded = Boolean(bot.blockAt?.(position.floored()))
+    console.log(`Follow: walking to the owner at ${position.floored()} from ${bot.entity.position.floored()} (${loaded ? 'whole way first' : 'not loaded, pathfinder as it goes'})`)
+    if (!loaded) { // not loaded yet: no whole way to find
+      this.ownerWalk.goal = goal // over once pathfinder drops it (there, or replaced)
+      bot.pathfinder.setGoal(goal)
+      return
+    }
+    const current = () => this.ownerWalk?.id === id && this.lost && !this.stopped
+    walkFar(bot, goal, { stopped: () => !current(), label: 'Follow to the owner' }).then(reached => {
+      if (!current()) return
+      this.ownerWalk = null // the next locate walks on from here, to wherever the owner is then
+      if (reached) {
+        this.ownerWalkFailures = 0
+        return
+      }
+      if (++this.ownerWalkFailures < OWNER_WALK_ATTEMPTS) return
+      this.ownerWalkFailures = 0
+      this.unreachableOwner = position.clone()
+      console.log(`Follow: no way to the owner at ${position.floored()} from ${bot.entity.position.floored()}, waiting for them to move`)
+      this.report('cantReach')
+    }).catch(err => console.log(`Follow: walking to the owner: ${err.message}`))
+  }
+
+  // The walk to the owner's last known spot is over: they are in sight, in another world, or gone.
+  endOwnerWalk () {
+    this.ownerWalk = null
+    this.unreachableOwner = null
+    this.ownerWalkFailures = 0
   }
 
   // A portal in sight (by where the owner vanished, or the nearest one), else the nearest one it

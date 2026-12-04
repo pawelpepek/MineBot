@@ -112,6 +112,45 @@ test('an owner who went through a portal is followed into it', async () => {
   assert.strictEqual(companion.enterPortals, false)
 })
 
+// The owner out of sight in the same world, at `where` (a Vec3 the test may move).
+function locatedOwnerBot (where) {
+  const { bot, goals } = portalBot()
+  bot.chat = message => {
+    const owner = 'Owner has the following entity data: '
+    if (message.endsWith('Pos')) bot.emit('messagestr', owner + `[${where.x}d, ${where.y}d, ${where.z}d]`)
+    else bot.emit('messagestr', owner + '"minecraft:overworld"')
+  }
+  bot.blockAt = () => ({ name: 'stone' })
+  bot.players.Owner = {}
+  return { bot, goals }
+}
+
+test('an owner out of sight is walked to once, not re-planned on every locate', async () => {
+  const where = new Vec3(40, 70, 0)
+  const { bot, goals } = locatedOwnerBot(where)
+  const said = []
+  const follow = new Follow({ bot, owner: 'Owner', say: key => said.push(key) })
+
+  follow.start()
+  await settle()
+  await settle()
+  const walks = goals.length
+  assert.ok(walks > 0, 'it walks')
+
+  where.x += 5 // the owner shuffles about: the walk goes on
+  await locateAgain(follow)
+  await locateAgain(follow)
+  assert.strictEqual(goals.length, walks, 'no new goal: the path and any dig go on')
+  assert.deepStrictEqual(said, ['walkingToYou'])
+
+  where.x += 60 // far from where it walks: a new walk
+  await locateAgain(follow)
+  await settle()
+  assert.ok(goals.length > walks)
+  const goal = goals.at(-1)
+  assert.deepStrictEqual([goal.x, goal.z], [105, 0])
+})
+
 test('with no portal in sight it walks to the nearest one it went through before', async () => {
   const { bot, goals } = portalBot()
   bot.findBlock = () => null

@@ -2,6 +2,7 @@ const { loadConfig } = require('./src/config')
 const { createBot } = require('./src/bot')
 const { createVoiceLink } = require('./src/voiceLink')
 const { logError } = require('./src/errorLog')
+const { startMemoryWatch } = require('./src/memoryWatch')
 
 const RECONNECT_MIN_MS = 5000
 const RECONNECT_MAX_MS = 60000
@@ -42,4 +43,5 @@ process.on('SIGTERM', shutdown)
 process.on('unhandledRejection', err => logError('Unhandled rejection', err))
 process.on('uncaughtExceptionMonitor', err => logError('Crash', err))
 
+startMemoryWatch() // where the heap goes: it ran out after an hour of mining (Nov 22)
 connect()
