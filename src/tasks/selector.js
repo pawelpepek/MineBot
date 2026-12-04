@@ -2,6 +2,9 @@
 // (doc/architecture.md#priorities): bot safety → defending the player → current task → base mode.
 // Pure function of a state snapshot, so it can be tested without a server.
 
+// What selectBehavior() picks (selection.kind); besides these, the base mode itself (ACTIONS.FOLLOW or ACTIONS.STAY).
+const KINDS = Object.freeze({ FLEE: 'FLEE', BLOCK: 'BLOCK', DEFEND: 'DEFEND', EAT: 'EAT', WAIT: 'WAIT', ESCAPE: 'ESCAPE', TASK: 'TASK' })
+
 const LOW_HEALTH = 10 // 5 hearts: at 3 the bot used to die while running away
 const MAX_HEALTH = 20
 const HUNGRY = 14
@@ -25,10 +28,10 @@ function pickThreat ({ nearBot, nearOwner, ownerDistance }) {
 // archers; without a weapon it runs from anything near itself. A mob only near the owner is left
 // to the owner unless the bot is ready. null: carry on with the task.
 function reactToThreat (state) {
-  if (state.armed && state.armor >= ARMORED) return { kind: 'DEFEND', target: state.threat }
+  if (state.armed && state.armor >= ARMORED) return { kind: KINDS.DEFEND, target: state.threat }
   if (!state.threatNearBot) return null
-  if (!state.armed || !state.enemyMelee) return { kind: 'FLEE', target: state.threat }
-  return state.enemyDistance !== null && state.enemyDistance < MELEE_CLOSE ? { kind: 'DEFEND', target: state.threat } : null
+  if (!state.armed || !state.enemyMelee) return { kind: KINDS.FLEE, target: state.threat }
+  return state.enemyDistance !== null && state.enemyDistance < MELEE_CLOSE ? { kind: KINDS.DEFEND, target: state.threat } : null
 }
 
 // state: {
@@ -52,7 +55,7 @@ function reactToThreat (state) {
 // }
 function selectBehavior (state) {
   // A shield takes a creeper's whole blast from the front; running only puts it off (Nov 20).
-  if (state.danger) return { kind: state.canBlock ? 'BLOCK' : 'FLEE', target: state.danger }
+  if (state.danger) return { kind: state.canBlock ? KINDS.BLOCK : KINDS.FLEE, target: state.danger }
   const enemy = state.defending ?? state.threat
   if (enemy && state.health <= LOW_HEALTH) {
     // Hurt: get away — unless the mob fights hand to hand and is already on the bot. A spider is
@@ -60,22 +63,22 @@ function selectBehavior (state) {
     // With bare hands it can't win anyway, so it runs.
     const reach = state.defending === enemy ? KEEP_FIGHTING : MELEE_CLOSE
     const standGround = state.armed && state.enemyMelee && state.enemyDistance !== null && state.enemyDistance < reach
-    return { kind: standGround ? 'DEFEND' : 'FLEE', target: enemy }
+    return { kind: standGround ? KINDS.DEFEND : KINDS.FLEE, target: enemy }
   }
   // A fight in progress continues even if the enemy steps outside the threat radius.
-  if (state.defending) return { kind: 'DEFEND', target: state.defending }
+  if (state.defending) return { kind: KINDS.DEFEND, target: state.defending }
   // Eats when hungry, and when hurt with too little food to heal: in game the bot sat at 1 heart
   // with a food bar of 16 for minutes and was shot dead going back into a cave.
   const hurt = state.health < MAX_HEALTH && state.food < REGEN_FOOD
-  if ((state.food < HUNGRY || hurt) && state.hasFood && !state.threatClose) return { kind: 'EAT' }
+  if ((state.food < HUNGRY || hurt) && state.hasFood && !state.threatClose) return { kind: KINDS.EAT }
   const reaction = state.threat && !state.fighting && !state.reflexesPaused ? reactToThreat(state) : null
   if (reaction) return reaction
   // Going on would walk it straight back to the creeper it just ran from: in game it ran and came
   // back 75 times in eight minutes, shouting "Uciekam!" every time (Nov 1).
-  if (state.blockedBy && (state.task || state.base === 'FOLLOW')) return { kind: 'WAIT', target: state.blockedBy }
+  if (state.blockedBy && (state.task || state.base === 'FOLLOW')) return { kind: KINDS.WAIT, target: state.blockedBy }
   // Stalled on the way: a rung of the escape ladder, then the task (or following) starts again.
-  if (state.stuck) return { kind: 'ESCAPE' }
-  if (state.task) return { kind: 'TASK', task: state.task }
+  if (state.stuck) return { kind: KINDS.ESCAPE }
+  if (state.task) return { kind: KINDS.TASK, task: state.task }
   return { kind: state.base }
 }
 
@@ -86,4 +89,4 @@ function selectionKey (selection) {
   return selection.kind
 }
 
-module.exports = { selectBehavior, selectionKey, pickThreat, LOW_HEALTH, HUNGRY, REGEN_FOOD, MELEE_CLOSE, KEEP_FIGHTING, GUARD_RADIUS, ARMORED, THREAT_RADIUS_BOT }
+module.exports = { KINDS, selectBehavior, selectionKey, pickThreat, LOW_HEALTH, HUNGRY, REGEN_FOOD, MELEE_CLOSE, KEEP_FIGHTING, GUARD_RADIUS, ARMORED, THREAT_RADIUS_BOT }

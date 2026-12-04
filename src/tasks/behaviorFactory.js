@@ -1,5 +1,5 @@
 const { ACTIONS } = require('../actions')
-const { THREAT_RADIUS_BOT } = require('./selector')
+const { KINDS, THREAT_RADIUS_BOT } = require('./selector')
 const world = require('../world')
 const { MOBS, isHuntable } = require('../mobs')
 const { dropSource } = require('../animalDrops')
@@ -83,22 +83,22 @@ class BehaviorFactory {
     const { ctx } = this
     const { bot, say } = ctx
     switch (selection.kind) {
-      case 'FLEE':
+      case KINDS.FLEE:
         return new Flee(ctx, selection.target)
-      case 'BLOCK':
+      case KINDS.BLOCK:
         return new Block(ctx, selection.target)
-      case 'WAIT':
+      case KINDS.WAIT:
         return new Stay(ctx)
-      case 'ESCAPE':
+      case KINDS.ESCAPE:
         return new Escape(ctx, ctx.stuckWatch?.take() ?? undefined)
-      case 'EAT':
+      case KINDS.EAT:
         say('eating')
         return new Eat(ctx)
-      case 'DEFEND':
+      case KINDS.DEFEND:
         // A mob that is only near the owner is the owner's news, not a warning about the bot.
         say(world.distanceTo(bot, selection.target) <= THREAT_RADIUS_BOT ? 'enemySpotted' : 'enemyNearYou', selection.target.name)
         return new Attack(ctx, selection.target)
-      case 'TASK':
+      case KINDS.TASK:
         return this.forTask(selection.task)
       case ACTIONS.STAY:
         return new Stay(ctx)

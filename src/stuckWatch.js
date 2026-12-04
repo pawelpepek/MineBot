@@ -1,6 +1,6 @@
 const path = require('path')
 const { Vec3 } = require('vec3')
-const { surroundings } = require('./water')
+const { surroundings, heldControls } = require('./water')
 const { appendJson } = require('./jsonLog')
 const { shutInWithoutPickaxe, pickaxeUsesLeft } = require('./pickaxe')
 
@@ -14,7 +14,6 @@ const TOLD_SPOT = 4 // the owner is told once about a spot this size
 const TOLD_FORGET_MS = 10 * 60000
 const PENDING_MS = 30000 // an escape nobody took up in this long is dropped (the behavior moved on)
 const RESETS_SEEN = 3 // this many path resets of one kind while stalled: that is the cause
-const CONTROLS = ['forward', 'back', 'left', 'right', 'jump', 'sprint', 'sneak']
 const LOG_PATH = path.join(__dirname, '..', 'logs', 'stuck.log')
 
 // One stuck detector for every behavior (step 1 of stuck recovery, doc/plan.md). The door and water
@@ -171,7 +170,7 @@ class StuckWatch {
       head: bot.blockAt?.(feet.offset(0, 1, 0))?.name ?? null,
       mining: bot.pathfinder.isMining?.() ?? null,
       building: bot.pathfinder.isBuilding?.() ?? null,
-      controls: CONTROLS.filter(name => bot.getControlState?.(name)),
+      controls: heldControls(bot),
       ...(bot.blockAt ? surroundings(bot) : {})
     }
     this.log(`Stalled ${entry.stalledS} s at ${feet} (${cause}, next: ${rung}): ${entry.activity ?? 'no task'}, goal ${entry.goal?.type ?? 'none'}${target ? ` ${entry.goal.distance} blocks away` : ''}, resets ${JSON.stringify(anchor.resets)}, path ${JSON.stringify(anchor.statuses)}`)

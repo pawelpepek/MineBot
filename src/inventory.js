@@ -42,6 +42,12 @@ function summarize (items) {
   return [...byName.values()].sort((a, b) => b.count - a.count || a.displayName.localeCompare(b.displayName))
 }
 
+// How many of `items` ([{ name, count }]) match: a Set or an array of names, or a test of the name.
+function countItems (items, match) {
+  const test = typeof match === 'function' ? match : Array.isArray(match) ? name => match.includes(name) : name => match.has(name)
+  return items.reduce((sum, item) => test(item.name) ? sum + item.count : sum, 0)
+}
+
 // Polish noun after a number: 1 rodzaj, 2–4 rodzaje (but 12–14 rodzajów), 5+ rodzajów.
 function polishPlural (count, [one, few, many]) {
   if (count === 1) return one
@@ -50,4 +56,4 @@ function polishPlural (count, [one, few, many]) {
   return lastDigit >= 2 && lastDigit <= 4 && (lastTwo < 12 || lastTwo > 14) ? few : many
 }
 
-module.exports = { itemsToGive, surplusFood, summarize, polishPlural }
+module.exports = { itemsToGive, surplusFood, summarize, countItems, polishPlural }

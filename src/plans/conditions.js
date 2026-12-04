@@ -1,4 +1,5 @@
 const { resolveResource } = require('../resources')
+const { countItems } = require('../inventory')
 
 // Done conditions of plan steps (doc/agent.md: code decides "done", not a model). A condition is
 // null — done once the step's task has run — or { anyOf: [entry, …] }, true when any entry holds.
@@ -12,7 +13,7 @@ const { resolveResource } = require('../resources')
 function countOf (entry, items, registry) {
   const names = entry.resource ? resourceNames(entry.resource, registry) : null
   const matches = name => entry.items?.includes(name) || (entry.suffix && name.endsWith(entry.suffix)) || names?.has(name)
-  return items.filter(item => matches(item.name)).reduce((sum, item) => sum + item.count, 0)
+  return countItems(items, matches)
 }
 
 function holds (condition, items, registry) {

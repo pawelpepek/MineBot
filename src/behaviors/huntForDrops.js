@@ -46,10 +46,7 @@ class HuntForDrops extends Job {
   async run () {
     const { bot, say } = this.ctx
     const source = SOURCES[this.item]
-    if (isDusk(bot)) {
-      this.failed = 'jest ciemno, nie idę szukać'
-      return say('tooDarkToHunt', source.animals)
-    }
+    if (isDusk(bot)) return this.fail('tooDarkToHunt', 'jest ciemno, nie idę szukać', source.animals)
     if (!this.task.hunt) {
       this.task.hunt = { from: this.have(), around: bot.entity.position.clone(), until: Date.now() + TIME_LIMIT_MS, spot: 0 }
       say('huntingForDrops', source.animals, source.label)
@@ -75,8 +72,9 @@ class HuntForDrops extends Job {
     const dark = isDusk(bot)
     console.log(`Hunt: over, got ${got} (${dark ? 'dusk' : this.have() >= goal ? 'enough' : 'nothing more found'}), ${hunt.spot} of ${spots.length} spots`)
     if (got === 0) {
-      this.failed = dark ? 'zrobiło się ciemno' : `nie znalazłem w okolicy ${source.animals}`
-      return say(dark ? 'huntDarkNone' : 'noAnimalsFound', source.animals)
+      return dark
+        ? this.fail('huntDarkNone', 'zrobiło się ciemno', source.animals)
+        : this.fail('noAnimalsFound', `nie znalazłem w okolicy ${source.animals}`, source.animals)
     }
     this.task.progress = got
     if (this.have() < goal) say(dark ? 'huntDark' : 'foundOnly', source.label, got)

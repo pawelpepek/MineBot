@@ -7,7 +7,8 @@ const { botDimension } = require('../ownerLocator')
 const { ACTIONS } = require('../actions')
 const { sleep } = require('../delay')
 const { RESOURCES } = require('../resources')
-const { SLOTS, ORE_SLOTS, ITEMS_PER_COAL, smelterChests, countOf, coalNeeded, tripFor } = require('../smelter')
+const { SLOTS, ORE_SLOTS, ITEMS_PER_COAL, smelterChests, coalNeeded, tripFor } = require('../smelter')
+const { countItems } = require('../inventory')
 
 const MAX_ORE = 256 // taken from the home's chests in one go: four stacks
 const RECHECK_MS = 120000 // nothing short: it looks again after this (16 ores take a blast furnace 80 s)
@@ -47,7 +48,7 @@ class ServeSmelter extends ContainerJob {
       if (this.stopped) return
       if (!filled) continue
       if (filled.put > 0) put.push([SLOTS[slot].label, filled.put])
-      waiting[slot] = countOf(filled.inside, SLOTS[slot].inputs)
+      waiting[slot] = countItems(filled.inside, SLOTS[slot].inputs)
     }
     if (chests.other) { // diamonds, redstone…: no furnace takes them, they wait for the player
       const filled = await this.fill('other', chests.other.position)
@@ -59,7 +60,7 @@ class ServeSmelter extends ContainerJob {
     if (chests.fuel) {
       // what the waiting ores need, and the rest of its coal as a store for the next ones — but for a
       // few, which make its torches (src/torches.js), unless the furnaces need those too
-      const carried = countOf(bot.inventory.items(), SLOTS.fuel.inputs)
+      const carried = countItems(bot.inventory.items(), SLOTS.fuel.inputs)
       const filled = await this.fill('fuel', chests.fuel.position, inside => Math.max(coalNeeded(ores, inside), carried - KEEP_COAL))
       if (this.stopped) return
       if (filled?.put > 0) put.push([SLOTS.fuel.label, filled.put])
@@ -159,7 +160,7 @@ class ServeSmelter extends ContainerJob {
     const ores = ORE_SLOTS.filter(slot => chests[slot]).flatMap(slot => SLOTS[slot].inputs)
     const smelterOwn = chest => Object.values(chests).some(({ position: p }) => p.x === chest.x && p.y === chest.y && p.z === chest.z)
     const sources = near.contents.chests.filter(chest => !smelterOwn(chest))
-    const carried = names => countOf(this.ctx.bot.inventory.items(), names)
+    const carried = names => countItems(this.ctx.bot.inventory.items(), names)
     try {
       await this.takeAll(sources, ores, MAX_ORE - carried(ores))
       if (chests.fuel && !this.stopped) {
@@ -179,12 +180,6 @@ class ServeSmelter extends ContainerJob {
       if (wanted <= 0 || this.stopped) return
       wanted -= await withdrawFrom(this, chest, set, wanted)
     }
-  }
-
-  // why goes to a plan's repair (the task manager reads failed).
-  fail (message, why) {
-    this.ctx.say(message)
-    this.failed = why
   }
 }
 

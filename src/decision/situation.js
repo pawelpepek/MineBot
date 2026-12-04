@@ -3,6 +3,7 @@
 // the rules did, nothing acts on it. Pure, so the wording can be tested and tuned without a server.
 
 const { polishPlural } = require('../inventory')
+const { KINDS } = require('../tasks/selector')
 
 const QUESTION = 'Co bot powinien teraz zrobić, żeby przeżyć i chronić gracza?'
 
@@ -99,10 +100,10 @@ function optionsFor (facts) {
 // What the rules did, as one of the OPTIONS.
 function ruleChoice (selection) {
   switch (selection.kind) {
-    case 'DEFEND': return 'FIGHT'
-    case 'FLEE': return 'FLEE'
-    case 'BLOCK': return 'FLEE' // the rules' answer to a creeper, with a shield: no option of its own
-    case 'EAT': return 'EAT'
+    case KINDS.DEFEND: return 'FIGHT'
+    case KINDS.FLEE: return 'FLEE'
+    case KINDS.BLOCK: return 'FLEE' // the rules' answer to a creeper, with a shield: no option of its own
+    case KINDS.EAT: return 'EAT'
     default: return 'CARRY_ON'
   }
 }

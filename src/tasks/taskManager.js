@@ -1,5 +1,5 @@
 const { ACTIONS } = require('../actions')
-const { selectBehavior, selectionKey, pickThreat, THREAT_RADIUS_BOT } = require('./selector')
+const { KINDS, selectBehavior, selectionKey, pickThreat, THREAT_RADIUS_BOT } = require('./selector')
 const world = require('../world')
 const { Attack } = require('../behaviors/attack')
 const { Flee, SAFE_DISTANCE } = require('../behaviors/flee')
@@ -173,7 +173,7 @@ class TaskManager {
   acknowledgeWaiting (queued) {
     const waiting = queued.find(task => this.queue.includes(task))
     if (!waiting || !this.running || this.running.task === waiting) return
-    if (['FLEE', 'BLOCK', 'DEFEND', 'EAT', 'WAIT'].includes(this.selection?.kind)) this.ctx.say('status', this.describe())
+    if ([KINDS.FLEE, KINDS.BLOCK, KINDS.DEFEND, KINDS.EAT, KINDS.WAIT].includes(this.selection?.kind)) this.ctx.say('status', this.describe())
   }
 
   // Called on death: forget everything, keep the base mode. A plan waits for "kontynuuj plan".
@@ -269,9 +269,9 @@ class TaskManager {
       this.wakeUp()
       return
     }
-    if (selection.kind === 'FLEE') this.creepers.noteFlight(selection.target)
-    if (selection.kind === 'BLOCK') this.creepers.noteBlock(selection.target)
-    if (selection.kind === 'WAIT') this.creepers.announceWait()
+    if (selection.kind === KINDS.FLEE) this.creepers.noteFlight(selection.target)
+    if (selection.kind === KINDS.BLOCK) this.creepers.noteBlock(selection.target)
+    if (selection.kind === KINDS.WAIT) this.creepers.announceWait()
     this.running = this.behaviors.create(selection)
     this.runningKey = key
     this.selection = selection
@@ -340,8 +340,8 @@ class TaskManager {
   // Basal must not read the rules' answer in its question.
   describeWork () {
     const task = this.queue[0] ?? null
-    const target = this.selection?.kind === 'TASK' ? this.selection.target ?? this.running?.target : null
-    return describeActivity({ kind: task ? 'TASK' : null, task, target, base: this.base, sleeping: this.ctx.bot.isSleeping })
+    const target = this.selection?.kind === KINDS.TASK ? this.selection.target ?? this.running?.target : null
+    return describeActivity({ kind: task ? KINDS.TASK : null, task, target, base: this.base, sleeping: this.ctx.bot.isSleeping })
   }
 }
 

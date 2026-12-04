@@ -53,12 +53,9 @@ class LootChests extends ContainerJob {
   }
 
   async run () {
-    const { bot, say } = this.ctx
+    const { bot } = this.ctx
     if (!this.task.loot) {
-      if (isDusk(bot)) {
-        this.failed = 'jest ciemno, nie idę szukać'
-        return say('tooDarkToLoot')
-      }
+      if (isDusk(bot)) return this.fail('tooDarkToLoot', 'jest ciemno, nie idę szukać')
       this.task.loot = this.setOff()
     }
     const trip = this.task.loot
@@ -182,16 +179,11 @@ class LootChests extends ContainerJob {
 
   // Up to it (digging down if it is buried: mining movements), open, take what is worth taking.
   async lootOne (target, trip) {
-    const { bot, movements, say } = this.ctx
+    const { bot, say } = this.ctx
     const where = target.position
     console.log(`Loot: going to the ${target.block?.name ?? 'chest minecart'} at ${where}`)
-    if (movements?.mining) bot.pathfinder.setMovements(movements.mining)
-    let reached = false
-    try {
-      reached = await walkFar(bot, new goals.GoalNear(where.x, where.y, where.z, REACH), { stopped: () => this.stopped, label: 'Loot' })
-    } finally {
-      if (!this.stopped && movements?.companion) bot.pathfinder.setMovements(movements.companion)
-    }
+    const reached = await this.withMovements('mining', () =>
+      walkFar(bot, new goals.GoalNear(where.x, where.y, where.z, REACH), { stopped: () => this.stopped, label: 'Loot' }))
     if (this.stopped) return
     if (!reached) return this.skip(trip, target, 'no way there')
     const container = target.entity ?? bot.blockAt(where)
@@ -337,8 +329,6 @@ class LootChests extends ContainerJob {
     this.give = null
     for (const [moves, id] of this.avoiding) moves.blocksToAvoid.delete(id)
     this.avoiding = []
-    const { bot, movements } = this.ctx
-    if (movements?.companion && bot.pathfinder?.movements === movements.mining) bot.pathfinder.setMovements(movements.companion)
   }
 }
 

@@ -248,7 +248,7 @@ function record (logPath, bot, reason) {
     bot: [x, y, z].map(n => Math.round(n * 100) / 100),
     inWater: Boolean(bot.entity.isInWater),
     air: airLevel(bot),
-    controls: heldControls(bot),
+    controls: Object.fromEntries(heldControls(bot).map(name => [name, true])),
     pathing: Boolean(bot.pathfinder?.isMoving()),
     goal: bot.pathfinder?.goal?.constructor?.name ?? null,
     bank: target ? [target.x, target.y, target.z] : null,
@@ -262,10 +262,10 @@ function record (logPath, bot, reason) {
 
 const CONTROLS = ['forward', 'back', 'left', 'right', 'jump', 'sprint', 'sneak']
 
-// The controls held, by name. Spreading bot.controlState gave {} every time: mineflayer defines its
-// keys as non-enumerable getters, so stuck.log said the drowning bot pressed nothing when it did.
+// The names of the controls held. Spreading bot.controlState gave {} every time: mineflayer defines
+// its keys as non-enumerable getters, so stuck.log said the drowning bot pressed nothing when it did.
 function heldControls (bot) {
-  return Object.fromEntries(CONTROLS.filter(name => bot.getControlState?.(name)).map(name => [name, true]))
+  return CONTROLS.filter(name => bot.getControlState?.(name))
 }
 
 // The blocks around the bot for a stuck.log entry: the names seen, and the layers as text.
@@ -481,4 +481,4 @@ function isFree (block) {
   return block.boundingBox === 'empty' && !WET.has(block.name)
 }
 
-module.exports = { attachWaterHandler, nearestBank, airLevel, isDeepWaterAt, isSubmerged, surroundings, routeToAir, airDistance, rockAbove, breathLeftMs, placeAgainst }
+module.exports = { attachWaterHandler, nearestBank, airLevel, heldControls, isDeepWaterAt, isSubmerged, surroundings, routeToAir, airDistance, rockAbove, breathLeftMs, placeAgainst }

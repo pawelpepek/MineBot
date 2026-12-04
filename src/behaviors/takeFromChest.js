@@ -13,13 +13,13 @@ const STACK = 64
 class TakeFromChest extends ContainerJob {
   onFailure (err) {
     super.onFailure(err)
-    if (!this.stopped) this.fail('takeFailed', `nie udało się wziąć ze skrzyni: ${this.what()}`)
+    if (!this.stopped) this.fail('takeFailed', `nie udało się wziąć ze skrzyni: ${this.what()}`, this.what())
   }
 
   async run () {
     const { say } = this.ctx
     const near = nearestHome(this.ctx)
-    if (!near) return this.fail('takeNoHome', 'nie jestem przy domu ze skrzynią')
+    if (!near) return this.fail('takeNoHome', 'nie jestem przy domu ze skrzynią', this.what())
     const names = this.names()
     const has = chest => chest.items.some(item => names.has(item.name))
     let left = this.params.count ?? STACK
@@ -31,7 +31,7 @@ class TakeFromChest extends ContainerJob {
       left -= got
       if (left <= 0) break
     }
-    if (taken === 0) return this.fail('nothingInChests', `nie ma w skrzyniach: ${this.what()}`)
+    if (taken === 0) return this.fail('nothingInChests', `nie ma w skrzyniach: ${this.what()}`, this.what())
     say('tookFromChest', taken, this.what())
   }
 
@@ -46,12 +46,6 @@ class TakeFromChest extends ContainerJob {
 
   what () {
     return this.params.label ?? RESOURCES[this.params.resource]?.label ?? 'tego'
-  }
-
-  // why goes to a plan's repair (the task manager reads failed).
-  fail (message, why) {
-    this.ctx.say(message, this.what())
-    this.failed = why
   }
 }
 

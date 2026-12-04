@@ -27,10 +27,41 @@ class Job {
     this.run()
       .catch(err => this.onFailure(err))
       .finally(() => {
-        if (this.stopped) this.cleanUpLate()
-        else this.cleanUp()
+        if (this.stopped) {
+          this.cleanUpLate()
+        } else {
+          this.restoreMovements()
+          this.cleanUp()
+        }
         this.done = true
       })
+  }
+
+  // Paths from now on with other movements than the companion's (`kind`, a key of ctx.movements:
+  // mining digs freely, farm walks round crops). They are put back when the job ends or is stopped —
+  // never after a stop: then the next behavior owns pathfinder.
+  useMovements (kind) {
+    const movements = this.ctx.movements?.[kind]
+    if (!movements) return
+    this.ctx.bot.pathfinder.setMovements(movements)
+    this.movementsChanged = true
+  }
+
+  restoreMovements () {
+    if (!this.movementsChanged) return
+    this.movementsChanged = false
+    const companion = this.ctx.movements?.companion
+    if (companion) this.ctx.bot.pathfinder.setMovements(companion)
+  }
+
+  // `walk` (an async function) with other movements, the companion's again after it.
+  async withMovements (kind, walk) {
+    this.useMovements(kind)
+    try {
+      return await walk()
+    } finally {
+      if (!this.stopped) this.restoreMovements()
+    }
   }
 
   async run () {}
@@ -42,6 +73,13 @@ class Job {
   onFailure (err) {
     console.log(`${this.constructor.name} failed: ${err.message}`)
     if (!this.stopped && this.failedMessage) this.ctx.say(this.failedMessage)
+  }
+
+  // Couldn't do the work: says so (message `key`), and `why` — in the player's words — is what a
+  // plan's repair reads (src/plans/planRunner.js noteFailure), so the step doesn't count as done.
+  fail (key, why, ...args) {
+    this.failed = why
+    this.ctx.say(key, ...args)
   }
 
   // Walks within `range` of a position; a failed walk throws.
@@ -98,6 +136,7 @@ class Job {
   stop () {
     this.stopped = true
     this.leavePortals()
+    this.restoreMovements()
     this.cleanUp()
     this.ctx.bot.pathfinder?.setGoal(null)
   }

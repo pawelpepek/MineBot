@@ -49,7 +49,7 @@ class Harvest extends Job {
       say('harvesting')
     }
     movements.farm ??= new FarmMovements(bot)
-    bot.pathfinder.setMovements(movements.farm)
+    this.useMovements('farm')
 
     while (!this.stopped) {
       if (bot.inventory.emptySlotCount() === 0) {
@@ -210,10 +210,9 @@ class Harvest extends Job {
   }
 
   cleanUp () {
-    const { bot, movements } = this.ctx
+    const { bot } = this.ctx
     bot.removeListener('playerCollect', this.onCollect)
     bot.pathfinder.setGoal(null)
-    if (movements.companion) bot.pathfinder.setMovements(movements.companion)
     if (!this.stopped) equipBestWeapon(bot).catch(() => {}) // seeds were in its hand
   }
 }

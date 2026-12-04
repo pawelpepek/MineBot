@@ -41,11 +41,6 @@ function smelterChests (places) {
   return chests
 }
 
-// How many of `items` ([{ name, count }]) are among `names`.
-function countOf (items, names) {
-  return items.filter(item => names.includes(item.name)).reduce((sum, item) => sum + item.count, 0)
-}
-
 // Coal still to put in for `ores` waiting in the ore chests, with `fuel` ([{ name, count }]) already
 // in the coal chest. Whatever is in the hoppers and furnaces is not counted: a little too much coal
 // waits for the next ores, it isn't lost.
@@ -99,4 +94,4 @@ function tripFor ({ oreSlots, waiting, fuel }) {
   }
 }
 
-module.exports = { SLOTS, ORE_SLOTS, OTHER_ORES, ITEMS_PER_COAL, TRIP_ORE, placeKey, smelterSlot, smelterChests, countOf, coalNeeded, tripFor }
+module.exports = { SLOTS, ORE_SLOTS, OTHER_ORES, ITEMS_PER_COAL, TRIP_ORE, placeKey, smelterSlot, smelterChests, coalNeeded, tripFor }

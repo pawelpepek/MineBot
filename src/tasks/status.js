@@ -1,5 +1,6 @@
 const { DEFAULT_COUNT } = require('../behaviors/huntForDrops')
 const { ACTIONS } = require('../actions')
+const { KINDS } = require('./selector')
 const { RESOURCES, oreGroup } = require('../resources')
 const { isHuntable, MOBS } = require('../mobs')
 const { polishPlural } = require('../inventory')
@@ -34,13 +35,13 @@ function describeActivity ({ kind = null, task = null, target = null, pending = 
 
 function describeKind (kind, task, target) {
   switch (kind) {
-    case 'FLEE': return target ? `Uciekam, bo ${mobName(target)} jest za blisko.` : 'Uciekam.'
-    case 'BLOCK': return 'Zasłaniam się tarczą przed creeperem.'
-    case 'WAIT': return 'Czekam, aż creeper zejdzie mi z drogi.'
-    case 'EAT': return 'Jem.'
-    case 'ESCAPE': return 'Utknąłem, próbuję się wydostać.'
-    case 'DEFEND': return target ? `Walczę z potworem: ${mobName(target)}.` : 'Walczę.'
-    case 'TASK': return describeTask(task, target)
+    case KINDS.FLEE: return target ? `Uciekam, bo ${mobName(target)} jest za blisko.` : 'Uciekam.'
+    case KINDS.BLOCK: return 'Zasłaniam się tarczą przed creeperem.'
+    case KINDS.WAIT: return 'Czekam, aż creeper zejdzie mi z drogi.'
+    case KINDS.EAT: return 'Jem.'
+    case KINDS.ESCAPE: return 'Utknąłem, próbuję się wydostać.'
+    case KINDS.DEFEND: return target ? `Walczę z potworem: ${mobName(target)}.` : 'Walczę.'
+    case KINDS.TASK: return describeTask(task, target)
     default: return null
   }
 }

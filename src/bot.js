@@ -90,6 +90,8 @@ function createBot (config, voice = null) {
     const shadow = new SituationShadow({ bot, owner: config.owner, url: config.decision.basalUrl, activity: () => tasks.describeWork() })
     tasks.observer = (state, selection) => shadow.observe(state, selection)
   }
+  // what the logs say the bot was doing: the task's action, or the behavior's name
+  const runningActivity = () => tasks.running?.task?.action ?? tasks.running?.constructor.name ?? null
   let firstSpawn = true
   let died = false
 
@@ -121,9 +123,9 @@ function createBot (config, voice = null) {
       attachWaterHandler(bot, { scaffold: movements.companion.scafoldingBlocks })
       attachDoorUnstick(bot) // same
       attachHotFloor(bot) // same: it sneaks only while pathfinder isn't moving the bot
-      attachHazardLog(bot, { activity: () => tasks.running?.task?.action ?? tasks.running?.constructor.name ?? null })
+      attachHazardLog(bot, { activity: runningActivity })
       attachDigLog(bot) // why digging fails: pathfinder swallows it
-      ctx.stuckWatch = attachStuckWatch(bot, { say, activity: () => tasks.running?.task?.action ?? tasks.running?.constructor.name ?? null }) // any stall, whatever the behavior
+      ctx.stuckWatch = attachStuckWatch(bot, { say, activity: runningActivity }) // any stall, whatever the behavior
       attachDigTime(bot) // digging with an enchanted tool
       console.log(`Spawned on ${config.server.host}:${config.server.port} (${bot.version}) at ${bot.entity.position}`)
       say('greeting')

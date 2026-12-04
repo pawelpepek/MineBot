@@ -1,6 +1,7 @@
 const { Vec3 } = require('vec3')
 const { RESOURCES, resolveResource, resolveItems, resolveOreGroup, richYOf, isNaturalTerrain } = require('../resources')
 const { makeSpace, tierOf, MIN_FREE_SLOTS } = require('../inventorySpace')
+const { countItems } = require('../inventory')
 const { botDimension } = require('../ownerLocator')
 const { portalJoins, findPortal } = require('../portals')
 const { isDeepWaterAt } = require('../water')
@@ -137,7 +138,7 @@ class Collect extends Job {
     const goal = goalNow()
     const failed = this.task.failed ?? (this.task.failed = new Set())
     const progressAtStart = this.task.progress ?? 0
-    const itemsAtStart = countItems(bot, resource.drops)
+    const itemsAtStart = countItems(bot.inventory.items(), resource.drops)
     const tools = harvestTools(bot, resource)
     const pickaxeNeeded = tools && [...tools].some(name => name.endsWith('_pickaxe'))
     if (pickaxeNeeded && pickaxeUsesLeft(bot) < PICKAXE_RESERVE && hasPickaxe(bot)) return say('pickaxeAlmostBroken')
@@ -148,7 +149,7 @@ class Collect extends Job {
     }
     if (resource.dimension && resource.dimension !== botDimension(bot) && !await this.crossTo(resource)) return
     if (progressAtStart === 0) this.announce('collecting', resource.label)
-    bot.pathfinder.setMovements(movements.mining)
+    this.useMovements('mining')
     if (resource.underground) await this.prepareTorches(resource.label)
     if (this.stopped) return
     const mine = resource.underground ? this.mine() : null
@@ -177,9 +178,9 @@ class Collect extends Job {
     // (copper) — which are mined only right beside it. So is a kind once it has its share: more coal
     // within reach is still worth taking ("to ma brać", Nov 22), just not a detour.
     const shares = params.each && resource.parts
-      ? Object.entries(params.each).map(([key, count]) => ({ count, part: resource.parts[key], atStart: countItems(bot, resource.parts[key].drops) }))
+      ? Object.entries(params.each).map(([key, count]) => ({ count, part: resource.parts[key], atStart: countItems(bot.inventory.items(), resource.parts[key].drops) }))
       : null
-    const got = share => countItems(bot, share.part.drops) - share.atStart
+    const got = share => countItems(bot.inventory.items(), share.part.drops) - share.atStart
     // params.enough ({ blocks, full, anyFull }, src/smelter.js): the trip also ends with some shares
     // open, once `blocks` ore blocks of any kind are dug, every share in `full` is done and one in
     // `anyFull` is. Blocks dug count over the whole task, a resumed one too.
@@ -203,7 +204,7 @@ class Collect extends Job {
       const open = shares?.filter(share => got(share) < share.count)
       const collected = shares
         ? progressAtStart + shares.reduce((sum, share) => sum + Math.min(got(share), share.count), 0)
-        : progressAtStart + countItems(bot, resource.drops) - itemsAtStart
+        : progressAtStart + countItems(bot.inventory.items(), resource.drops) - itemsAtStart
       this.task.progress = collected
       // "co robisz?" names each share: "węgiel 8 z 8, żelazo 0 z 16" (src/tasks/status.js)
       if (shares) this.task.shares = Object.keys(params.each).map((key, i) => ({ key, got: Math.min(got(shares[i]), shares[i].count), count: shares[i].count }))
@@ -238,8 +239,9 @@ class Collect extends Job {
       if (!block) {
         // in a plan, why the step isn't done goes to the repair: "zetnij 4 drewna" with no tree near
         // was rewritten twice into the same steps (Nov 4)
-        if (collected === 0) this.failed = `nie widzę w pobliżu: ${resource.label}`
-        return collected > 0 ? this.announce('collectedSome', collected) : say('nothingToCollect', resource.label)
+        return collected > 0
+          ? this.announce('collectedSome', collected)
+          : this.fail('nothingToCollect', `nie widzę w pobliżu: ${resource.label}`, resource.label)
       }
       if (enough) veinExtra++
 
@@ -251,8 +253,9 @@ class Collect extends Job {
         if (!reached) {
           failed.add(block.position.toString())
           if (++descentFails < DESCENT_FAILS) continue
-          if (collected === 0) this.failed = `nie mogę się dokopać do: ${resource.label}`
-          return collected > 0 ? this.announce('collectedSome', collected) : say('cantDigDown', resource.label)
+          return collected > 0
+            ? this.announce('collectedSome', collected)
+            : this.fail('cantDigDown', `nie mogę się dokopać do: ${resource.label}`, resource.label)
         }
         block = reached
       }
@@ -455,7 +458,7 @@ class Collect extends Job {
     } finally {
       nested.removeListeners()
       this.nested = null
-      if (!this.stopped) this.ctx.bot.pathfinder.setMovements(this.ctx.movements.mining)
+      if (!this.stopped) this.useMovements('mining') // the nested collect set them, and so would its end
     }
   }
 
@@ -514,9 +517,7 @@ class Collect extends Job {
 
   cleanUp () {
     this.removeListeners()
-    const { bot, movements } = this.ctx
-    movements.mining.allowedTargets = new Set()
-    bot.pathfinder.setMovements(movements.companion)
+    this.ctx.movements.mining.allowedTargets = new Set()
     this.ctx.collecting = null
   }
 
@@ -525,6 +526,7 @@ class Collect extends Job {
     this.stopped = true
     this.nested?.stop()
     this.ctx.bot.collectBlock.cancelTask().catch(() => {})
+    this.restoreMovements()
     this.cleanUp()
   }
 }
@@ -546,10 +548,6 @@ function withoutDone (registry, resource, shares, open) {
 
 function isFarBelow (bot, block, depth = FAR_BELOW) {
   return block.position.y < bot.entity.position.y - depth
-}
-
-function countItems (bot, names) {
-  return bot.inventory.items().filter(item => names.has(item.name)).reduce((sum, item) => sum + item.count, 0)
 }
 
 // Names of the tools that can harvest every block of the resource, or null when bare hands do
