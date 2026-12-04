@@ -3,7 +3,7 @@ const assert = require('node:assert')
 const { EventEmitter } = require('node:events')
 const { Vec3 } = require('vec3')
 const { Follow } = require('../src/behaviors/follow')
-const { PortalPairs } = require('../src/portalMemory')
+const { PortalPairs } = require('../src/memory/portalMemory')
 
 function fakeBot () {
   const bot = new EventEmitter()

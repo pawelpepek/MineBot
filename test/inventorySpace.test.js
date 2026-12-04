@@ -1,6 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert')
-const { dropPlan, isJunk, makeSpace, tierOf, TIER } = require('../src/inventorySpace')
+const { dropPlan, isJunk, makeSpace, tierOf, TIER } = require('../src/items/inventorySpace')
 const registry = require('prismarine-registry')('1.21.11')
 
 const item = (name, count = 1) => ({ name, count })

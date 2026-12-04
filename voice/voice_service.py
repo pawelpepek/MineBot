@@ -7,7 +7,7 @@ Runs on the PC with the player's microphone and speakers. Two listening modes (v
 Recognition (voice.recognizeOn):
   "here"  Whisper runs in this process
   "bot"   the audio goes to the bot's PC, where recognizer_service.py runs Whisper on the GPU
-Talks to the bot over ws://<voice.botHost>:<voice.port>/?token=<voice.token> (src/voiceLink.js):
+Talks to the bot over ws://<voice.botHost>:<voice.port>/?token=<voice.token> (src/net/voiceLink.js):
     → {"type": "utterance", "text", "mode"} or {"type": "audio", "pcm", "mode"}
     → {"type": "speechStarted"}, then the audio or {"type": "speechDropped"}: the recognizer keeps
       the GPU warm meanwhile (speech.py, Recognizer.start_warming)

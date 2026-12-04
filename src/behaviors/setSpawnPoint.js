@@ -1,4 +1,4 @@
-const { ownerEntity } = require('../world')
+const { ownerEntity } = require('../world/world')
 const { waitForMessage } = require('../chat')
 const { Job } = require('./job')
 

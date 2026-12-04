@@ -1,5 +1,5 @@
-const { botDimension } = require('../ownerLocator')
-const { describeContents } = require('../homeContents')
+const { botDimension } = require('../movement/ownerLocator')
+const { describeContents } = require('../memory/homeContents')
 const { ContainerJob } = require('./job')
 
 const HOME_RADIUS = 20

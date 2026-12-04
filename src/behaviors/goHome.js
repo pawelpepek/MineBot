@@ -1,5 +1,5 @@
 const { goals } = require('mineflayer-pathfinder')
-const { botDimension } = require('../ownerLocator')
+const { botDimension } = require('../movement/ownerLocator')
 const { Job, WALK_ATTEMPTS } = require('./job')
 
 const ARRIVE_DISTANCE = 2

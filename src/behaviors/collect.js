@@ -1,13 +1,13 @@
-const { resolveResource, resolveItems, resolveOreGroup } = require('../resources')
-const { makeSpace, tierOf, MIN_FREE_SLOTS } = require('../inventorySpace')
-const { botDimension } = require('../ownerLocator')
-const { choosePortal } = require('../portals')
-const { lightUp } = require('../torches')
+const { resolveResource, resolveItems, resolveOreGroup } = require('../world/resources')
+const { makeSpace, tierOf, MIN_FREE_SLOTS } = require('../items/inventorySpace')
+const { botDimension } = require('../movement/ownerLocator')
+const { choosePortal } = require('../movement/portals')
+const { lightUp } = require('../world/torches')
 const { nextTick } = require('../delay')
-const { walkFar } = require('../longWalk')
+const { walkFar } = require('../movement/longWalk')
 const { goals } = require('mineflayer-pathfinder')
 const { Job } = require('./job')
-const { PICKAXE_RESERVE, hasPickaxe, pickaxeUsesLeft } = require('../pickaxe')
+const { PICKAXE_RESERVE, hasPickaxe, pickaxeUsesLeft } = require('../items/pickaxe')
 const { collectGoal } = require('./collect/goal')
 const { TargetFinder, CLOSE_BELOW, IN_MINE_DEPTH } = require('./collect/targets')
 const { TargetWatch } = require('./collect/targetWatch')
@@ -186,7 +186,7 @@ class Collect extends Job {
 
   // The last pickaxe nearly worn out: mining stops while it can still dig the way back up to the
   // mine entrance, or to where the task began. A pickaxe that broke 60 blocks down left the bot shut
-  // in deepslate for two weeks (src/pickaxe.js).
+  // in deepslate for two weeks (src/items/pickaxe.js).
   async leaveBeforePickaxeBreaks (entrance, collected) {
     const { bot, say } = this.ctx
     if (collected === 0) this.failed = 'kilof prawie się zepsuł'
@@ -205,7 +205,7 @@ class Collect extends Job {
   // gives pathfinder 20 s, and a way through 120 blocks of rock takes far longer to find — every
   // block dug costs more than the distance promises, so A* spreads through the rock. So the bot digs
   // down towards it in stretches of DESCENT_LEG blocks, each found whole before a step is taken
-  // (src/longWalk.js): a staircase (straight down it never digs, src/movements.js), lit as it goes.
+  // (src/movement/longWalk.js): a staircase (straight down it never digs, src/movement/movements.js), lit as it goes.
   // Ore of the kind it passes on the way is mined first. Stuck on the way, pathfinder lets go and
   // the stretch fails (TargetWatch). → the block to mine, or null when a stretch has no way.
   descendTo (block, resource, finder) {
@@ -256,7 +256,7 @@ class Collect extends Job {
   }
 
   // A resource found only in another dimension (ancient debris in the Nether): through the nearest
-  // portal it went through before (src/portalMemory.js), or one in sight. → true once there.
+  // portal it went through before (src/memory/portalMemory.js), or one in sight. → true once there.
   async crossTo (resource) {
     const { bot, portals, say } = this.ctx
     const what = this.task.params.label ?? resource.label // "pradawne zgliszcza", as it was named

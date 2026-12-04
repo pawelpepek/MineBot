@@ -2,13 +2,13 @@ const { goals } = require('mineflayer-pathfinder')
 const { ContainerJob } = require('./job')
 const { CHESTS, stacksOf } = require('./surveyHome')
 const { withdrawFrom } = require('./takeFromChest')
-const { nearestHome } = require('../homeContents')
-const { botDimension } = require('../ownerLocator')
+const { nearestHome } = require('../memory/homeContents')
+const { botDimension } = require('../movement/ownerLocator')
 const { ACTIONS } = require('../actions')
 const { sleep } = require('../delay')
-const { RESOURCES } = require('../resources')
-const { SLOTS, ORE_SLOTS, ITEMS_PER_COAL, smelterChests, coalNeeded, tripFor } = require('../smelter')
-const { countItems } = require('../inventory')
+const { RESOURCES } = require('../world/resources')
+const { SLOTS, ORE_SLOTS, ITEMS_PER_COAL, smelterChests, coalNeeded, tripFor } = require('../items/smelter')
+const { countItems } = require('../items/inventory')
 
 const MAX_ORE = 256 // taken from the home's chests in one go: four stacks
 const RECHECK_MS = 120000 // nothing short: it looks again after this (16 ores take a blast furnace 80 s)
@@ -18,7 +18,7 @@ const KEEP_COAL = 4 // kept for torches (one coal and a stick make four)
 
 // "Obsługuj hutę": puts the raw iron, copper and gold it has (and ore blocks) into the smelter's
 // chest for each, and as much coal into the coal chest as the ores waiting there need
-// (src/smelter.js). What it doesn't carry it first takes from the chests of the home it is near — it
+// (src/items/smelter.js). What it doesn't carry it first takes from the chests of the home it is near — it
 // puts its ores into its own chest on coming home — never from the smelter's chests. Still short, it
 // digs what is missing and serves again (tripFor; params.trip: back from a trip, params.dry: how
 // many trips in a row brought nothing); with nothing short it looks again later (params.waitMs). It
@@ -59,7 +59,7 @@ class ServeSmelter extends ContainerJob {
     let fuel = null // what is in the coal chest after filling it
     if (chests.fuel) {
       // what the waiting ores need, and the rest of its coal as a store for the next ones — but for a
-      // few, which make its torches (src/torches.js), unless the furnaces need those too
+      // few, which make its torches (src/world/torches.js), unless the furnaces need those too
       const carried = countItems(bot.inventory.items(), SLOTS.fuel.inputs)
       const filled = await this.fill('fuel', chests.fuel.position, inside => Math.max(coalNeeded(ores, inside), carried - KEEP_COAL))
       if (this.stopped) return

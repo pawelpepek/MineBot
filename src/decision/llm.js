@@ -1,4 +1,4 @@
-const { postJson } = require('../httpJson')
+const { postJson } = require('../net/httpJson')
 
 const NUM_CTX = 4096
 const MAX_REPLY_LENGTH = 200 // one chat line, with room to spare under the 256-character limit

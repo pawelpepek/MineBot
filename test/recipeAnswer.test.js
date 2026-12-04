@@ -5,10 +5,10 @@ const { Vec3 } = require('vec3')
 const registry = require('minecraft-data')('1.21.11')
 const { TaskManager } = require('../src/tasks/taskManager')
 const { readAnswer } = require('../src/decision/llmFallback')
-const { ItemNames, useItemNames } = require('../src/itemNames')
+const { ItemNames, useItemNames } = require('../src/items/itemNames')
 const { parseCommand } = require('../src/commands/chatParser')
 const { describeRecipe } = require('../src/behaviors/info')
-const { recipeParts } = require('../src/recipes')
+const { recipeParts } = require('../src/items/recipes')
 const { ACTIONS } = require('../src/actions')
 
 // A few names as the Polish game has them (pl_pl.json), and every wooden slab as "… płyta".

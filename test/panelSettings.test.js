@@ -3,7 +3,7 @@ const assert = require('node:assert')
 const fs = require('fs')
 const path = require('path')
 const { machineOf, withTopology, applyChanges, settingsOf, relevantConfig, formatConfig } = require('../scripts/panelSettings')
-const { applyTopology } = require('../src/topology')
+const { applyTopology } = require('../src/net/topology')
 
 const raw = {
   machines: { pc1: { name: 'Komputer 1', host: '192.168.1.20' }, pc2: { name: 'Komputer 2', host: '192.168.1.21' } },

@@ -2,7 +2,7 @@ const test = require('node:test')
 const assert = require('node:assert')
 const { EventEmitter } = require('node:events')
 const { Vec3 } = require('vec3')
-const { attachHotFloor } = require('../src/hotFloor')
+const { attachHotFloor } = require('../src/movement/hotFloor')
 
 // A bot on a floor at y 37: magma under x 0 only, netherrack elsewhere.
 function fakeBot () {

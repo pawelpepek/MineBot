@@ -2,7 +2,7 @@ const test = require('node:test')
 const assert = require('node:assert')
 const { Vec3 } = require('vec3')
 const { goals } = require('mineflayer-pathfinder')
-const { walkFar, LEG_NODES } = require('../src/longWalk')
+const { walkFar, LEG_NODES } = require('../src/movement/longWalk')
 
 // A pathfinder whose search takes `slices` slices (partial first, as pathfinder answers), then gives
 // `path`; goto records each leg's goal.

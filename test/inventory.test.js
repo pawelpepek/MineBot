@@ -1,6 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert')
-const { itemsToGive, summarize, polishPlural } = require('../src/inventory')
+const { itemsToGive, summarize, polishPlural } = require('../src/items/inventory')
 const { ReportInventory } = require('../src/behaviors/reportInventory')
 const registry = require('prismarine-registry')('1.21.11')
 
@@ -102,7 +102,7 @@ function plainText (command) {
   return parts.map(part => (typeof part === 'string' ? part : part.text)).join('')
 }
 
-const { surplusFood } = require('../src/inventory')
+const { surplusFood } = require('../src/items/inventory')
 const { Give } = require('../src/behaviors/give')
 
 test('"daj mi wszystko": food above 16 goes, all kinds together, the most filling stays', () => {

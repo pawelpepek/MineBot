@@ -3,7 +3,7 @@ const assert = require('node:assert')
 const { Vec3 } = require('vec3')
 const AStar = require('mineflayer-pathfinder/lib/astar')
 const Move = require('mineflayer-pathfinder/lib/move')
-const { MiningMovements, CompanionMovements } = require('../src/movements')
+const { MiningMovements, CompanionMovements } = require('../src/movement/movements')
 const { Escape, GoalOpenSky, GoalOpenSpot } = require('../src/behaviors/escape')
 
 const VERSION = '1.21.11'
@@ -66,7 +66,7 @@ test('dig up: from a pocket in the rock, the way goes up until the head is under
 test('under the house: no way up while walking, but escaping digs home ground too', () => {
   // Dec 4: Follow led the bot up an old tunnel under the house into a dead end; the dig-up rung
   // kept to home ground's no-dig rule and found no way (logs/stuck.log)
-  const { HomeGround } = require('../src/homeGround')
+  const { HomeGround } = require('../src/movement/homeGround')
   const bot = pocketBot()
   bot.game.dimension = 'minecraft:overworld'
   const places = { all: () => [{ name: 'home', position: new Vec3(10, 64, 10), dimension: 'overworld' }] }

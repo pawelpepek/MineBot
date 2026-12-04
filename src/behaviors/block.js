@@ -1,5 +1,5 @@
-const { distanceTo } = require('../world')
-const { serialized, shieldOf } = require('../equipment')
+const { distanceTo } = require('../world/world')
+const { serialized, shieldOf } = require('../items/equipment')
 const { Behavior } = require('./behavior')
 
 const RELEASE_RADIUS = 10 // the creeper walked off past where it counts (8): the shield goes down

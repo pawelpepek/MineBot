@@ -1,7 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert')
 const { Vec3 } = require('vec3')
-const { pickaxeUsesLeft, shutInWithoutPickaxe, hasPickaxe } = require('../src/pickaxe')
+const { pickaxeUsesLeft, shutInWithoutPickaxe, hasPickaxe } = require('../src/items/pickaxe')
 
 function bot (items, skyLight = 0) {
   return {

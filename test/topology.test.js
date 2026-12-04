@@ -1,6 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert')
-const { topologyErrors, applyTopology, servicesFor, machinesInUse, listensOnLan, findMachine } = require('../src/topology')
+const { topologyErrors, applyTopology, servicesFor, machinesInUse, listensOnLan, findMachine } = require('../src/net/topology')
 
 function setup (roles, extra = {}) {
   return {

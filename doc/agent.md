@@ -170,7 +170,7 @@ the LLM writes every plan.
   (give, equip) leave the plan running; every other command, "stój" and death put it aside. After the
   player's own command finishes, a plan put aside is mentioned once. "co robisz?" starts with
   "Plan 1, żelazny kilof, krok 3 z 8."
-- **What is in the home** (`src/homeContents.js`, `src/behaviors/surveyHome.js`; asked for by the maintainer, Nov 9): on "tu jest dom" and on
+- **What is in the home** (`src/memory/homeContents.js`, `src/behaviors/surveyHome.js`; asked for by the maintainer, Nov 9): on "tu jest dom" and on
   every return home the bot looks through the home (20 blocks round it): furnaces and the fuel in them, crafting tables, what lies in the
   chests; `data/homes.json`, git-ignored. Near a home (64 blocks) the planner is told all that and told to count on it; a `zrób piec` or
   `zrób stół` on the way is skipped by code unless it is the goal. Smelt and Craft walk to the home's furnace or table when none is within

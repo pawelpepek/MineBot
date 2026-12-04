@@ -1,4 +1,4 @@
-const world = require('../world')
+const world = require('../world/world')
 const { LOW_HEALTH } = require('./selector')
 
 const CREEPER_RADIUS = 8 // a creeper this close sends the bot away; it blows up at 3 and hurts up to ~6

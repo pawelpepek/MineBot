@@ -2,7 +2,7 @@ const test = require('node:test')
 const assert = require('node:assert')
 const { EventEmitter } = require('node:events')
 const { Vec3 } = require('vec3')
-const { PortalPairs, attachPortalMemory } = require('../src/portalMemory')
+const { PortalPairs, attachPortalMemory } = require('../src/memory/portalMemory')
 
 const end = (dimension, x, y, z) => ({ dimension, position: new Vec3(x, y, z) })
 
@@ -90,7 +90,7 @@ test('with a target on the far side, the portal with the shortest walk in all wi
 })
 
 test('choosePortal: a remembered portal first, one in sight first when following the owner', () => {
-  const { choosePortal } = require('../src/portals')
+  const { choosePortal } = require('../src/movement/portals')
   const pairs = new PortalPairs(null)
   pairs.add(end('overworld', 300, 64, 0), end('the_nether', 37, 64, 0))
   const inSight = new Vec3(5, 64, 0)

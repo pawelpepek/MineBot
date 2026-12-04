@@ -1,10 +1,10 @@
 const { ACTIONS } = require('../actions')
-const { RESOURCES } = require('../resources')
+const { RESOURCES } = require('../world/resources')
 const { holds, countOf } = require('./conditions')
 const { describeForPlanning, repairNote } = require('./planner')
 const { normalize } = require('../commands/normalize')
-const { nearestHome } = require('../homeContents')
-const { WORN_SLOTS, OFF_HAND_SLOT } = require('../equipment')
+const { nearestHome } = require('../memory/homeContents')
+const { WORN_SLOTS, OFF_HAND_SLOT } = require('../items/equipment')
 
 const MAX_ATTEMPTS = 2 // a step that ran twice without its condition holding fails (or is repaired)
 const MAX_REPAIRS = 2 // the LLM rewrites the rest of a plan at most this often

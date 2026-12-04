@@ -1,4 +1,4 @@
-const world = require('../world')
+const world = require('../world/world')
 const { SAFE_DISTANCE } = require('../behaviors/flee')
 
 const MEMORY_MS = 10000 // a mob that hurt the bot this recently still counts

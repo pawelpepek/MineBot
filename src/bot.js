@@ -6,39 +6,39 @@ const { RuleDecider } = require('./decision/ruleDecider')
 const { BasalDecider } = require('./decision/basalDecider')
 const { LlmFallback, describeState } = require('./decision/llmFallback')
 const { Dialogue } = require('./decision/dialogue')
-const { attachDigLog } = require('./digLog')
-const { attachDigTime } = require('./digTime')
+const { attachDigLog } = require('./logging/digLog')
+const { attachDigTime } = require('./world/digTime')
 const { SituationShadow } = require('./decision/situationShadow')
 const { TaskManager } = require('./tasks/taskManager')
 const { CommandPipeline } = require('./commands/commandPipeline')
-const { isLocatorReply } = require('./ownerLocator')
+const { isLocatorReply } = require('./movement/ownerLocator')
 const { ACTIONS } = require('./actions')
 const collectBlock = require('mineflayer-collectblock').plugin
-const { CompanionMovements, MiningMovements, FleeMovements } = require('./movements')
-const { fixPickaxeMaterials } = require('./blockData')
-const { attachDoorHandler } = require('./doors')
-const { attachWaterHandler } = require('./water')
-const { attachHotFloor } = require('./hotFloor')
-const { attachDoorUnstick } = require('./doorUnstick')
-const { attachStuckWatch } = require('./stuckWatch')
-const { equipBestArmor } = require('./equipment')
-const { makeSpace, tierOf, TIER } = require('./inventorySpace')
-const { recordDeath, DeathSpots } = require('./deathSpot')
-const { attachHazardLog } = require('./hazardLog')
-const { loadLang } = require('./minecraftLang')
-const { Places } = require('./places')
-const { PortalPairs, attachPortalMemory } = require('./portalMemory')
-const { HomeContents } = require('./homeContents')
-const { HomeGround } = require('./homeGround')
-const { LootMemory } = require('./lootMemory')
-const { ItemNames, useItemNames, itemNames } = require('./itemNames')
+const { CompanionMovements, MiningMovements, FleeMovements } = require('./movement/movements')
+const { fixPickaxeMaterials } = require('./world/blockData')
+const { attachDoorHandler } = require('./movement/doors')
+const { attachWaterHandler } = require('./movement/water')
+const { attachHotFloor } = require('./movement/hotFloor')
+const { attachDoorUnstick } = require('./movement/doorUnstick')
+const { attachStuckWatch } = require('./movement/stuckWatch')
+const { equipBestArmor } = require('./items/equipment')
+const { makeSpace, tierOf, TIER } = require('./items/inventorySpace')
+const { recordDeath, DeathSpots } = require('./memory/deathSpot')
+const { attachHazardLog } = require('./logging/hazardLog')
+const { loadLang } = require('./world/minecraftLang')
+const { Places } = require('./memory/places')
+const { PortalPairs, attachPortalMemory } = require('./memory/portalMemory')
+const { HomeContents } = require('./memory/homeContents')
+const { HomeGround } = require('./movement/homeGround')
+const { LootMemory } = require('./memory/lootMemory')
+const { ItemNames, useItemNames, itemNames } = require('./items/itemNames')
 const { PlanStore } = require('./plans/planStore')
 const { Planner, stepDoable, huntProblem } = require('./plans/planner')
 
 const PICKUP_SETTLE_MS = 500
 const PATH_THINK_MS = 20000 // pathfinder's default is 5000
 const GIFT_RADIUS = 8 // a gift is handed over close by; a throw further off is not meant for the bot
-const { ownerEntity, isThrownBy, distanceTo } = require('./world')
+const { ownerEntity, isThrownBy, distanceTo } = require('./world/world')
 
 const places = new Places() // shared by reconnects: "tu jest kopalnia" survives them and restarts
 const portals = new PortalPairs() // the same: nether portals it went through, both ends
@@ -48,7 +48,7 @@ const lootMemory = new LootMemory() // the same: chests it looked into on its tr
 const plans = new PlanStore() // the same: plans of several steps, in data/plans/
 const dialogue = new Dialogue() // the same: the last few minutes of talk with the player, for the LLM
 
-// voice: the link to the voice service (src/voiceLink.js), or null when running without voice.
+// voice: the link to the voice service (src/net/voiceLink.js), or null when running without voice.
 function createBot (config, voice = null) {
   const bot = mineflayer.createBot({
     host: config.server.host,
@@ -104,14 +104,14 @@ function createBot (config, voice = null) {
   bot.on('spawn', () => {
     if (firstSpawn) {
       firstSpawn = false
-      if (!itemNames()) { // the game's Polish item names, downloaded once (src/minecraftLang.js)
+      if (!itemNames()) { // the game's Polish item names, downloaded once (src/world/minecraftLang.js)
         loadLang(bot.version).then(lang => {
           if (!lang) return
           useItemNames(new ItemNames(bot.registry, lang))
           console.log(`Item names: ${itemNames().entries.length} in Polish`)
         })
       }
-      fixPickaxeMaterials(bot.registry) // ores were dug at bare-hand speed (src/blockData.js)
+      fixPickaxeMaterials(bot.registry) // ores were dug at bare-hand speed (src/world/blockData.js)
       movements.companion = new CompanionMovements(bot)
       movements.mining = new MiningMovements(bot)
       movements.flee = new FleeMovements(bot)
@@ -174,7 +174,7 @@ function createBot (config, voice = null) {
 
   // Armor and a shield it picks up go on straight away, if they beat what it wears.
   // The inventory slot is updated a moment after the pickup, hence the delay.
-  // When the inventory is nearly full, the least valuable stacks go (src/inventorySpace.js) —
+  // When the inventory is nearly full, the least valuable stacks go (src/items/inventorySpace.js) —
   // never what a running Collect is gathering (ctx.collecting).
   bot.on('playerCollect', (collector, collected) => {
     if (collector !== bot.entity) return

@@ -1,12 +1,12 @@
-const world = require('../world')
+const world = require('../world/world')
 const { pickThreat, THREAT_RADIUS_BOT, GUARD_RADIUS } = require('./selector')
 const { SAFE_DISTANCE } = require('../behaviors/flee')
 const { CREEPER_RADIUS } = require('./creeperAvoidance')
-const { combatGear, shieldOf } = require('../equipment')
+const { combatGear, shieldOf } = require('../items/equipment')
 
 const THREAT_RADIUS_OWNER = 10
 const THREAT_CLOSE = 4
-const UNSEEN_RADIUS = 4 // behind blocks, a mob counts only this close (src/world.js inSight)
+const UNSEEN_RADIUS = 4 // behind blocks, a mob counts only this close (src/world/world.js inSight)
 
 // What the rules see of the world: the bot's health and gear, and the mobs that count — near enough,
 // in sight, not shut out by a closed house — as the parts of selectBehavior's state that come from
@@ -14,7 +14,7 @@ const UNSEEN_RADIUS = 4 // behind blocks, a mob counts only this close (src/worl
 // progress) is the task manager's; sense() is told what the running reflex is about.
 // creepers: the creeper avoidance (src/tasks/creeperAvoidance.js) — each creeper's radius;
 // attackers: mobs that hurt the bot lately from further off (src/tasks/attackers.js);
-// shelter: a closed home the bot or the owner is shut in (src/shelter.js).
+// shelter: a closed home the bot or the owner is shut in (src/world/shelter.js).
 class Perception {
   constructor (ctx, { creepers, attackers, shelter }) {
     this.ctx = ctx

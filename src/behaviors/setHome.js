@@ -1,4 +1,4 @@
-const { ownerPlace } = require('../ownerLocator')
+const { ownerPlace } = require('../movement/ownerLocator')
 const { Job } = require('./job')
 const { homeKey } = require('./goHome')
 const { SurveyHome } = require('./surveyHome')

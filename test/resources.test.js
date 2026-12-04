@@ -1,7 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert')
 const { parseCommand } = require('../src/commands/chatParser')
-const { resolveResource, isNaturalTerrain } = require('../src/resources')
+const { resolveResource, isNaturalTerrain } = require('../src/world/resources')
 const { ACTIONS } = require('../src/actions')
 const registry = require('prismarine-registry')('1.21.11')
 
@@ -101,7 +101,7 @@ test('"szukaj" collects, and ores can be asked for all at once', () => {
 })
 
 test('valuable ores are all but coal and copper', () => {
-  const { ORE_GROUPS, resolveOreGroup } = require('../src/resources')
+  const { ORE_GROUPS, resolveOreGroup } = require('../src/world/resources')
   assert.deepStrictEqual(ORE_GROUPS.valuable.keys.filter(k => k === 'coal' || k === 'copper'), [])
   const valuable = resolveOreGroup(registry, 'valuable')
   assert.ok(valuable.drops.has('diamond') && valuable.drops.has('raw_iron') && !valuable.drops.has('coal'))
@@ -109,7 +109,7 @@ test('valuable ores are all but coal and copper', () => {
 })
 
 test('ores that lie deep say how deep; iron and coal lie within reach of the surface', () => {
-  const { resolveOreGroup, resolveItems } = require('../src/resources')
+  const { resolveOreGroup, resolveItems } = require('../src/world/resources')
   assert.strictEqual(resolveResource(registry, 'diamond').richY, -58)
   assert.strictEqual(resolveResource(registry, 'iron').richY, undefined)
   assert.strictEqual(resolveOreGroup(registry, 'valuable').richY, -58, 'as deep as its deepest ore')

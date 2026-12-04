@@ -1,6 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert')
-const { parseReply, isLocatorReply } = require('../src/ownerLocator')
+const { parseReply, isLocatorReply } = require('../src/movement/ownerLocator')
 
 test('parses the position reply', () => {
   const reply = parseReply('Owner has the following entity data: [-120.5d, 64.0d, 33.25d]', 'Owner')

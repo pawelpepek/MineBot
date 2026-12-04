@@ -1,20 +1,20 @@
 const { Job } = require('./job')
-const { ownerEntity, isEdible } = require('../world')
-const { resolveResource } = require('../resources')
-const { itemsToGive, surplusFood, summarize } = require('../inventory')
-const { categoryOf } = require('../itemCategories')
+const { ownerEntity, isEdible } = require('../world/world')
+const { resolveResource } = require('../world/resources')
+const { itemsToGive, surplusFood, summarize } = require('../items/inventory')
+const { categoryOf } = require('../items/itemCategories')
 
 const HAND_OVER_DISTANCE = 2
 
 // Walks up to the owner and throws them the items of a resource or the items named — or, with nothing named
 // ("daj mi wszystko"), everything except what it keeps: armor, shield, weapons, tools and 16 pieces
-// of food (src/inventory.js). What it wears isn't in the inventory list, so it's never given either.
+// of food (src/items/inventory.js). What it wears isn't in the inventory list, so it's never given either.
 class Give extends Job {
   async run () {
     const { bot, owner, say } = this.ctx
     const { resource, items: named, label, category } = this.params
     const wanted = named
-      ? new Set(named) // "daj mi pochodnie": items by their names in the game (src/itemNames.js)
+      ? new Set(named) // "daj mi pochodnie": items by their names in the game (src/items/itemNames.js)
       : resource ? resolveResource(bot.registry, resource).drops : null
     const items = category // "daj mi rudy": the valuables, as "jakie masz rudy?" lists them
       ? bot.inventory.items().filter(item => categoryOf(item.name, bot.registry) === category)

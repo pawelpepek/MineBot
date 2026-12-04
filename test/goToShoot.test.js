@@ -2,7 +2,7 @@ const test = require('node:test')
 const assert = require('node:assert')
 const { Vec3 } = require('vec3')
 const { GoTo, viewDirection } = require('../src/behaviors/goTo')
-const { bowPitch } = require('../src/archery')
+const { bowPitch } = require('../src/items/archery')
 
 test('a view direction: yaw 0 faces north (−z), pitch up is positive', () => {
   const north = viewDirection(0, 0)

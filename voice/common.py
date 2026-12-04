@@ -48,7 +48,7 @@ def enable_cuda_dlls():
 
 
 def load_voice_config():
-    # `npm run play` passes the config with the settings derived from "roles" for this PC (src/topology.js).
+    # `npm run play` passes the config with the settings derived from "roles" for this PC (src/net/topology.js).
     passed = os.environ.get("MINEBOT_CONFIG")
     path = REPO_DIR / "config.json"
     if passed:

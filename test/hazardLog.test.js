@@ -5,7 +5,7 @@ const os = require('os')
 const path = require('path')
 const { EventEmitter } = require('node:events')
 const { Vec3 } = require('vec3')
-const { attachHazardLog, isDeathMessage } = require('../src/hazardLog')
+const { attachHazardLog, isDeathMessage } = require('../src/logging/hazardLog')
 
 function fakeBot () {
   const bot = new EventEmitter()

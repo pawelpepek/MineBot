@@ -2,7 +2,7 @@
 // For now only in shadow mode (src/decision/situationShadow.js): Basal's pick is logged next to what
 // the rules did, nothing acts on it. Pure, so the wording can be tested and tuned without a server.
 
-const { polishPlural } = require('../inventory')
+const { polishPlural } = require('../items/inventory')
 const { KINDS } = require('../tasks/selector')
 
 const QUESTION = 'Co bot powinien teraz zrobić, żeby przeżyć i chronić gracza?'

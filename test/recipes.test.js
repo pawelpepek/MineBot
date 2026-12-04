@@ -2,7 +2,7 @@ const test = require('node:test')
 const assert = require('node:assert')
 const { Vec3 } = require('vec3')
 const registry = require('minecraft-data')('1.21.11')
-const { planCraft, chooseCraft, inventoryCounts } = require('../src/recipes')
+const { planCraft, chooseCraft, inventoryCounts } = require('../src/items/recipes')
 const { Craft, describeMissing } = require('../src/behaviors/craft')
 
 const inventory = items => new Map(Object.entries(items))

@@ -1,4 +1,4 @@
-// Installs what the services on this PC need (src/topology.js decides which): Node packages, the
+// Installs what the services on this PC need (src/net/topology.js decides which): Node packages, the
 // Python environments for voice and Basal, Ollama, the Minecraft server. Every step checks first and
 // remembers what it installed, so a repeated run takes seconds. Used by scripts/play.js for this PC
 // and by scripts/agent.js for another one.

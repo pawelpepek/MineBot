@@ -1,7 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert')
 const { Vec3 } = require('vec3')
-const { HomeGround, NO_DIG_RADIUS } = require('../src/homeGround')
+const { HomeGround, NO_DIG_RADIUS } = require('../src/movement/homeGround')
 
 test('home ground: round any home, at any depth; not by a mine, not in another dimension', () => {
   const bot = { game: { dimension: 'minecraft:overworld' } }

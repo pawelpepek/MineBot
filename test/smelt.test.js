@@ -2,7 +2,7 @@ const test = require('node:test')
 const assert = require('node:assert')
 const { EventEmitter } = require('node:events')
 const { Vec3 } = require('vec3')
-const { inputsFor, chooseFuel } = require('../src/smelting')
+const { inputsFor, chooseFuel } = require('../src/items/smelting')
 const { Smelt } = require('../src/behaviors/smelt')
 const registry = require('prismarine-registry')('1.21.11')
 

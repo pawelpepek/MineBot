@@ -1,16 +1,16 @@
-const { ownerPlace } = require('../ownerLocator')
+const { ownerPlace } = require('../movement/ownerLocator')
 const { Job } = require('./job')
 const { containerIds, CHEST_REACH } = require('./setChest')
 const { CHESTS } = require('./surveyHome')
 const { lookedAt } = require('./goTo')
-const { ownerEntity } = require('../world')
-const { SLOTS, placeKey } = require('../smelter')
+const { ownerEntity } = require('../world/world')
+const { SLOTS, placeKey } = require('../items/smelter')
 
 const LOOK_REACH = 6 // a chest the owner looks at further off is not the one they stand at
 
 // "To skrzynia na żelazo" (na miedź, na złoto, na węgiel): the chest the owner looks at (or else the
 // one nearest where they stand) becomes that
-// chest of the metal smelter (src/smelter.js), kept across restarts. "Zapomnij skrzynię na węgiel"
+// chest of the metal smelter (src/items/smelter.js), kept across restarts. "Zapomnij skrzynię na węgiel"
 // forgets one, "zapomnij hutę" all of them. params: { slot, clear }.
 class SetSmelter extends Job {
   async run () {

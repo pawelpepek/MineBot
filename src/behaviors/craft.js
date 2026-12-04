@@ -1,7 +1,7 @@
 const { Vec3 } = require('vec3')
-const { chooseCraft, mostCraftable, inventoryCounts } = require('../recipes')
-const { polishName } = require('../itemNames')
-const { nearestHome } = require('../homeContents')
+const { chooseCraft, mostCraftable, inventoryCounts } = require('../items/recipes')
+const { polishName } = require('../items/itemNames')
+const { nearestHome } = require('../memory/homeContents')
 const { Job } = require('./job')
 
 const TABLE_SEARCH = 32
@@ -9,7 +9,7 @@ const BATCH = 8 // crafts in one go at the table: see craftStep
 // Around the bot, nearest first: where a crafting table may go.
 const TABLE_SPOTS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1], [2, 0], [-2, 0], [0, 2], [0, -2]]
 
-// "Zrób pochodnie", "zrób kilof": crafts the item and everything on the way (src/recipes.js —
+// "Zrób pochodnie", "zrób kilof": crafts the item and everything on the way (src/items/recipes.js —
 // logs → planks → sticks → pickaxe) from what the bot carries. What it lacks it names instead of
 // starting. Recipes bigger than 2×2 need a crafting table: the nearest within 32 blocks, the one in
 // the home it is near, or one it makes and puts down next to itself (and leaves there, as a player would).
@@ -95,7 +95,7 @@ class Craft extends Job {
   }
 }
 
-// One step of a plan (src/recipes.js); table is null for 2×2 recipes. In batches: mineflayer's clicks
+// One step of a plan (src/items/recipes.js); table is null for 2×2 recipes. In batches: mineflayer's clicks
 // aren't confirmed by the server and it re-reads the window only when a craft ends, so a long run
 // works from a guess ("zrób chleby" from 165 wheat: "missing ingredient", Nov 9).
 async function craftStep (bot, step, table) {

@@ -401,7 +401,7 @@ death: the deaths are a matter of how the bot flees, not when.
 
 ## 8. Reading the count of a collect command
 
-Could Basal read "how many" better than `parseCount()` (`src/resources.js`), especially the counts
+Could Basal read "how many" better than `parseCount()` (`src/world/resources.js`), especially the counts
 Whisper garbles? 99 utterances (31.10): 67 collect commands from `logs/commands.jsonl` labelled by
 hand (58 with a count, 7 of them garbled "-naście" the parser misses: "przezwaście", "przez nasie",
 "przez gnaście", "przesnaście", "przesnaść", "przez nasz śelazo"), plus 32 written ones covering

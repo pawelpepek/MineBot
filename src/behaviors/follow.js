@@ -1,9 +1,9 @@
 const { goals } = require('mineflayer-pathfinder')
-const { ownerEntity } = require('../world')
-const { locateOwner, botDimension } = require('../ownerLocator')
+const { ownerEntity } = require('../world/world')
+const { locateOwner, botDimension } = require('../movement/ownerLocator')
 const { PortalFollow } = require('./portalFollow')
-const { walkFar } = require('../longWalk')
-const { shutInWithoutPickaxe } = require('../pickaxe')
+const { walkFar } = require('../movement/longWalk')
+const { shutInWithoutPickaxe } = require('../items/pickaxe')
 const { Behavior } = require('./behavior')
 
 const FOLLOW_DISTANCE = 2
@@ -125,7 +125,7 @@ class Follow extends Behavior {
   // Where the server says the owner is, in the same world. It used to set a new goal on every locate
   // (5 s), which threw the path away and aborted any dig: 60 blocks down in its own mine the way up
   // took longer than that to find, and the bot stood digging and stopping for minutes (Nov 22). Now a
-  // walk is planned once — the whole way first (src/longWalk.js) when the spot is loaded, else
+  // walk is planned once — the whole way first (src/movement/longWalk.js) when the spot is loaded, else
   // pathfinder walks the best it can see — and only replaced when the owner moves REPLAN_DISTANCE away.
   walkToOwner (position) {
     const { bot } = this.ctx

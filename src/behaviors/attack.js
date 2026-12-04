@@ -1,7 +1,7 @@
 const { goals } = require('mineflayer-pathfinder')
-const world = require('../world')
-const { equipBestWeapon } = require('../equipment')
-const { rangedWeapon } = require('../archery')
+const world = require('../world/world')
+const { equipBestWeapon } = require('../items/equipment')
+const { rangedWeapon } = require('../items/archery')
 const { RangedFallback } = require('./rangedFallback')
 const { Behavior } = require('./behavior')
 

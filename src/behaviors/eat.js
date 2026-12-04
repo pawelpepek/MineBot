@@ -1,4 +1,4 @@
-const { bestFood } = require('../world')
+const { bestFood } = require('../world/world')
 const { Job } = require('./job')
 
 // Stops, eats the best food in the inventory once, then finishes.

@@ -1,8 +1,8 @@
 const { goals } = require('mineflayer-pathfinder')
-const { isDroppedItem } = require('../world')
-const { botDimension } = require('../ownerLocator')
-const { portalJoins, choosePortal } = require('../portals')
-const { isSubmerged } = require('../water')
+const { isDroppedItem } = require('../world/world')
+const { botDimension } = require('../movement/ownerLocator')
+const { portalJoins, choosePortal } = require('../movement/portals')
+const { isSubmerged } = require('../movement/water')
 const { Job, WALK_ATTEMPTS } = require('./job')
 const { sleep } = require('../delay')
 
@@ -14,7 +14,7 @@ const TOTAL_TIMEOUT_MS = 120000
 const POLL_MS = 200
 
 // "Wróć po rzeczy": walks back to where it died (every spot it remembers, newest first,
-// src/deathSpot.js) and picks up the items lying around there, nearest first, following each one
+// src/memory/deathSpot.js) and picks up the items lying around there, nearest first, following each one
 // while it drifts (in water they float up to the surface and flow away). Picked-up armor goes back
 // on by itself (the pickup hook in src/bot.js).
 // Never into a flooded cave: items with no air above them are left, and an item it runs out of air
@@ -23,7 +23,7 @@ const POLL_MS = 200
 // pause, not a failure. In game every flee made it say "Nie mogę dojść…", then "Idę po swoje
 // rzeczy" again, a dozen times in two minutes (Oct 31). Spots done and items picked live on the task.
 // A death in the other dimension (overworld ↔ Nether) is reached through a nether portal: the
-// remembered one with the shortest walk in all (src/portalMemory.js), else one in sight. On Nov 20
+// remembered one with the shortest walk in all (src/memory/portalMemory.js), else one in sight. On Nov 20
 // it died in the Nether right after crossing a portal it remembered, and said "tam nie dojdę".
 class RecoverItems extends Job {
   constructor (ctx) {

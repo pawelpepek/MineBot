@@ -1,6 +1,6 @@
 const messages = require('./messages')
-const { categoryOf } = require('./itemCategories')
-const { polishName } = require('./itemNames')
+const { categoryOf } = require('./items/itemCategories')
+const { polishName } = require('./items/itemNames')
 
 const REPEAT_MS = 5000
 const CHAT_LIMIT = 256

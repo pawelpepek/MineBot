@@ -10,7 +10,7 @@ const { SetHome } = require('../src/behaviors/setHome')
 const { GoHome } = require('../src/behaviors/goHome')
 const { LeadHome } = require('../src/behaviors/leadHome')
 const { TaskManager } = require('../src/tasks/taskManager')
-const { Places } = require('../src/places')
+const { Places } = require('../src/memory/places')
 const { parseCommand, paramsFor } = require('../src/commands/chatParser')
 const { ACTIONS } = require('../src/actions')
 

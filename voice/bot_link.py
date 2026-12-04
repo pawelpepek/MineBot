@@ -1,6 +1,6 @@
-"""The connection to the bot (src/voiceLink.js) for the voice service and the recognizer.
+"""The connection to the bot (src/net/voiceLink.js) for the voice service and the recognizer.
 
-With voice.token set, both sides prove they know it before anything else, as src/handshake.js does;
+With voice.token set, both sides prove they know it before anything else, as src/net/handshake.js does;
 the token itself never crosses the network:
   1. connect with ?nonce=<ours>
   2. the bot sends {"type": "challenge", "nonce": <its>, "proof": HMAC(token, "bot|<ours>|<its>")}

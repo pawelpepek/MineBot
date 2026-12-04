@@ -4,7 +4,7 @@ const fs = require('fs')
 const os = require('os')
 const path = require('path')
 const { Vec3 } = require('vec3')
-const { StuckWatch, STALLED_MS, RUNGS } = require('../src/stuckWatch')
+const { StuckWatch, STALLED_MS, RUNGS } = require('../src/movement/stuckWatch')
 
 // A goal at `goalAt`, reached within 2 blocks; the bot at (0, -55, 0) under rock (no sky light).
 function watched ({ items = [{ name: 'iron_pickaxe', maxDurability: 250, durabilityUsed: 0 }], goalAt = new Vec3(0, 60, 0), skyLight = 0 } = {}) {

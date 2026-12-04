@@ -1,4 +1,4 @@
-const { rangedWeapon, shootOnce } = require('../archery')
+const { rangedWeapon, shootOnce } = require('../items/archery')
 
 const MELEE_REACH = 3.5 // mineflayer-pvp swings at a mob this close
 const STUCK_MS = 3000 // this long without getting closer: the bot won't get to the mob soon

@@ -36,7 +36,7 @@ function reactToThreat (state) {
 
 // state: {
 //   health, food, hasFood,
-//   armed,         // has a sword or axe (src/equipment.js combatGear)
+//   armed,         // has a sword or axe (src/items/equipment.js combatGear)
 //   armor,         // armor points it wears
 //   danger,        // entity to flee from no matter what (warden, creeper), or null
 //   canBlock,      // the danger is a creeper and the bot has a shield: it blocks instead of running
@@ -44,12 +44,12 @@ function reactToThreat (state) {
 //   threatNearBot, // the threat is near the bot itself, not only near the owner
 //   threatClose,   // the threat is right next to the bot
 //   enemyDistance, // how far the enemy (defending ?? threat) is, or null
-//   enemyMelee,    // the enemy fights hand to hand (src/world.js isMelee)
+//   enemyMelee,    // the enemy fights hand to hand (src/world/world.js isMelee)
 //   defending,     // entity the bot is already fighting on its own (a DEFEND in progress), or null
 //   fighting,      // a commanded attack is in progress
 //   reflexesPaused,
 //   blockedBy,     // a creeper it keeps running from on the way: it waits for it to go, or null
-//   stuck,         // it stalled and a rung of the escape ladder waits (src/stuckWatch.js)
+//   stuck,         // it stalled and a rung of the escape ladder waits (src/movement/stuckWatch.js)
 //   task,          // head of the task queue, or null
 //   base           // 'FOLLOW' or 'STAY'
 // }

@@ -1,8 +1,8 @@
 const { ACTIONS } = require('../actions')
 const { KINDS, THREAT_RADIUS_BOT } = require('./selector')
-const world = require('../world')
-const { MOBS, isHuntable } = require('../mobs')
-const { dropSource } = require('../animalDrops')
+const world = require('../world/world')
+const { MOBS, isHuntable } = require('../world/mobs')
+const { dropSource } = require('../world/animalDrops')
 const { Follow } = require('../behaviors/follow')
 const { Stay } = require('../behaviors/stay')
 const { ComeHere } = require('../behaviors/comeHere')
@@ -130,7 +130,7 @@ function attackNearest (ctx, task) {
     say('wontAttackCreeper')
     return new Attack(ctx, null)
   }
-  // "zabij świnkę", "atakuj szkieleta": that kind only, never a named one (src/mobs.js)
+  // "zabij świnkę", "atakuj szkieleta": that kind only, never a named one (src/world/mobs.js)
   const target = nearest(ctx, e => isHuntable(e, mob), HUNT_RADIUS)
   say(target ? 'huntingMob' : 'noSuchMob', MOBS[mob].label)
   return new Attack(ctx, target, {

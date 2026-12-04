@@ -1,9 +1,9 @@
 const { ContainerJob } = require('./job')
 const { CHESTS } = require('./surveyHome')
-const { itemsToGive } = require('../inventory')
-const { categoryOf } = require('../itemCategories')
-const { resolveResource } = require('../resources')
-const { botDimension } = require('../ownerLocator')
+const { itemsToGive } = require('../items/inventory')
+const { categoryOf } = require('../items/itemCategories')
+const { resolveResource } = require('../world/resources')
+const { botDimension } = require('../movement/ownerLocator')
 
 const KEPT = new Set(['torch']) // it lights its way with them
 // Back home it empties its pockets: everything but its gear, tools, food, torches, the bow with
@@ -12,7 +12,7 @@ const KEPT_AT_HOME = new Set(['torch', 'bow', 'crossbow', 'arrow', 'spectral_arr
 const HOME_CHEST_RADIUS = 32 // a chest further from home isn't the home's: no detour after "wróć do domu"
 
 // "Odłóż rzeczy do skrzyni": walks to its chest ("tu jest twoja skrzynia") and puts in what it has
-// gathered — not the gear, tools and food it keeps (src/inventory.js), not its torches, and not
+// gathered — not the gear, tools and food it keeps (src/items/inventory.js), not its torches, and not
 // common blocks (cobblestone, dirt…) unless asked: "odłóż wszystko" puts those in too, and
 // "odłóż kamień do skrzyni" puts in just that. A full chest is said, not worked around.
 // params.home: the bot came home ("wróć do domu", "prowadź do domu") and puts in everything but

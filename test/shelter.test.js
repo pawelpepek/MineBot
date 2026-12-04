@@ -1,7 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert')
 const { Vec3 } = require('vec3')
-const { Shelter, enclosedSpace, passable } = require('../src/shelter')
+const { Shelter, enclosedSpace, passable } = require('../src/world/shelter')
 
 // A 5×5 house (inside x, z 1..3, y 64..65) on a stone floor, walls and roof of planks, a door at
 // (2, 64, 0) and (2, 65, 0). Everything else is air above ground (y >= 64), stone below.

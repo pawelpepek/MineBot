@@ -4,7 +4,7 @@ const { Vec3 } = require('vec3')
 const { Movements, goals } = require('mineflayer-pathfinder')
 const AStar = require('mineflayer-pathfinder/lib/astar')
 const Move = require('mineflayer-pathfinder/lib/move')
-const { CompanionMovements, MiningMovements, FleeMovements, isHandOpenable, AVOID_RADIUS, MAX_AIR_DISTANCE } = require('../src/movements')
+const { CompanionMovements, MiningMovements, FleeMovements, isHandOpenable, AVOID_RADIUS, MAX_AIR_DISTANCE } = require('../src/movement/movements')
 
 const VERSION = '1.21.11'
 const registry = require('prismarine-registry')(VERSION)
@@ -151,7 +151,7 @@ test('only natural terrain and the target block may be broken', () => {
 })
 
 test('no terrain is broken on home ground; a tree there still may be, and the ground by a mine', () => {
-  const { HomeGround } = require('../src/homeGround')
+  const { HomeGround } = require('../src/movement/homeGround')
   const bot = hutBot()
   bot.game.dimension = 'minecraft:overworld'
   const spots = [

@@ -5,7 +5,7 @@ const { goals } = require('mineflayer-pathfinder')
 const AStar = require('mineflayer-pathfinder/lib/astar')
 const Move = require('mineflayer-pathfinder/lib/move')
 const { GoalAway, SAFE_DISTANCE } = require('../src/behaviors/flee')
-const { FleeMovements } = require('../src/movements')
+const { FleeMovements } = require('../src/movement/movements')
 
 const VERSION = '1.21.11'
 const registry = require('prismarine-registry')(VERSION)

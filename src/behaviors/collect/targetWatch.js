@@ -16,7 +16,7 @@ const DIG_ERRORS = 20 // pathfinder failing to dig this often on the way to one 
 //    ore around it (VEIN_GIVE_UP) lies behind the same obstacle: on Nov 22 the bot gave up 13 coal
 //    ores of one vein one after another, 11 s each, stuck in the same spot.
 //  - a dig on the way that keeps failing won't stop failing: ~1800 times in 2 minutes at one coal
-//    ore, the bot standing in a doorway (Nov 4); src/digLog.js says why.
+//    ore, the bot standing in a doorway (Nov 4); src/logging/digLog.js says why.
 //  - TARGET_TIMEOUT_MS on one block (update(), every tick).
 // Walking with no target (to the mine, down a staircase: walk()), stuck the same way it lets go of
 // the pathfinder goal, and the walk fails.

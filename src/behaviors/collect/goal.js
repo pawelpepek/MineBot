@@ -1,5 +1,5 @@
-const { richYOf } = require('../../resources')
-const { countItems } = require('../../inventory')
+const { richYOf } = require('../../world/resources')
+const { countItems } = require('../../items/inventory')
 
 // What a Collect is after and how far it has got, asked once a round (round()):
 //   collected  blocks' worth gathered over the whole task (a resumed one goes on from task.progress)
@@ -41,7 +41,7 @@ class SingleGoal {
 // first ("niech kopie to, co jest najbliżej"), except those in params.aside — the least wanted
 // (copper) — which are mined only right beside it. So is a kind once it has its share: more coal
 // within reach is still worth taking ("to ma brać", Nov 22), just not a detour.
-// params.enough ({ blocks, full, anyFull }, src/smelter.js): the trip also ends with some shares
+// params.enough ({ blocks, full, anyFull }, src/items/smelter.js): the trip also ends with some shares
 // open, once `blocks` ore blocks of any kind are dug (task.oreBlocks, over the whole task), every
 // share in `full` is done and one in `anyFull` is.
 class ShareGoal {

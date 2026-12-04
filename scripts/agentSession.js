@@ -7,12 +7,12 @@
 //   → {type: 'log', name, line}, {type: 'exit', name, code, critical}, {type: 'state', name, state, detail},
 //     {type: 'done' | 'failed', step, id, message}, {type: 'mics', id, devices},
 //     {type: 'gpu', sample} | {type: 'gpu', error} every 2 s once watched (scripts/gpuMonitor.js)
-// Only the services the roles give this PC ever start (src/topology.js servicesFor). The roles and the
+// Only the services the roles give this PC ever start (src/net/topology.js servicesFor). The roles and the
 // game settings come from the sender's config; paths and models from this PC's config.json
 // (LOCAL_SETTINGS in scripts/agentAuth.js).
 const os = require('os')
 const { readRawConfig } = require('../src/config')
-const { applyTopology, servicesFor, findMachine } = require('../src/topology')
+const { applyTopology, servicesFor, findMachine } = require('../src/net/topology')
 const { withLocalSettings } = require('./agentAuth')
 const { ServiceHost } = require('./serviceHost')
 const { watchGpu } = require('./gpuMonitor')

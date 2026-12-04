@@ -3,7 +3,7 @@ const assert = require('node:assert')
 const EventEmitter = require('node:events')
 const { Vec3 } = require('vec3')
 const injectDigging = require('mineflayer/lib/plugins/digging')
-const { attachDigTime } = require('../src/digTime')
+const { attachDigTime } = require('../src/world/digTime')
 
 const VERSION = '1.21.11'
 const registry = require('prismarine-registry')(VERSION)

@@ -1,6 +1,6 @@
 const { ACTIONS } = require('../actions')
 const { KINDS, selectBehavior, selectionKey } = require('./selector')
-const world = require('../world')
+const world = require('../world/world')
 const { ReportInventory } = require('../behaviors/reportInventory')
 const { chestByHome } = require('../behaviors/store')
 const { describeActivity } = require('./status')
@@ -11,7 +11,7 @@ const { Perception } = require('./perception')
 const { describeRecipe } = require('../behaviors/info')
 const { PlanRunner } = require('../plans/planRunner')
 const { PlanStore } = require('../plans/planStore')
-const { Shelter } = require('../shelter')
+const { Shelter } = require('../world/shelter')
 
 const TICK_MS = 250
 const REFLEX_PAUSE_MS = 10000 // after "stój" the bot doesn't pick new fights for a while

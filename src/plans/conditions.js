@@ -1,11 +1,11 @@
-const { resolveResource } = require('../resources')
-const { countItems } = require('../inventory')
+const { resolveResource } = require('../world/resources')
+const { countItems } = require('../items/inventory')
 
 // Done conditions of plan steps (doc/agent.md: code decides "done", not a model). A condition is
 // null — done once the step's task has run — or { anyOf: [entry, …] }, true when any entry holds.
 // An entry is { allOf: [entry, …] } / { anyOf: [entry, …] } again, or counts items the bot carries or wears:
 //   { items: ['iron_pickaxe', …], count }  any of these items together
-//   { resource: 'iron', count }            a resource as the player means it (src/resources.js):
+//   { resource: 'iron', count }            a resource as the player means it (src/world/resources.js):
 //                                          raw iron, the ore and ingots are all "żelazo"
 //   { suffix: '_planks', count }           every item whose name ends so (any wood's planks)
 

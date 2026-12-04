@@ -1,8 +1,8 @@
 // A connection to the MineBot agent on another PC (scripts/agent.js), used by `npm run play` and the
 // MineBot panel. agent.token itself never crosses the network: both sides prove they know it
 // (scripts/agentAuth.js), and nothing is sent to an agent that couldn't.
-const { tokenError, newNonce, isNonce, proof, proofMatches, sessionKey, seal } = require('../src/handshake')
-const { machineName } = require('../src/topology')
+const { tokenError, newNonce, isNonce, proof, proofMatches, sessionKey, seal } = require('../src/net/handshake')
+const { machineName } = require('../src/net/topology')
 
 const DEFAULT_AGENT_PORT = 8766
 const CONNECT_TIMEOUT_MS = 5000

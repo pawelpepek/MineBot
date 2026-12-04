@@ -3,8 +3,8 @@ const assert = require('node:assert')
 const { once } = require('node:events')
 const net = require('node:net')
 const WebSocket = require('ws')
-const { createVoiceLink } = require('../src/voiceLink')
-const { newNonce, proof } = require('../src/handshake')
+const { createVoiceLink } = require('../src/net/voiceLink')
+const { newNonce, proof } = require('../src/net/handshake')
 
 const TOKEN = 'a-long-enough-random-password'
 

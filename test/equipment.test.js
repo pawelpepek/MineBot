@@ -1,6 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert')
-const { upgrades, armorRank, weaponRank, armorPoints, isGear, equipBestWeapon } = require('../src/equipment')
+const { upgrades, armorRank, weaponRank, armorPoints, isGear, equipBestWeapon } = require('../src/items/equipment')
 
 const item = name => ({ name, count: 1 })
 const nothingWorn = { head: null, torso: null, legs: null, feet: null, 'off-hand': null }

@@ -1,10 +1,10 @@
 const { ACTIONS } = require('../actions')
-const { RESOURCES, parseResource, parseOreGroup } = require('../resources')
-const { METALS } = require('../smelting')
-const { parseMob } = require('../mobs')
-const { smelterSlot } = require('../smelter')
+const { RESOURCES, parseResource, parseOreGroup } = require('../world/resources')
+const { METALS } = require('../items/smelting')
+const { parseMob } = require('../world/mobs')
+const { smelterSlot } = require('../items/smelter')
 const { normalize } = require('./normalize')
-const { itemNames } = require('../itemNames')
+const { itemNames } = require('../items/itemNames')
 
 // Harvesting: a verb of gathering or tending, and the crops or the plot it is about.
 const HARVEST_VERBS = '(zbierz|zbieraj|pozbieraj|nazbieraj|zetnij|zznij|skos\\w*|wykop|nakop|obrob\\w*|obrabiaj|posadz|zasadz)'
@@ -42,7 +42,7 @@ const PATTERNS = [
   // before COLLECT ("zbierz swoje rzeczy") and COME_HERE ("wróć po rzeczy")
   // "swoje rzeczy" alone isn't enough: "daj mi wszystkie swoje rzeczy" is GIVE
   [ACTIONS.RECOVER_ITEMS, /\b(po (swoje |moje )?rzeczy|(zbierz|podnies|wez)\w* (swoje|moje) rzeczy|odzyskaj\w*)\b/],
-  // The metal smelter (src/smelter.js): "to skrzynia na żelazo", "zapomnij skrzynię na węgiel",
+  // The metal smelter (src/items/smelter.js): "to skrzynia na żelazo", "zapomnij skrzynię na węgiel",
   // "zapomnij hutę"; "obsługuj hutę", "zanieś rudy do huty" — before SET_CHEST and STORE, whose
   // words these have too.
   [ACTIONS.SET_SMELTER, forgets(SMELTER), { clear: true }],
@@ -136,7 +136,7 @@ function takeParams (normalized) {
   return items ? { resource, count, items, label } : { resource, count }
 }
 
-// What to smelt (src/smelting.js): a metal, food, charcoal, or anything by its name in the game.
+// What to smelt (src/items/smelting.js): a metal, food, charcoal, or anything by its name in the game.
 function smeltParams (normalized) {
   if (/\bdrzewn\w*\b/.test(normalized)) return { charcoal: true, label: 'węgiel drzewny' }
   if (/\b(jedzeni\w*|mies\w*|zarci\w*)\b/.test(normalized)) return { food: true, label: 'jedzenie' }
@@ -148,14 +148,14 @@ function smeltParams (normalized) {
   return found ? { names: found.names, label: found.label } : {}
 }
 
-// "zabij świnkę", "atakuj szkieleta" — a named mob (src/mobs.js); "atakuj" alone: the nearest hostile one.
+// "zabij świnkę", "atakuj szkieleta" — a named mob (src/world/mobs.js); "atakuj" alone: the nearest hostile one.
 function attackParams (normalized) {
   const mob = parseMob(normalized)
   return mob ? { mob } : {}
 }
 
-// What a command names: one of the built-in resources (src/resources.js — "drewno" is any log,
-// "żelazo" raw iron and ingots) or any item by its Polish name in the game (src/itemNames.js).
+// What a command names: one of the built-in resources (src/world/resources.js — "drewno" is any log,
+// "żelazo" raw iron and ingots) or any item by its Polish name in the game (src/items/itemNames.js).
 // A full name of two or more words beats the built-in words ("żelazny kilof" isn't "żelazo",
 // "węgiel drzewny" isn't "węgiel"); a built-in word beats a partial name ("kamień" = cobblestone).
 // partial: false — only an item's full name counts ("masz czas?" mustn't find "czarna wełna").

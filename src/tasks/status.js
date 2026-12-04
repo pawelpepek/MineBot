@@ -1,9 +1,9 @@
 const { DEFAULT_COUNT } = require('../behaviors/huntForDrops')
 const { ACTIONS } = require('../actions')
 const { KINDS } = require('./selector')
-const { RESOURCES, oreGroup } = require('../resources')
-const { isHuntable, MOBS } = require('../mobs')
-const { polishPlural } = require('../inventory')
+const { RESOURCES, oreGroup } = require('../world/resources')
+const { isHuntable, MOBS } = require('../world/mobs')
+const { polishPlural } = require('../items/inventory')
 
 // Polish names of the mobs the bot knows, by entity, in the nominative ("Walczę z potworem: szkielet.");
 // any other goes by its game name.

@@ -1,4 +1,4 @@
-const { ownerPlace } = require('../ownerLocator')
+const { ownerPlace } = require('../movement/ownerLocator')
 const { Job } = require('./job')
 
 // "Tu jest kopalnia": remembers where the owner stands as the mine entrance (ctx.places, kept

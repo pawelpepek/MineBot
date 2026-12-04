@@ -4,7 +4,7 @@ const { EventEmitter } = require('node:events')
 const { Vec3 } = require('vec3')
 const { RangedFallback, STUCK_MS, LOST_SIGHT_MS } = require('../src/behaviors/rangedFallback')
 const { Attack } = require('../src/behaviors/attack')
-const { rangedWeapon, isLoaded, shootOnce, bowPitch } = require('../src/archery')
+const { rangedWeapon, isLoaded, shootOnce, bowPitch } = require('../src/items/archery')
 
 const item = (name, extra = {}) => ({ name, count: 1, ...extra })
 const loadedCrossbow = () => item('crossbow', {

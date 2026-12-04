@@ -1,7 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert')
 const { Vec3 } = require('vec3')
-const { attachDigLog } = require('../src/digLog')
+const { attachDigLog } = require('../src/logging/digLog')
 
 test('why a dig failed is logged, once a minute per block and reason', async () => {
   const bot = { entity: { position: new Vec3(1, 64, 1) }, heldItem: { name: 'stone_pickaxe' }, dig: async () => { throw new Error('Block not in view') } }

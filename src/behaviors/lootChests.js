@@ -2,15 +2,15 @@ const { goals } = require('mineflayer-pathfinder')
 const { ContainerJob, WALK_ATTEMPTS } = require('./job')
 const { Give } = require('./give')
 const { isDusk } = require('./huntForDrops')
-const { walkFar } = require('../longWalk')
+const { walkFar } = require('../movement/longWalk')
 const { sleep } = require('../delay')
-const { ownerEntity } = require('../world')
-const { locateOwner, botDimension } = require('../ownerLocator')
-const { combatGear, equipBestArmor, wornItems, weaponRank } = require('../equipment')
-const { isNaturalTerrain } = require('../resources')
-const { polishName } = require('../itemNames')
-const { LootMemory } = require('../lootMemory')
-const loot = require('../loot')
+const { ownerEntity } = require('../world/world')
+const { locateOwner, botDimension } = require('../movement/ownerLocator')
+const { combatGear, equipBestArmor, wornItems, weaponRank } = require('../items/equipment')
+const { isNaturalTerrain } = require('../world/resources')
+const { polishName } = require('../items/itemNames')
+const { LootMemory } = require('../memory/lootMemory')
+const loot = require('../items/loot')
 
 const SCAN_RADIUS = 96 // chunks this close are sent at any view distance from 7 up
 const MAX_FOUND = 64
@@ -33,7 +33,7 @@ const TRAPS = ['stone_pressure_plate', 'tripwire'] // a desert pyramid's TNT, a 
 // "Poszukaj skrzyń", "idź szukać skarbów": a trip out for the chests of the world — dungeons,
 // mineshafts (chests in minecarts), villages, buried treasure, ruined portals. It looks through every
 // chest it knows of within 96 blocks (the bot has every loaded block, underground ones too), takes
-// what is worth taking (src/loot.js), then walks a leg of 96 blocks the way the player looks (or,
+// what is worth taking (src/items/loot.js), then walks a leg of 96 blocks the way the player looks (or,
 // out of sight, the way least searched before) and looks again: four legs at most, ten minutes, until
 // dusk or a full pack. Then back along its own way, and it gives the player what it found; armor and
 // weapons better than its own it keeps and puts on. Chests by a home or its own chest it leaves

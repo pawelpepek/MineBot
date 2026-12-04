@@ -1,7 +1,7 @@
 const { Vec3 } = require('vec3')
-const { nearestHome } = require('../homeContents')
+const { nearestHome } = require('../memory/homeContents')
 const { resourceNames } = require('../plans/conditions')
-const { RESOURCES } = require('../resources')
+const { RESOURCES } = require('../world/resources')
 const { ContainerJob } = require('./job')
 const { CHESTS, stacksOf } = require('./surveyHome')
 

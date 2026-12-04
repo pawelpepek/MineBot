@@ -1,9 +1,9 @@
-const { botDimension } = require('../ownerLocator')
-const { isHostile, isExplosive, isDroppedItem, distanceTo } = require('../world')
+const { botDimension } = require('../movement/ownerLocator')
+const { isHostile, isExplosive, isDroppedItem, distanceTo } = require('../world/world')
 const { mobName } = require('../tasks/status')
-const { polishPlural } = require('../inventory')
-const { recipesOf, recipeParts } = require('../recipes')
-const { polishName } = require('../itemNames')
+const { polishPlural } = require('../items/inventory')
+const { recipesOf, recipeParts } = require('../items/recipes')
+const { polishName } = require('../items/itemNames')
 
 const NEARBY_RADIUS = 24
 
@@ -46,7 +46,7 @@ function describeNearby (bot) {
 }
 
 // "Jak zrobić kompostownik?" → "Kompostownik: 7× płyta (dowolny rodzaj), na stole rzemieślniczym."
-// From the game's recipes (src/recipes.js), never the LLM's memory: Bielik made a repeater "from
+// From the game's recipes (src/items/recipes.js), never the LLM's memory: Bielik made a repeater "from
 // redstone and energy" (Nov 2). params: what the command names (chatParser craftParams).
 function describeRecipe (registry, { items = [], label = 'to' } = {}) {
   const name = items.find(item => recipesOf(registry, item).length > 0)

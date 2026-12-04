@@ -1,7 +1,7 @@
 const { goals } = require('mineflayer-pathfinder')
-const { botDimension } = require('../ownerLocator')
+const { botDimension } = require('../movement/ownerLocator')
 const { sleep } = require('../delay')
-const { walkFar } = require('../longWalk')
+const { walkFar } = require('../movement/longWalk')
 const { Behavior } = require('./behavior')
 
 const REACH = 2 // close enough to open or use a block
@@ -75,15 +75,15 @@ class Job extends Behavior {
   }
 
   // Walks into the nether portal block at `portal` and stands in it until the server moves the bot
-  // to `dimension`. → true once it is there. A portal found broken is forgotten (src/portalMemory.js).
-  // Paths go round portals except during this (src/movements.js).
+  // to `dimension`. → true once it is there. A portal found broken is forgotten (src/memory/portalMemory.js).
+  // Paths go round portals except during this (src/movement/movements.js).
   async throughPortal (portal, dimension) {
     const { bot, portals } = this.ctx
     this.portalMovements = this.ctx.movements?.companion ?? null
     if (this.portalMovements) this.portalMovements.enterPortals = true
     const arrived = () => botDimension(bot) === dimension
     try {
-      // the whole way found first, then walked (src/longWalk.js): portals are often far, or high above
+      // the whole way found first, then walked (src/movement/longWalk.js): portals are often far, or high above
       const inPortal = await walkFar(bot, new goals.GoalBlock(portal.x, portal.y, portal.z), {
         stopped: () => this.stopped || arrived(),
         label: `${this.constructor.name} to the portal`

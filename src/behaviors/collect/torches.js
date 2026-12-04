@@ -1,5 +1,5 @@
-const { RESOURCES } = require('../../resources')
-const { hasTorches, craftTorches, craftPlanks, torchMaterialsMissing } = require('../../torches')
+const { RESOURCES } = require('../../world/resources')
+const { hasTorches, craftTorches, craftPlanks, torchMaterialsMissing } = require('../../world/torches')
 const { Smelt } = require('../smelt')
 const { anyNearby } = require('./targets')
 
@@ -8,7 +8,7 @@ const PREP_COAL = 32
 
 // Before a Collect (`job`) mines underground without torches or anything to make them from: logs
 // from a tree within PREP_TREES (for sticks), and coal — mined nearby, or charcoal smelted from a
-// log — so the corridors can be lit (src/torches.js). With no tree near it goes without, and says
+// log — so the corridors can be lit (src/world/torches.js). With no tree near it goes without, and says
 // so. Once per task. It says what it fetches first and that the ore comes after ("co robisz?" says
 // so too, task.preparing). The materials come through job.fetch(), a nested collect; a smelt for
 // charcoal is job.nested while it runs, so it is updated and stopped with the collect.

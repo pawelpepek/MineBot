@@ -1,11 +1,11 @@
 // Starts MineBot's services on this PC and watches them: used by scripts/play.js for this PC and
-// by scripts/agent.js when play.js runs on another PC. What runs where: src/topology.js.
+// by scripts/agent.js when play.js runs on another PC. What runs where: src/net/topology.js.
 const { execFileSync, spawn } = require('child_process')
 const fs = require('fs')
 const net = require('net')
 const path = require('path')
 const { DEFAULTS } = require('../src/config')
-const { hasTopology, listensOnLan, portOf, DEFAULT_BASAL_PORT, DEFAULT_LLM_PORT } = require('../src/topology')
+const { hasTopology, listensOnLan, portOf, DEFAULT_BASAL_PORT, DEFAULT_LLM_PORT } = require('../src/net/topology')
 const { serverPathError } = require('./agentAuth')
 
 const ROOT = path.join(__dirname, '..')

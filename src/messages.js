@@ -1,4 +1,4 @@
-const { polishPlural } = require('./inventory')
+const { polishPlural } = require('./items/inventory')
 
 // Why a trip for chests ends, before "Wracam do ciebie."
 const LOOT_BACK = { dusk: 'Robi się ciemno. ', full: 'Mam pełny plecak. ', time: 'Szukam już długo. ', blocked: 'Dalej nie przejdę. ' }
@@ -154,7 +154,7 @@ module.exports = {
   chestSet: 'Dobrze, to moja skrzynia.',
   chestForgotten: 'Zapomniałem swoją skrzynię.',
   noChestNearYou: 'Nie widzę skrzyni przy tobie.',
-  // the metal smelter (src/smelter.js)
+  // the metal smelter (src/items/smelter.js)
   smelterChestSet: (what, was) => `Dobrze, to skrzynia huty na ${what}.` + (was ? ` Wcześniej była na ${was}.` : ''),
   smelterTookMyChest: 'To była moja skrzynia, teraz jest dla huty. Pokaż mi nową: tu jest twoja skrzynia.',
   smelterChestForgotten: what => `Zapomniałem skrzynię huty na ${what}.`,

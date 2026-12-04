@@ -9,7 +9,7 @@ const registry = require('prismarine-registry')('1.21.11')
 const Block = require('prismarine-block')(registry)
 const { Collect } = require('../src/behaviors/collect')
 const { SetMine } = require('../src/behaviors/setMine')
-const { Places } = require('../src/places')
+const { Places } = require('../src/memory/places')
 const { parseCommand } = require('../src/commands/chatParser')
 const { ACTIONS } = require('../src/actions')
 
@@ -50,7 +50,7 @@ function stoneBot () {
     pathfinder: {
       setMovements () {},
       setGoal () {},
-      // the way to anywhere is found at once, one step long (src/longWalk.js)
+      // the way to anywhere is found at once, one step long (src/movement/longWalk.js)
       * getPathFromTo (movements, from, goal) {
         yield { result: { status: 'success', path: [new Vec3(goal.x, goal.y, goal.z)], time: 1, visitedNodes: 1 } }
       },

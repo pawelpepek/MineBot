@@ -1,6 +1,6 @@
 // What the MineBot panel (scripts/panel.js) shows and may change in config.json. Pure, so it can be tested.
 const { DEFAULTS } = require('../src/config')
-const { servicesFor, topologyErrors, hasTopology } = require('../src/topology')
+const { servicesFor, topologyErrors, hasTopology } = require('../src/net/topology')
 
 // One row per service, in start order: the server first (the bot needs it), the voice service last.
 // `role` is the config.json "roles" entry that says which PC runs it; `optional` roles can be off (null).

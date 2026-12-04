@@ -1,7 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert')
 const registry = require('prismarine-registry')('1.21.11')
-const { resolveResource, resolveOreGroup } = require('../src/resources')
+const { resolveResource, resolveOreGroup } = require('../src/world/resources')
 const { collectGoal } = require('../src/behaviors/collect/goal')
 
 function botWith (inventory) {

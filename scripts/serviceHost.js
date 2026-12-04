@@ -8,7 +8,7 @@ const { spawn } = require('child_process')
 const fs = require('fs')
 const path = require('path')
 const { DEFAULTS } = require('../src/config')
-const { portOf, DEFAULT_BASAL_PORT, DEFAULT_LLM_PORT } = require('../src/topology')
+const { portOf, DEFAULT_BASAL_PORT, DEFAULT_LLM_PORT } = require('../src/net/topology')
 const { ROOT, VOICE_PYTHON, Supervisor, startService, isListening } = require('./services')
 const { setup } = require('./setup')
 const { serverControl, askServerToStop } = require('./serverControl')
@@ -91,7 +91,7 @@ class ServiceHost {
     return ['setup', 'starting'].includes(this.states[name]?.state) || this.supervisor.isRunning(name)
   }
 
-  // raw: config.json with the roles; config: the config for this PC (src/topology.js applyTopology).
+  // raw: config.json with the roles; config: the config for this PC (src/net/topology.js applyTopology).
   async start (name, { raw, config, install = true, log = line => this.onLine(name, line) }) {
     if (this.busy(name)) return
     if (!this.states[name]) this.set(name, 'stopped')

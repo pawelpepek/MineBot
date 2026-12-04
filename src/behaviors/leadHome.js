@@ -1,7 +1,7 @@
 const { goals } = require('mineflayer-pathfinder')
 const { Vec3 } = require('vec3')
-const { ownerEntity, distanceTo } = require('../world')
-const { locateOwner, botDimension } = require('../ownerLocator')
+const { ownerEntity, distanceTo } = require('../world/world')
+const { locateOwner, botDimension } = require('../movement/ownerLocator')
 const { reachableHome, homeKey, goalAt, ARRIVE_DISTANCE } = require('./goHome')
 const { Behavior } = require('./behavior')
 

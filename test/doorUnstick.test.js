@@ -5,7 +5,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { Vec3 } = require('vec3')
-const { attachDoorUnstick, passagePoints, pathBeyond } = require('../src/doorUnstick')
+const { attachDoorUnstick, passagePoints, pathBeyond } = require('../src/movement/doorUnstick')
 const registry = require('prismarine-registry')('1.21.11')
 const Block = require('prismarine-block')(registry)
 

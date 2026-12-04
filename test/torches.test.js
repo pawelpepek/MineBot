@@ -1,7 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert')
 const { Vec3 } = require('vec3')
-const { lightUp } = require('../src/torches')
+const { lightUp } = require('../src/world/torches')
 const registry = require('prismarine-registry')('1.21.11')
 
 // A corridor at y 20: stone floor, air above it, as dark as `light` (and `skyLight`) say.

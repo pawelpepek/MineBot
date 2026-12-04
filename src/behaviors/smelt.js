@@ -1,11 +1,11 @@
 const { Vec3 } = require('vec3')
-const { SMELTS, SECONDS_PER_ITEM, inputsFor, chooseFuel, smeltsPerUnit } = require('../smelting')
-const { inventoryCounts } = require('../recipes')
-const { polishName } = require('../itemNames')
+const { SMELTS, SECONDS_PER_ITEM, inputsFor, chooseFuel, smeltsPerUnit } = require('../items/smelting')
+const { inventoryCounts } = require('../items/recipes')
+const { polishName } = require('../items/itemNames')
 const { sleep } = require('../delay')
 const { ContainerJob } = require('./job')
 const { Craft, tableSpot, placeAt } = require('./craft')
-const { nearestHome } = require('../homeContents')
+const { nearestHome } = require('../memory/homeContents')
 const { FURNACES } = require('./surveyHome')
 
 const FURNACE_SEARCH = 32
@@ -14,7 +14,7 @@ const SPARE_SECONDS = 15
 const MAX_BATCH = 64 // one stack in the input slot
 
 // "Przetop żelazo", "upiecz mięso", "zrób węgiel drzewny": the nearest furnace within 32 blocks, one
-// of the home it is near (src/homeContents.js) — or one it makes from cobblestone and puts down.
+// of the home it is near (src/memory/homeContents.js) — or one it makes from cobblestone and puts down.
 // Fuel already in the furnace first, then what it carries that isn't worth anything (coal, charcoal,
 // planks, logs); with none on it, a furnace at home that has some will do. Then it waits by the furnace (10 s an item) and takes out what is done. One kind of
 // input at a time, the one it has most of; leftover fuel stays in the furnace. Interrupted, it closes

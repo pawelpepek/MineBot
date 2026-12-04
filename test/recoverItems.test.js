@@ -6,8 +6,8 @@ const os = require('node:os')
 const path = require('node:path')
 const { Vec3 } = require('vec3')
 const { RecoverItems } = require('../src/behaviors/recoverItems')
-const { recordDeath, DeathSpots } = require('../src/deathSpot')
-const { PortalPairs } = require('../src/portalMemory')
+const { recordDeath, DeathSpots } = require('../src/memory/deathSpot')
+const { PortalPairs } = require('../src/memory/portalMemory')
 
 const DEATH_SPOT = new Vec3(100, 40, 100)
 
@@ -37,7 +37,7 @@ function fakeBot ({ items = [], reachable = true, dimension = 'minecraft:overwor
     goals: [],
     pathfinder: {
       movements: {},
-      // the whole way at once (src/longWalk.js): straight to the goal, or none
+      // the whole way at once (src/movement/longWalk.js): straight to the goal, or none
       * getPathFromTo (movements, start, goal) {
         yield { result: reachable ? { status: 'success', path: [goal], time: 0, visitedNodes: 1 } : { status: 'noPath', path: [], time: 0, visitedNodes: 0 } }
       },
@@ -206,7 +206,7 @@ test('death spots survive a restart, at most three, and a lost death adds none',
   }
 })
 
-// Both ends of a portal pair, as src/portalMemory.js keeps them.
+// Both ends of a portal pair, as src/memory/portalMemory.js keeps them.
 function rememberPortal (portals, overworld, nether) {
   portals.add({ dimension: 'overworld', position: overworld }, { dimension: 'the_nether', position: nether })
 }

@@ -1,6 +1,6 @@
 const { Vec3 } = require('vec3')
-const { walkFar } = require('../longWalk')
-const { hasPickaxe } = require('../pickaxe')
+const { walkFar } = require('../movement/longWalk')
+const { hasPickaxe } = require('../items/pickaxe')
 const { sleep } = require('../delay')
 const { Behavior } = require('./behavior')
 
@@ -11,7 +11,7 @@ const CLEAR_ABOVE = 3 // …and no solid block this many blocks over the head
 const SEA_LEVEL = 63 // where the surface is guessed to be, for the search's estimate
 const HELD_REPEAT_MS = 120000 // after an escape, the behavior that starts again doesn't repeat itself
 
-// One rung of the escape ladder (stuck recovery step 3, doc/plan.md), cheapest first; src/stuckWatch.js
+// One rung of the escape ladder (stuck recovery step 3, doc/plan.md), cheapest first; src/movement/stuckWatch.js
 // picks the rung: each stall at the same spot climbs one higher. The behavior that stalled was
 // stopped to make room for this one and starts again afterwards, planning anew from where the bot
 // is then — so `replan` needs nothing more:
@@ -65,7 +65,7 @@ class Escape extends Behavior {
   async walkOut (goal, kind, label) {
     const { bot } = this.ctx
     const movements = this.ctx.movements?.[kind]
-    if (movements) movements.escaping = true // home ground may be dug to get out (src/movements.js)
+    if (movements) movements.escaping = true // home ground may be dug to get out (src/movement/movements.js)
     try {
       const reached = await this.withMovements(kind, () => walkFar(bot, goal, { stopped: () => this.stopped, label: `Escape ${label}` }))
       return reached ? `got ${label}` : `no way ${label}`

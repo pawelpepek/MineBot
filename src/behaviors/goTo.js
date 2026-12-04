@@ -1,5 +1,5 @@
 const { Vec3 } = require('vec3')
-const { ownerEntity } = require('../world')
+const { ownerEntity } = require('../world/world')
 const { Job } = require('./job')
 
 const LOOK_RANGE = 64

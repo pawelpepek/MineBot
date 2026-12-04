@@ -4,10 +4,10 @@ const { Job } = require('./job')
 const { sleep } = require('../delay')
 const { Attack } = require('./attack')
 const { Give } = require('./give')
-const { nearestEntity, ownerEntity } = require('../world')
-const { locateOwner, botDimension } = require('../ownerLocator')
-const { inventoryCounts } = require('../recipes')
-const { SOURCES, dropSource, isSourceOf } = require('../animalDrops')
+const { nearestEntity, ownerEntity } = require('../world/world')
+const { locateOwner, botDimension } = require('../movement/ownerLocator')
+const { inventoryCounts } = require('../items/recipes')
+const { SOURCES, dropSource, isSourceOf } = require('../world/animalDrops')
 
 const DEFAULT_COUNT = 8
 const TIME_LIMIT_MS = 10 * 60 * 1000

@@ -1,5 +1,5 @@
 const { ACTIONS } = require('../actions')
-const { logCommand } = require('../commandLog')
+const { logCommand } = require('../logging/commandLog')
 const { FragmentJoiner } = require('./fragments')
 
 // The way from what the player typed or said to what the bot does: joining fragments of speech,

@@ -1,8 +1,8 @@
 const { loadConfig } = require('./src/config')
 const { createBot } = require('./src/bot')
-const { createVoiceLink } = require('./src/voiceLink')
-const { logError } = require('./src/errorLog')
-const { startMemoryWatch } = require('./src/memoryWatch')
+const { createVoiceLink } = require('./src/net/voiceLink')
+const { logError } = require('./src/logging/errorLog')
+const { startMemoryWatch } = require('./src/logging/memoryWatch')
 
 const RECONNECT_MIN_MS = 5000
 const RECONNECT_MAX_MS = 60000

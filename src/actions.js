@@ -18,10 +18,10 @@ const ACTIONS = Object.freeze({
   STATUS: 'STATUS',
   SMELT: 'SMELT',
   STORE: 'STORE',
-  // from the chests of a home it knows (src/homeContents.js); only the rules pick it, and plans
+  // from the chests of a home it knows (src/memory/homeContents.js); only the rules pick it, and plans
   TAKE_FROM_CHEST: 'TAKE_FROM_CHEST',
   SET_CHEST: 'SET_CHEST',
-  // the metal smelter the player built (src/smelter.js): showing its chests, and filling them
+  // the metal smelter the player built (src/items/smelter.js): showing its chests, and filling them
   SET_SMELTER: 'SET_SMELTER',
   SERVE_SMELTER: 'SERVE_SMELTER',
   GO_TO: 'GO_TO',

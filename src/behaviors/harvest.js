@@ -1,9 +1,9 @@
 const { Vec3 } = require('vec3')
 const { goals } = require('mineflayer-pathfinder')
-const { FarmMovements } = require('../movements')
-const { CROPS, PRODUCE, DROPS, isRipeBlock, seedFor, nextCrop, describeHarvest } = require('../farming')
-const { equipBestWeapon, serialized } = require('../equipment')
-const world = require('../world')
+const { FarmMovements } = require('../movement/movements')
+const { CROPS, PRODUCE, DROPS, isRipeBlock, seedFor, nextCrop, describeHarvest } = require('../world/farming')
+const { equipBestWeapon, serialized } = require('../items/equipment')
+const world = require('../world/world')
 const { Job } = require('./job')
 const { sleep, nextTick } = require('../delay')
 
@@ -16,7 +16,7 @@ const SWEEP_MS = 5000
 const SWEEP_TRIPS = 12
 
 // "zbierz plony": breaks ripe crops on farmland — wheat, carrots, potatoes, beetroots
-// (src/farming.js) — picks up what they drop and plants the same crop back from the inventory.
+// (src/world/farming.js) — picks up what they drop and plants the same crop back from the inventory.
 // It looks within RADIUS of itself after every crop, so it works its way along the field until
 // nothing ripe is left around it — a field longer than the search reaches is done to its end.
 // Young crops, farmland and everything else are left alone; FarmMovements keeps it from

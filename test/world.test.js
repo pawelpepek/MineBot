@@ -1,7 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert')
 const { Vec3 } = require('vec3')
-const { isThrownBy, isHostile, isExplosive, isMelee, inSight } = require('../src/world')
+const { isThrownBy, isHostile, isExplosive, isMelee, inSight } = require('../src/world/world')
 
 const player = { position: new Vec3(10.3, 64, -5.7) }
 const at = (x, y, z) => ({ position: new Vec3(x, y, z) })

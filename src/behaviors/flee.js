@@ -1,5 +1,5 @@
 const { goals } = require('mineflayer-pathfinder')
-const { distanceTo } = require('../world')
+const { distanceTo } = require('../world/world')
 const { Behavior } = require('./behavior')
 
 const SAFE_DISTANCE = 16

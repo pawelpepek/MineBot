@@ -15,7 +15,7 @@ BOT_NONCE = "f" * 32
 
 
 def fake_bot(received, honest=True, close_after_auth=None):
-    """The bot's side of the handshake (src/handshake.js); records what the client sends."""
+    """The bot's side of the handshake (src/net/handshake.js); records what the client sends."""
     async def handler(socket):
         nonce = parse_qs(urlparse(socket.request.path).query)["nonce"][0]
         shown = proof(TOKEN if honest else "a-guess-at-the-password", "bot", nonce, BOT_NONCE)

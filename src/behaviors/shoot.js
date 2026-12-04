@@ -1,12 +1,12 @@
-const { distanceTo } = require('../world')
+const { distanceTo } = require('../world/world')
 const { Job } = require('./job')
-const { rangedWeapon, shootOnce } = require('../archery')
+const { rangedWeapon, shootOnce } = require('../items/archery')
 
 const MAX_RANGE = 40
 const TIMEOUT_MS = 30000
 
 // "Strzelaj z łuku": shoots arrows at a mob — the one named or the nearest hostile one (chosen by
-// the task manager) — from where it stands, with a bow or a crossbow (src/archery.js), until the
+// the task manager) — from where it stands, with a bow or a crossbow (src/items/archery.js), until the
 // mob is dead, out of range, or the arrows are gone.
 class Shoot extends Job {
   constructor (ctx, target) {

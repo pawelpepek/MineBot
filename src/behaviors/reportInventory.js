@@ -1,12 +1,12 @@
-const { summarize } = require('../inventory')
-const { categoryOf } = require('../itemCategories')
+const { summarize } = require('../items/inventory')
+const { categoryOf } = require('../items/itemCategories')
 const { tellItems, legendCommand } = require('../chat')
-const { resolveResource } = require('../resources')
-const { polishName } = require('../itemNames')
+const { resolveResource } = require('../world/resources')
+const { polishName } = require('../items/itemNames')
 const { countOf } = require('../plans/conditions')
 const { Job } = require('./job')
 
-// Which item categories (src/itemCategories.js) each question lists. Junk is never listed, nor
+// Which item categories (src/items/itemCategories.js) each question lists. Junk is never listed, nor
 // what the bot wears — only what it carries.
 const LISTED = {
   all: ['gear', 'valuable', 'food', 'common', 'other'], // "co masz?"
@@ -20,7 +20,7 @@ const LISTED = {
 const SPOKEN = { all: 'inventoryAll', valuable: 'inventoryValuable', food: 'inventoryFood', other: 'inventoryOther' }
 
 // A short spoken answer, and the list — coloured by kind — sent to the owner only (/tellraw).
-// Item names in the list are the game's Polish ones when the language file is there (src/itemNames.js).
+// Item names in the list are the game's Polish ones when the language file is there (src/items/itemNames.js).
 class ReportInventory extends Job {
   constructor (ctx, params = {}) {
     super(ctx, params)

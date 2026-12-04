@@ -31,9 +31,9 @@ test('missing materials are said, and ask for a plan', async () => {
   assert.match(behavior.needsPlan, /^zrób żelazny kilof; brakuje: /)
 })
 
-const { ItemNames, useItemNames } = require('../src/itemNames')
+const { ItemNames, useItemNames } = require('../src/items/itemNames')
 const { parseCommand } = require('../src/commands/chatParser')
-const { mostCraftable } = require('../src/recipes')
+const { mostCraftable } = require('../src/items/recipes')
 
 const CRAFT_LANG = {
   'item.minecraft.bread': 'Chleb',

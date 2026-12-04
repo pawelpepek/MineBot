@@ -1,6 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert')
-const { topAllocators } = require('../src/memoryWatch')
+const { topAllocators } = require('../src/logging/memoryWatch')
 
 const MB = 1048576
 const frame = (functionName, url, lineNumber = 0) => ({ functionName, url, lineNumber })

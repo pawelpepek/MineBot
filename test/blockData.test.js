@@ -2,7 +2,7 @@ const test = require('node:test')
 const assert = require('node:assert')
 const registry = require('prismarine-registry')('1.21.11')
 const Block = require('prismarine-block')(registry)
-const { fixPickaxeMaterials } = require('../src/blockData')
+const { fixPickaxeMaterials } = require('../src/world/blockData')
 
 const digTime = (block, tool) => Block.fromProperties(block, {}, 0).digTime(registry.itemsByName[tool].id, false, false, false, [], [])
 

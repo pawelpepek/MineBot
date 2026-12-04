@@ -1,6 +1,6 @@
 const fs = require('fs')
 const path = require('path')
-const { hasTopology, topologyErrors, applyTopology } = require('./topology')
+const { hasTopology, topologyErrors, applyTopology } = require('./net/topology')
 
 const CONFIG_PATH = path.join(__dirname, '..', 'config.json')
 

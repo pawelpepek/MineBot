@@ -1,4 +1,4 @@
-const { equipBestArmor, equipBestWeapon } = require('../equipment')
+const { equipBestArmor, equipBestWeapon } = require('../items/equipment')
 const { Job } = require('./job')
 
 // "Załóż zbroję": puts on the best armor and shield it has and takes its best weapon in hand.

@@ -1,7 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert')
 const { Vec3 } = require('vec3')
-const { dropSource, isSourceOf } = require('../src/animalDrops')
+const { dropSource, isSourceOf } = require('../src/world/animalDrops')
 const { HuntForDrops, searchSpots, surfaceAt, DEFAULT_COUNT } = require('../src/behaviors/huntForDrops')
 const { stepDoable } = require('../src/plans/planner')
 const { ACTIONS } = require('../src/actions')

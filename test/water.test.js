@@ -5,7 +5,7 @@ const os = require('node:os')
 const path = require('node:path')
 const { EventEmitter } = require('node:events')
 const { Vec3 } = require('vec3')
-const { attachWaterHandler, nearestBank, isDeepWaterAt, isSubmerged, routeToAir, rockAbove, breathLeftMs } = require('../src/water')
+const { attachWaterHandler, nearestBank, isDeepWaterAt, isSubmerged, routeToAir, rockAbove, breathLeftMs } = require('../src/movement/water')
 
 // Tests must not write into the real logs/stuck.log: 98 of its entries came from this pool.
 const LOG_EVERY = 4000

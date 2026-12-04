@@ -1,10 +1,10 @@
 const path = require('path')
 const { goals } = require('mineflayer-pathfinder')
-const { appendJson } = require('../jsonLog')
-const { ownerEntity } = require('../world')
-const { locateOwner, botDimension } = require('../ownerLocator')
-const { surroundings } = require('../water')
-const { shutInWithoutPickaxe } = require('../pickaxe')
+const { appendJson } = require('../logging/jsonLog')
+const { ownerEntity } = require('../world/world')
+const { locateOwner, botDimension } = require('../movement/ownerLocator')
+const { surroundings } = require('../movement/water')
+const { shutInWithoutPickaxe } = require('../items/pickaxe')
 const { Behavior } = require('./behavior')
 
 const ARRIVE_DISTANCE = 2

@@ -1,5 +1,5 @@
 // The MineBot agent: lets `npm run play` or the MineBot panel on another PC install and start this PC's part of MineBot
-// (config.json "roles", src/topology.js) and sends the output back there. It only ever runs MineBot's
+// (config.json "roles", src/net/topology.js) and sends the output back there. It only ever runs MineBot's
 // own services and setup steps, never commands sent over the network; paths and models come from this
 // PC's config.json. Every connection must prove it knows agent.token, which never crosses the network
 // (scripts/agentAuth.js). When the connection ends (Ctrl+C there, or the network), its services stop.
@@ -16,9 +16,9 @@ const os = require('os')
 const path = require('path')
 const { WebSocketServer } = require('ws')
 const { readRawConfig, DEFAULTS } = require('../src/config')
-const { findMachine, portOf, DEFAULT_BASAL_PORT, DEFAULT_LLM_PORT } = require('../src/topology')
-const { queryOf } = require('../src/wsQuery')
-const { serverHandshake, sessionKey, unseal } = require('../src/handshake')
+const { findMachine, portOf, DEFAULT_BASAL_PORT, DEFAULT_LLM_PORT } = require('../src/net/topology')
+const { queryOf } = require('../src/net/wsQuery')
+const { serverHandshake, sessionKey, unseal } = require('../src/net/handshake')
 const { tokenError, LOCAL_SETTINGS } = require('./agentAuth')
 
 const ROOT = path.join(__dirname, '..')
@@ -80,7 +80,7 @@ function serve () {
   })
   server.on('listening', () => log(`MineBot agent listening on port ${port}`))
 
-  // Nothing runs until play.js has proved it knows agent.token (src/handshake.js).
+  // Nothing runs until play.js has proved it knows agent.token (src/net/handshake.js).
   server.on('connection', (socket, req) => {
     const from = req.socket.remoteAddress
     serverHandshake(socket, {

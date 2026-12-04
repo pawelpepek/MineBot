@@ -1,7 +1,7 @@
 const { Vec3 } = require('vec3')
-const { botDimension } = require('../../ownerLocator')
-const { isDeepWaterAt } = require('../../water')
-const { isNaturalTree } = require('../../trees')
+const { botDimension } = require('../../movement/ownerLocator')
+const { isDeepWaterAt } = require('../../movement/water')
+const { isNaturalTree } = require('../../world/trees')
 
 const SEARCH_RADIUS = 32
 const MINE_RADIUS = 64 // ore in a mine lies deeper than 32 blocks from its entrance (iron peaks at y 16, diamonds below 0)
@@ -16,7 +16,7 @@ const FOUND = 64
 // Which block a Collect mines next. Never one in `failed` (positions as strings, kept on the task:
 // given up, left in place, no way there), a log that isn't a tree's, terrain round a home, or a
 // block it would mine with its head under water.
-// deep: the level a trip goes down to first (diamonds and gold, Collect's params.deep, src/smelter.js).
+// deep: the level a trip goes down to first (diamonds and gold, Collect's params.deep, src/items/smelter.js).
 class TargetFinder {
   constructor (ctx, failed, { deep } = {}) {
     this.ctx = ctx
@@ -103,7 +103,7 @@ class TargetFinder {
         if (this.failed.has(position.toString())) continue
         const block = bot.blockAt(position)
         if (block.name.endsWith('_log') && !isNaturalTree(bot, position)) continue
-        // no holes round the house: only a tree's logs are taken there (src/homeGround.js)
+        // no holes round the house: only a tree's logs are taken there (src/movement/homeGround.js)
         if (!block.name.endsWith('_log') && this.ctx.homeGround?.protects(position)) continue
         if (isDeepWaterAt(bot, position)) continue // it would mine it with its head under water
         return block
@@ -113,7 +113,7 @@ class TargetFinder {
   }
 }
 
-// Any block of a resource (src/resources.js RESOURCES) within maxDistance, a log only if it is a tree's.
+// Any block of a resource (src/world/resources.js RESOURCES) within maxDistance, a log only if it is a tree's.
 function anyNearby (bot, resource, maxDistance) {
   const ids = bot.registry.blocksArray.filter(b => resource.blocks(b.name)).map(b => b.id)
   return bot.findBlocks({ matching: ids, maxDistance, count: 16 })

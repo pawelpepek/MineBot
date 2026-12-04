@@ -1,15 +1,15 @@
 const { goals } = require('mineflayer-pathfinder')
-const { botDimension } = require('../ownerLocator')
-const { choosePortal } = require('../portals')
+const { botDimension } = require('../movement/ownerLocator')
+const { choosePortal } = require('../movement/portals')
 const { NO_PROGRESS_MS } = require('./comeHere')
-const { walkFar } = require('../longWalk')
+const { walkFar } = require('../movement/longWalk')
 
 const PROGRESS_BLOCKS = 1 // walking to a portal: this much closer counts as getting there
 const IN_PORTAL = 1.5 // this close to the portal block it stands in it, waiting to be moved
 
 // Follow's way after an owner who went through a nether portal: the bot walks into the portal by
 // where it last saw them (or the nearest one in sight; else the nearest one it crossed before,
-// src/portalMemory.js, however far) and stands there until the server moves it. Before, it stopped
+// src/memory/portalMemory.js, however far) and stands there until the server moves it. Before, it stopped
 // with "tam nie dojdę" and the owner had to come back and lead it into the portal by hand (Nov 2).
 // A portal it gets no closer to is planned again once, then given up until the owner comes (reset()).
 // report(key, ...args): Follow's, which says a thing once; stopped(): Follow was stopped.
@@ -63,7 +63,7 @@ class PortalFollow {
     this.use(null)
   }
 
-  // The whole way found first, then walked in legs (src/longWalk.js): pathfinder alone restarted
+  // The whole way found first, then walked in legs (src/movement/longWalk.js): pathfinder alone restarted
   // its search every few seconds and never found the way up from under a portal (Nov 20). A way
   // that fails — none found, or a leg it can't walk — is tried once more, then given up.
   walkTo (portal) {
@@ -137,7 +137,7 @@ class PortalFollow {
     return true
   }
 
-  // Paths go round portals except while it heads into one (src/movements.js).
+  // Paths go round portals except while it heads into one (src/movement/movements.js).
   use (position) {
     const bot = this.ctx.bot
     if (position && !this.portal && bot.on) {
