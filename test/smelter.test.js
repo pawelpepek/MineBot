@@ -128,6 +128,7 @@ test('one trip for all that is short: down to diamonds and gold, copper only bes
     aside: ['copper'],
     deep: -54,
     count: 32,
+    enough: { blocks: 32, full: ['coal'], anyFull: ['iron', 'gold'] },
     label: 'rud dla huty'
   })
   // ores waiting: no ore digging, only the coal they lack, and not deep; without a coal chest, nothing
@@ -142,7 +143,63 @@ test('one trip for all that is short: down to diamonds and gold, copper only bes
     { iron: 16, gold: 8 })
   // copper, the least wanted, has a share only when nothing else is short
   const copper = tripFor({ oreSlots: ['iron', 'copper'], waiting: { iron: 30, copper: 0 }, fuel: [{ name: 'coal', count: 8 }] })
-  assert.deepStrictEqual([copper.each, copper.aside, copper.deep], [{ copper: 16 }, [], undefined])
+  assert.deepStrictEqual([copper.each, copper.aside, copper.deep, copper.enough], [{ copper: 16 }, [], undefined, undefined])
+  // iron and gold without coal: back once either is done and 24 ore blocks are dug
+  assert.deepStrictEqual(tripFor({ oreSlots: ['iron', 'gold'], waiting: { iron: 30, gold: 0 }, fuel: [{ name: 'coal', count: 10 }] }).enough,
+    { blocks: 24, full: [], anyFull: ['iron', 'gold'] })
+})
+
+test('plenty of ore dug with the gold still short: the trip ends, not at the last piece', async () => {
+  // Dec 4: coal 8 of 8, iron 16 of 16, gold 4 of 8, lots of other ore — it went on looking for gold
+  const { Collect } = require('../src/behaviors/collect')
+  const ores = [['coal_ore', 1], ['iron_ore', 2], ['iron_ore', 3], ['gold_ore', 4], ['lapis_ore', 5], ['lapis_ore', 6],
+    ['redstone_ore', 7], ['gold_ore', 40]]
+  const world = new Map(ores.map(([name, x]) => [x, { name, type: registry.blocksByName[name].id, position: new Vec3(x, 60, 0) }]))
+  const inventory = [{ name: 'iron_pickaxe', count: 1 }, { name: 'torch', count: 16 }]
+  const drop = { coal_ore: ['coal', 1], iron_ore: ['raw_iron', 1], gold_ore: ['raw_gold', 1], lapis_ore: ['lapis_lazuli', 6], redstone_ore: ['redstone', 4] }
+  const dug = []
+  const bot = new (require('node:events').EventEmitter)()
+  Object.assign(bot, {
+    registry,
+    game: { dimension: 'minecraft:overworld' },
+    entity: { position: new Vec3(0, 61, 0) },
+    inventory: { items: () => inventory, emptySlotCount: () => 20 },
+    pathfinder: { setMovements () {}, setGoal () {}, goto: async () => {} },
+    blockAt: pos => world.get(pos.x) ?? { name: 'stone', type: 1, position: pos },
+    findBlocks: ({ matching, point, maxDistance = 64 }) => [...world.values()]
+      .filter(b => matching.includes(b.type) && b.position.distanceTo(point ?? bot.entity.position) <= maxDistance)
+      .sort((a, b) => a.position.x - b.position.x).map(b => b.position),
+    findBlock: () => null,
+    collectBlock: {
+      async collect (target) {
+        world.delete(target.position.x)
+        dug.push(target.name)
+        const [name, count] = drop[target.name]
+        const stack = inventory.find(i => i.name === name)
+        if (stack) stack.count += count
+        else inventory.push({ name, count })
+      },
+      cancelTask: async () => {}
+    }
+  })
+  const task = {
+    params: {
+      ores: ['coal', 'iron', 'gold', 'diamond', 'redstone', 'lapis'],
+      each: { coal: 1, iron: 2, gold: 2 },
+      count: 5,
+      enough: { blocks: 5, full: ['coal'], anyFull: ['iron', 'gold'] },
+      label: 'rud dla huty'
+    }
+  }
+  const job = new Collect({ bot, say: () => {}, movements: { mining: {} } }, task)
+  job.start()
+  for (let i = 0; i < 300 && !job.done; i++) await new Promise(resolve => setImmediate(resolve))
+  assert.ok(job.done)
+  // five blocks dug (lapis counted as blocks, not its 6 items), coal and iron done: back without the
+  // far gold — the rest of the vein it stands in may still be taken
+  assert.deepStrictEqual(dug.slice(0, 5), ['coal_ore', 'iron_ore', 'iron_ore', 'gold_ore', 'lapis_ore'])
+  assert.ok(world.has(40), `the gold 40 blocks off is left; dug ${dug}`)
+  assert.deepStrictEqual(task.shares.map(share => share.got), [1, 2, 1])
 })
 
 test('"czekaj, bo…" said to someone in the room is no command; "czekaj" still is', () => {
@@ -306,7 +363,7 @@ test('nothing to put in and the ore chests empty: one trip for the ores, their c
   assert.deepStrictEqual(said, [['smelterTrip', ['8 węgla', '16 żelaza', '8 złota'], true]])
   assert.deepStrictEqual(behavior.followUps[0], {
     action: ACTIONS.COLLECT,
-    params: { ores: ['coal', 'iron', 'gold', 'diamond', 'redstone', 'lapis', 'emerald', 'copper'], each: { coal: 8, iron: 16, gold: 8 }, aside: ['copper'], deep: -54, count: 32, label: 'rud dla huty' }
+    params: { ores: ['coal', 'iron', 'gold', 'diamond', 'redstone', 'lapis', 'emerald', 'copper'], each: { coal: 8, iron: 16, gold: 8 }, aside: ['copper'], deep: -54, count: 32, enough: { blocks: 32, full: ['coal'], anyFull: ['iron', 'gold'] }, label: 'rud dla huty' }
   })
 })
 

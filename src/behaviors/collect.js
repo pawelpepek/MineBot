@@ -180,6 +180,13 @@ class Collect extends Job {
       ? Object.entries(params.each).map(([key, count]) => ({ count, part: resource.parts[key], atStart: countItems(bot, resource.parts[key].drops) }))
       : null
     const got = share => countItems(bot, share.part.drops) - share.atStart
+    // params.enough ({ blocks, full, anyFull }, src/smelter.js): the trip also ends with some shares
+    // open, once `blocks` ore blocks of any kind are dug, every share in `full` is done and one in
+    // `anyFull` is. Blocks dug count over the whole task, a resumed one too.
+    const shareOf = shares ? Object.fromEntries(Object.keys(params.each).map((key, i) => [key, shares[i]])) : {}
+    const shareDone = key => shareOf[key] && got(shareOf[key]) >= shareOf[key].count
+    const enoughDug = () => params.enough && (this.task.oreBlocks ?? 0) >= params.enough.blocks &&
+      params.enough.full.every(shareDone) && params.enough.anyFull.some(shareDone)
     const aside = params.aside ?? []
     const free = shares
       ? Object.entries(resource.parts).filter(([key]) => !(key in params.each) && !aside.includes(key)).map(([, part]) => part)
@@ -202,7 +209,12 @@ class Collect extends Job {
       if (shares) this.task.shares = Object.keys(params.each).map((key, i) => ({ key, got: Math.min(got(shares[i]), shares[i].count), count: shares[i].count }))
       // Enough — but ore comes in veins, and leaving half a vein of diamonds behind is a waste:
       // the rest of the vein it is in still gets mined (only that vein, not every ore in sight).
-      const enough = shares ? open.length === 0 : collected >= goalNow()
+      const enough = shares ? open.length === 0 || enoughDug() : collected >= goalNow()
+      if (shares && enough && open.length > 0 && !this.task.enoughLogged) {
+        this.task.enoughLogged = true
+        console.log(`Collect: ${this.task.oreBlocks} ore blocks dug, coming back with ` +
+          this.task.shares.map(share => `${share.key} ${share.got}/${share.count}`).join(', '))
+      }
       const active = shares ? withoutDone(bot.registry, resource, shares, open) : resource
       const wanted = shares ? kindsOf(bot.registry, resource, [...open.map(share => share.part), ...free]) : resource
       const extras = shares
@@ -260,6 +272,7 @@ class Collect extends Job {
           console.log(`Collect: ${block.name} at ${block.position} was left in place, skipping it`)
         } else {
           mined.push(block.position)
+          this.task.oreBlocks = (this.task.oreBlocks ?? 0) + 1
         }
       } catch (err) {
         if (this.stopped) return
