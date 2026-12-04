@@ -88,3 +88,23 @@ test('with a target on the far side, the portal with the shortest walk in all wi
   assert.deepStrictEqual(pairs.nearest('overworld', from, 'the_nether').position, new Vec3(10, 64, 0))
   assert.deepStrictEqual(pairs.nearest('overworld', from, 'the_nether', new Vec3(-80, 37, 50)).position, new Vec3(-500, 70, 200))
 })
+
+test('choosePortal: a remembered portal first, one in sight first when following the owner', () => {
+  const { choosePortal } = require('../src/portals')
+  const pairs = new PortalPairs(null)
+  pairs.add(end('overworld', 300, 64, 0), end('the_nether', 37, 64, 0))
+  const inSight = new Vec3(5, 64, 0)
+  const bot = {
+    game: { dimension: 'minecraft:overworld' },
+    entity: { position: new Vec3(0, 64, 0) },
+    registry: { blocksByName: { nether_portal: { id: 1 } } },
+    blockAt: () => null,
+    findBlock: () => ({ position: inSight })
+  }
+  assert.deepStrictEqual(choosePortal(bot, pairs, 'the_nether'), { position: new Vec3(300, 64, 0), seen: false })
+  assert.deepStrictEqual(choosePortal(bot, pairs, 'the_nether', { inSight: true }), { position: inSight, seen: true })
+  assert.deepStrictEqual(choosePortal(bot, null, 'the_nether'), { position: inSight, seen: true }, 'none remembered')
+  assert.strictEqual(choosePortal(bot, pairs, 'the_end'), null, 'no nether portal goes there')
+  bot.findBlock = () => null
+  assert.deepStrictEqual(choosePortal(bot, pairs, 'the_nether', { inSight: true }), { position: new Vec3(300, 64, 0), seen: false })
+})

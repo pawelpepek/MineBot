@@ -253,12 +253,12 @@ test('a portal it gets no closer to: planned again once, then given up until the
   await settle()
   const walks = goals.length
 
-  follow.portalBestAt = 0 // half a minute, not a block closer
+  follow.portal.bestAt = 0 // half a minute, not a block closer
   await locateAgain(follow)
   assert.strictEqual(goals.length, walks + 2, 'the path is planned again')
   assert.deepStrictEqual([goals.at(-1).x, goals.at(-1).z], [11, 0])
 
-  follow.portalBestAt = 0
+  follow.portal.bestAt = 0
   await locateAgain(follow)
   assert.strictEqual(goals.at(-1), null)
   assert.strictEqual(companion.enterPortals, false)
@@ -269,6 +269,6 @@ test('a portal it gets no closer to: planned again once, then given up until the
 
   bot.players.Owner = { entity: { id: 1, position: new Vec3(3, 64, 0) } }
   follow.update()
-  assert.strictEqual(follow.unreachablePortal, null)
+  assert.strictEqual(follow.portal.unreachable, null)
   assert.strictEqual(goals.at(-1).constructor.name, 'GoalFollow')
 })

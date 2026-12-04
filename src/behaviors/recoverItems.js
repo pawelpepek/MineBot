@@ -1,7 +1,7 @@
 const { goals } = require('mineflayer-pathfinder')
 const { isDroppedItem } = require('../world')
 const { botDimension } = require('../ownerLocator')
-const { portalJoins, findPortal } = require('../portals')
+const { portalJoins, choosePortal } = require('../portals')
 const { isSubmerged } = require('../water')
 const { Job, WALK_ATTEMPTS } = require('./job')
 const { sleep } = require('../delay')
@@ -76,8 +76,7 @@ class RecoverItems extends Job {
     const { bot, portals, say } = this.ctx
     const here = botDimension(bot)
     const spot = spots.find(s => portalJoins(here, s.dimension))
-    const remembered = spot ? portals?.nearest(here, bot.entity.position, spot.dimension, spot.position)?.position : null
-    const portal = remembered ?? (spot ? findPortal(bot)?.position : null)
+    const portal = spot ? choosePortal(bot, portals, spot.dimension, { towards: spot.position })?.position : null
     if (!portal) {
       say('deathElsewhere')
       return false

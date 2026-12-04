@@ -1,7 +1,7 @@
 const { resolveResource, resolveItems, resolveOreGroup } = require('../resources')
 const { makeSpace, tierOf, MIN_FREE_SLOTS } = require('../inventorySpace')
 const { botDimension } = require('../ownerLocator')
-const { portalJoins, findPortal } = require('../portals')
+const { choosePortal } = require('../portals')
 const { lightUp } = require('../torches')
 const { nextTick } = require('../delay')
 const { walkFar } = require('../longWalk')
@@ -260,11 +260,7 @@ class Collect extends Job {
   async crossTo (resource) {
     const { bot, portals, say } = this.ctx
     const what = this.task.params.label ?? resource.label // "pradawne zgliszcza", as it was named
-    const here = botDimension(bot)
-    const joins = portalJoins(here, resource.dimension)
-    const portal = joins
-      ? portals?.nearest(here, bot.entity.position, resource.dimension)?.position ?? findPortal(bot)?.position
-      : null
+    const portal = choosePortal(bot, portals, resource.dimension)?.position
     if (!portal) {
       say('onlyInNether', what)
       return false
