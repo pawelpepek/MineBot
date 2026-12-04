@@ -63,7 +63,11 @@ class ComeHere {
     this.bestAt = Date.now()
     bot.on('path_update', this.onPath)
     bot.pathfinder.goto(new goals.GoalNear(x, y, z, ARRIVE_DISTANCE))
-      .catch(() => { if (!this.stopped) say(shutInWithoutPickaxe(bot) ? 'shutInNoPickaxe' : 'cantReach') })
+      .catch(() => {
+        if (this.stopped) return
+        say(shutInWithoutPickaxe(bot) ? 'shutInNoPickaxe' : 'cantReach')
+        if (!this.gaveUp) this.ctx.stuckWatch?.noWay() // no way at all (not merely slow): the escape ladder climbs on
+      })
       .finally(() => {
         bot.removeListener('path_update', this.onPath)
         this.done = true

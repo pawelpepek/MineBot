@@ -173,6 +173,7 @@ class Follow {
       this.unreachableOwner = position.clone()
       console.log(`Follow: no way to the owner at ${position.floored()} from ${bot.entity.position.floored()}, waiting for them to move`)
       this.report(shutInWithoutPickaxe(bot) ? 'shutInNoPickaxe' : 'cantReach')
+      this.ctx.stuckWatch?.noWay() // standing with no goal, the watch sees no stall: the escape ladder climbs on
     }).catch(err => console.log(`Follow: walking to the owner: ${err.message}`))
   }
 

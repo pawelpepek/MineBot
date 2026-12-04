@@ -6,6 +6,7 @@ const { sleep } = require('../delay')
 const BACK_OFF_MS = 1000 // backing off: this long walking back and jumping, away from where it was heading
 const SAFE_MIN = 3 // a safe spot is at least this far from where it got stuck
 const OPEN_SKY = 13 // sky light at the head this strong: out from under the rock
+const CLEAR_ABOVE = 3 // …and no solid block this many blocks over the head
 const SEA_LEVEL = 63 // where the surface is guessed to be, for the search's estimate
 const HELD_REPEAT_MS = 120000 // after an escape, the behavior that starts again doesn't repeat itself
 
@@ -64,11 +65,15 @@ class Escape {
 
   async walkOut (goal, movements, label) {
     const { bot } = this.ctx
-    if (movements) bot.pathfinder.setMovements(movements)
+    if (movements) {
+      movements.escaping = true // home ground may be dug to get out (src/movements.js)
+      bot.pathfinder.setMovements(movements)
+    }
     try {
       const reached = await walkFar(bot, goal, { stopped: () => this.stopped, label: `Escape ${label}` })
       return reached ? `got ${label}` : `no way ${label}`
     } finally {
+      if (movements) movements.escaping = false
       if (this.ctx.movements?.companion) bot.pathfinder.setMovements(this.ctx.movements.companion)
     }
   }
@@ -105,14 +110,24 @@ class GoalOpenSpot {
   isValid () { return true }
 }
 
-// Out from under the rock: the head where the sky light is strong.
+// Out from under the rock: the head where the sky light is strong and nothing solid right above it.
+// Sky light spreads sideways too: on Dec 4 the bot dug up into a ditch beside the house, bright
+// enough at the head, under a block of grass, and stood there unable to reach the owner above it.
 class GoalOpenSky {
   constructor (bot) {
     this.bot = bot
   }
 
   heuristic (node) { return Math.max(0, SEA_LEVEL - node.y) }
-  isEnd (node) { return (this.bot.blockAt(at(node, 1))?.skyLight ?? 0) >= OPEN_SKY }
+
+  isEnd (node) {
+    if ((this.bot.blockAt(at(node, 1))?.skyLight ?? 0) < OPEN_SKY) return false
+    for (let dy = 2; dy <= 1 + CLEAR_ABOVE; dy++) {
+      if (this.bot.blockAt(at(node, dy))?.boundingBox === 'block') return false
+    }
+    return true
+  }
+
   hasChanged () { return false }
   isValid () { return true }
 }

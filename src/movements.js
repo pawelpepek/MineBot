@@ -57,6 +57,10 @@ class CompanionMovements extends Movements {
     this.liquidCost = 3 // swim only when there's no reasonable way around: getting out of water is fiddly
     this.allowedTargets = new Set() // "(x, y, z)" of a block the bot may break although it isn't terrain
     this.homeGround = null // src/homeGround.js: the ground round the homes, never dug (set in src/bot.js)
+    // Escaping a pocket (src/behaviors/escape.js) the bot may dig home ground too: on Dec 4 Follow led
+    // it up an old tunnel under the house into a dead end, and with every way out a block of dirt
+    // away, the safe-spot and dig-up rungs found no way either (logs/stuck.log).
+    this.escaping = false
     // walking through them hurts: in game the bot lost health to berry bushes while following
     this.blocksToAvoid.add(bot.registry.blocksByName.sweet_berry_bush.id)
     this.handOpenable = new Set(bot.registry.blocksArray.filter(b => isHandOpenable(b.name)).map(b => b.id))
@@ -125,7 +129,7 @@ class CompanionMovements extends Movements {
     if (!super.safeToBreak(block)) return false
     if (this.allowedTargets.has(block.position.toString())) return true
     if (block.name.endsWith('_leaves')) return block.getProperties?.().persistent === false // placed leaves are persistent
-    if (this.homeGround?.protects(block.position)) return false // no holes round the house (src/homeGround.js)
+    if (!this.escaping && this.homeGround?.protects(block.position)) return false // no holes round the house (src/homeGround.js)
     return isNaturalTerrain(block.name)
   }
 

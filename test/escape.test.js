@@ -63,6 +63,23 @@ test('dig up: from a pocket in the rock, the way goes up until the head is under
   assert.ok(!result.path.some((node, i) => i > 0 && node.y < result.path[i - 1].y), 'never goes down')
 })
 
+test('under the house: no way up while walking, but escaping digs home ground too', () => {
+  // Dec 4: Follow led the bot up an old tunnel under the house into a dead end; the dig-up rung
+  // kept to home ground's no-dig rule and found no way (logs/stuck.log)
+  const { HomeGround } = require('../src/homeGround')
+  const bot = pocketBot()
+  bot.game.dimension = 'minecraft:overworld'
+  const places = { all: () => [{ name: 'home', position: new Vec3(10, 64, 10), dimension: 'overworld' }] }
+  const search = escaping => {
+    const movements = new MiningMovements(bot)
+    movements.homeGround = new HomeGround(bot, places)
+    movements.escaping = escaping
+    return complete(new AStar(new Move(0, 50, 0, 0, 0), movements, new GoalOpenSky(bot), 20000))
+  }
+  assert.strictEqual(search(false).status, 'noPath')
+  assert.strictEqual(search(true).status, 'success')
+})
+
 test('a safe spot: the nearest place to stand at least 3 blocks away, along the tunnel', () => {
   const bot = pocketBot({ cave: true })
   const from = new Vec3(0, 50, 0)
@@ -83,20 +100,23 @@ function escapeCtx (bot) {
     clearControlStates () { this.controls = {} },
     lookAt: async () => {}
   })
+  const movements = { companion: { name: 'companion', escaping: false }, mining: { name: 'mining', escaping: false } }
+  const escapingDuringWalk = []
   bot.pathfinder = {
     ...bot.pathfinder,
     setGoal () {},
-    setMovements: m => set.push(m),
-    movements: 'companion',
+    setMovements: m => { set.push(m.name); bot.pathfinder.movements = m },
+    movements: movements.companion,
     getPathFromTo: function * (movements, from, goal) {
+      escapingDuringWalk.push(movements.escaping)
       yield { result: { status: 'success', path: [new Vec3(0, 64, 0)], time: 1, visitedNodes: 1 } }
     },
     goto: async goal => { bot.entity.position = new Vec3(0.5, 64, 0.5) }
   }
   const say = () => {}
   say.holdRepeats = ms => held.push(ms)
-  const ctx = { bot, say, movements: { companion: 'companion', mining: 'mining' }, stuckWatch: { escaped: () => escaped.push(true) } }
-  return { ctx, held, escaped, set }
+  const ctx = { bot, say, movements, stuckWatch: { escaped: () => escaped.push(true) } }
+  return { ctx, held, escaped, set, escapingDuringWalk }
 }
 
 async function runEscape (ctx, pending) {
@@ -109,9 +129,11 @@ async function runEscape (ctx, pending) {
 test('dig up with a pickaxe: walks out with mining movements, then back to the companion ones', async () => {
   const bot = pocketBot()
   bot.inventory.items = () => [{ name: 'iron_pickaxe', maxDurability: 250, durabilityUsed: 0 }]
-  const { ctx, held, escaped, set } = escapeCtx(bot)
+  const { ctx, held, escaped, set, escapingDuringWalk } = escapeCtx(bot)
   await runEscape(ctx, { rung: 'digUp', cause: 'noPath' })
   assert.deepStrictEqual(set, ['mining', 'companion'])
+  assert.deepStrictEqual(escapingDuringWalk, [true], 'home ground may be dug on the way out')
+  assert.strictEqual(ctx.movements.mining.escaping, false, 'and not afterwards')
   assert.strictEqual(bot.entity.position.y, 64)
   assert.deepStrictEqual(escaped, [true], 'the watch starts its clock again')
   assert.strictEqual(held.length, 1, 'the behavior starting again does not repeat itself')
@@ -153,4 +175,22 @@ test('GoalOpenSky ends only where the head has the sky', () => {
   const goal = new GoalOpenSky(bot)
   assert.strictEqual(goal.isEnd(new Vec3(0, 50, 0)), false)
   assert.strictEqual(goal.isEnd(new Vec3(0, 64, 0)), true)
+})
+
+test('GoalOpenSky: bright at the head under an overhang is not out yet', () => {
+  // Dec 4: dug up into a ditch beside the house, lit from the side under a block of grass
+  const bot = pocketBot()
+  const blockAt = bot.blockAt
+  bot.blockAt = pos => {
+    const block = blockAt(pos)
+    if (pos.x === 0 && pos.z === 0 && pos.y === 66) {
+      const grass = Block.fromProperties('grass_block', {}, 0)
+      grass.position = pos
+      return grass
+    }
+    return block
+  }
+  const goal = new GoalOpenSky(bot)
+  assert.strictEqual(goal.isEnd(new Vec3(0, 64, 0)), false, 'grass one block over the head')
+  assert.strictEqual(goal.isEnd(new Vec3(1, 64, 0)), true)
 })

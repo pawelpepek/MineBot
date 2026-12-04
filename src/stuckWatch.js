@@ -79,6 +79,24 @@ class StuckWatch {
     this.pending = { rung, cause, since: now, taken: false, heading: goal && Number.isFinite(goal.x) ? new Vec3(goal.x, goal.y, goal.z) : null }
   }
 
+  // A behavior found no way at all and now stands waiting with no goal, so check() never sees the
+  // stall. Counted as one here, and the ladder climbs on: on Dec 4 Follow said "Nie mogę do ciebie
+  // dojść." in a dead-end tunnel under the house and stood there, one rung short of digging up.
+  noWay (now = Date.now()) {
+    const { bot } = this
+    if (!bot.entity || this.pending) return
+    const position = bot.entity.position
+    this.lastStatus = 'noPath'
+    const anchor = { position: position.clone(), since: now, statuses: { noPath: 1 }, resets: {}, logged: true }
+    const rung = this.nextRung(position, now)
+    this.record(anchor, 'noPath', 0, rung)
+    if (rung === 'giveUp') {
+      this.tell(now, 'stalledAt', position.floored())
+      return
+    }
+    this.pending = { rung, cause: 'noPath', since: now, taken: false, heading: null }
+  }
+
   // The escape the task manager starts now (src/tasks/behaviorFactory.js).
   take () {
     if (this.pending) this.pending.taken = true

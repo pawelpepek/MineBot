@@ -92,3 +92,27 @@ test('an escape nobody took up is dropped after a while, and watching goes on', 
   watch.check(STALLED_MS + 31000)
   assert.strictEqual(watch.pending, null)
 })
+
+test('no way at all, standing with no goal: each one climbs the ladder, then it says where', () => {
+  // Dec 4: Follow said "Nie mogę do ciebie dojść." in a dead-end tunnel and stood there without a
+  // goal, so no stall was ever seen and the ladder stopped one rung short of digging up
+  const { bot, watch, said, entries } = watched()
+  bot.pathfinder.goal = null
+  const rungs = []
+  for (let i = 0; i < RUNGS.length; i++) {
+    watch.noWay(i * 1000)
+    if (watch.pending) rungs.push(watch.take().rung)
+    watch.escaped()
+  }
+  assert.deepStrictEqual(rungs, RUNGS.slice(0, -1))
+  assert.deepStrictEqual(said, [['stalledAt', '(0, -55, 0)']])
+  assert.ok(entries().every(entry => entry.cause === 'noPath'))
+})
+
+test('no way while an escape already waits: nothing more', () => {
+  const { watch } = watched()
+  watch.noWay(0)
+  const first = watch.pending
+  watch.noWay(1000)
+  assert.strictEqual(watch.pending, first)
+})
