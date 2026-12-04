@@ -2,7 +2,8 @@ const test = require('node:test')
 const assert = require('node:assert')
 const { EventEmitter } = require('node:events')
 const { Vec3 } = require('vec3')
-const { Collect, isNaturalTree } = require('../src/behaviors/collect')
+const { Collect } = require('../src/behaviors/collect')
+const { isNaturalTree } = require('../src/trees')
 const { PortalPairs } = require('../src/portalMemory')
 const registry = require('prismarine-registry')('1.21.11')
 const Block = require('prismarine-block')(registry)
@@ -438,7 +439,7 @@ test('a block that takes too long is given up', async () => {
     if (target.position.x !== 0) return collect(target)
     return new Promise((resolve, reject) => {
       bot.collectBlock.cancelTask = async () => reject(new Error('Cancelled'))
-      behavior.targetSince -= 121000 // two minutes on this one block
+      behavior.watch.targetSince -= 121000 // two minutes on this one block
       behavior.update()
     })
   }

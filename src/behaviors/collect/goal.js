@@ -1,0 +1,120 @@
+const { richYOf } = require('../../resources')
+const { countItems } = require('../../inventory')
+
+// What a Collect is after and how far it has got, asked once a round (round()):
+//   collected  blocks' worth gathered over the whole task (a resumed one goes on from task.progress)
+//   enough     the goal is met; only the rest of the vein it is in is still mined
+//   active     what counts as the same vein once it is enough
+//   wanted     what it looks for while it isn't
+//   extras     what it takes only right beside it (EXTRA_REACH), or null
+// Two kinds: one resource up to a count (SingleGoal), or shares of an ore group (ShareGoal).
+function collectGoal (bot, task, resource) {
+  return task.params.each && resource.parts ? new ShareGoal(bot, task, resource) : new SingleGoal(bot, task, resource)
+}
+
+// "Zbierz 16 drewna": what it carries of the resource, counted from when this run began.
+class SingleGoal {
+  constructor (bot, task, resource) {
+    this.bot = bot
+    this.task = task
+    this.resource = resource
+    this.progressAtStart = task.progress ?? 0
+    this.itemsAtStart = this.have(resource.drops)
+  }
+
+  have (names) {
+    return countItems(this.bot.inventory.items(), names)
+  }
+
+  round () {
+    const { resource } = this
+    const collected = this.progressAtStart + this.have(resource.drops) - this.itemsAtStart
+    // read afresh each round: the same command said again may change the count (src/tasks/taskManager.js)
+    const enough = collected >= (this.task.params.count ?? resource.defaultCount)
+    return { collected, enough, active: resource, wanted: resource, extras: null }
+  }
+}
+
+// Shares of an ore group (params.each — "obsługuj hutę": 8 coal, 16 iron, and the other ores on
+// the way): a kind that has its share is left alone, or coal, which is everywhere, would fill the
+// count; it is done when every share is. Kinds without a share are mined as they come, nearest
+// first ("niech kopie to, co jest najbliżej"), except those in params.aside — the least wanted
+// (copper) — which are mined only right beside it. So is a kind once it has its share: more coal
+// within reach is still worth taking ("to ma brać", Nov 22), just not a detour.
+// params.enough ({ blocks, full, anyFull }, src/smelter.js): the trip also ends with some shares
+// open, once `blocks` ore blocks of any kind are dug (task.oreBlocks, over the whole task), every
+// share in `full` is done and one in `anyFull` is.
+class ShareGoal {
+  constructor (bot, task, resource) {
+    this.bot = bot
+    this.task = task
+    this.resource = resource
+    this.progressAtStart = task.progress ?? 0
+    const { each, aside = [] } = task.params
+    const parts = Object.entries(resource.parts)
+    this.shares = null // counted from the first round: after the walk to the mine and the torches
+    this.free = parts.filter(([key]) => !(key in each) && !aside.includes(key)).map(([, part]) => part)
+    this.asideParts = parts.filter(([key]) => aside.includes(key)).map(([, part]) => part)
+  }
+
+  have (names) {
+    return countItems(this.bot.inventory.items(), names)
+  }
+
+  got (share) {
+    return this.have(share.part.drops) - share.atStart
+  }
+
+  done (share) {
+    return this.got(share) >= share.count
+  }
+
+  round () {
+    const { bot, task, resource } = this
+    const { each } = task.params
+    this.shares ??= Object.entries(each).map(([key, count]) => ({ key, count, part: resource.parts[key], atStart: this.have(resource.parts[key].drops) }))
+    const open = this.shares.filter(share => !this.done(share))
+    const closed = this.shares.filter(share => this.done(share))
+    const collected = this.progressAtStart + this.shares.reduce((sum, share) => sum + Math.min(this.got(share), share.count), 0)
+    // "co robisz?" names each share: "węgiel 8 z 8, żelazo 0 z 16" (src/tasks/status.js)
+    task.shares = this.shares.map(share => ({ key: share.key, got: Math.min(this.got(share), share.count), count: share.count }))
+    const enough = open.length === 0 || this.enoughDug()
+    if (enough && open.length > 0 && !task.enoughLogged) {
+      task.enoughLogged = true
+      console.log(`Collect: ${task.oreBlocks} ore blocks dug, coming back with ` +
+        task.shares.map(share => `${share.key} ${share.got}/${share.count}`).join(', '))
+    }
+    return {
+      collected,
+      enough,
+      active: without(bot.registry, resource, closed.flatMap(share => share.part.blockIds)),
+      wanted: kindsOf(bot.registry, resource, [...open.map(share => share.part), ...this.free]),
+      extras: kindsOf(bot.registry, resource, [...this.asideParts, ...closed.map(share => share.part)])
+    }
+  }
+
+  enoughDug () {
+    const { enough } = this.task.params
+    if (!enough || (this.task.oreBlocks ?? 0) < enough.blocks) return false
+    const shareDone = key => {
+      const share = this.shares.find(share => share.key === key)
+      return Boolean(share) && this.done(share)
+    }
+    return enough.full.every(shareDone) && enough.anyFull.some(shareDone)
+  }
+}
+
+// The group narrowed to these kinds (resolveResource results), searched as deep as they lie.
+function kindsOf (registry, resource, parts) {
+  const blockIds = parts.flatMap(part => part.blockIds)
+  return { ...resource, blockIds, richY: richYOf(blockIds.map(id => registry.blocks[id])) }
+}
+
+// The group without these blocks (the kinds whose share is done), searched as deep as what is left lies.
+function without (registry, resource, done) {
+  if (done.length === 0) return resource
+  const blockIds = resource.blockIds.filter(id => !done.includes(id))
+  return { ...resource, blockIds, richY: richYOf(blockIds.map(id => registry.blocks[id])) }
+}
+
+module.exports = { collectGoal }
