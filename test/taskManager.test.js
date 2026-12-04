@@ -532,3 +532,24 @@ test('without a weapon it runs from a skeleton that hit it from afar; hits by ot
   assert.strictEqual(tasks.selection.kind, 'FLEE')
   tasks.stop()
 })
+
+test('whereMob counts a mob as the rules do: radius, sight, an owner it can help, a recent hit', () => {
+  const bot = fakeBot()
+  bot.world.raycast = (eyes, direction) => direction.x < 0 ? { name: 'stone' } : null // a wall on the -x side
+  bot.players.Owner = { entity: { username: 'Owner', position: new Vec3(10, 64, 0) } }
+  const tasks = new TaskManager({ bot, owner: 'Owner', say () {} })
+  const mob = (id, name, x, z = 0) => (bot.entities[id] = { id, name, type: 'hostile', position: new Vec3(x, 64, z) })
+  assert.strictEqual(tasks.whereMob(mob(1, 'zombie', 6)), 'bot')
+  assert.strictEqual(tasks.whereMob(mob(2, 'zombie', -6)), null, 'behind the wall, out of sight')
+  assert.strictEqual(tasks.whereMob(mob(3, 'zombie', -3)), 'bot', 'right next to it, wall or not')
+  assert.strictEqual(tasks.whereMob(mob(4, 'zombie', 14)), 'owner', '4 blocks from the owner, 10 from the bot')
+  assert.strictEqual(tasks.whereMob(mob(5, 'zombie', 0, 12)), null, '12 from the bot, 15.6 from the owner')
+  assert.strictEqual(tasks.whereMob(mob(6, 'creeper', 7)), 'bot')
+  assert.strictEqual(tasks.whereMob(mob(7, 'creeper', 0, 9)), null, 'a creeper counts within its own radius')
+  assert.strictEqual(tasks.whereMob({ id: 8, name: 'cow', type: 'animal', position: new Vec3(2, 64, 0) }), null)
+  const archer = mob(9, 'skeleton', 0, 12)
+  tasks.attackers.noteHurt(bot, bot.entity, archer)
+  assert.strictEqual(tasks.whereMob(archer), 'bot', 'it shot the bot from out of range')
+  bot.players.Owner.entity.position = new Vec3(30, 64, 0)
+  assert.strictEqual(tasks.whereMob(mob(10, 'zombie', 34)), null, 'the owner is too far to help')
+})

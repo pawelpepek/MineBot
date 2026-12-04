@@ -25,6 +25,12 @@ class Attackers {
     this.hits.set(source.id, this.now())
   }
 
+  // Whether this mob hurt the bot lately and is still within RADIUS.
+  counts (bot, entity) {
+    const at = this.hits.get(entity.id)
+    return at !== undefined && this.now() - at <= MEMORY_MS && world.distanceTo(bot, entity) <= RADIUS
+  }
+
   // The nearest mob that hurt the bot lately and is still within RADIUS, or null.
   nearest (bot) {
     const now = this.now()

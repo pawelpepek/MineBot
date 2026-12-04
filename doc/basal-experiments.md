@@ -458,6 +458,97 @@ question adds ~160 ms on top. It fits the bot's 1.5 s timeout, but with the game
 only get slower. **Better kept on the RTX 3060.** If it ever runs on Pascal, pass
 `--dtype float16`.
 
+## 10. Validation against the logs (4.12)
+
+Everything logged up to 4.12 replayed through today's question and today's rules (basal-serve
+eager, RTX 3060, Basal alone on the GPU): 1627 distinct voice utterances, 1470 situations from
+1.11 on. Labels as in [Method](#method); "November+" are the 254 utterances first heard after 1.11,
+after the labels were last tuned, so they are a held-out set.
+
+### Commands
+
+What happened live (`decidedBy` in `logs/commands.jsonl`): Basal decided 1091 times. Today's rules
+pick the same command in 933, another in 17, none in 141 — 90 of those were Whisper's "KONIEC!"
+(31.10) taken as STOP, since filtered out in `voice/speech.py`.
+
+| Replay, threshold 0.6 | All | October (tuned on) | November+ (held out) |
+|---|---|---|---|
+| labelled commands / talk | 568 / 533 | 426 / 420 | 142 / 113 |
+| commands right | 48% | 52% | 38% |
+| talk with no action | 97% | 97% | 98% |
+| most sure 50% right | 70% | 70% | 66% |
+| at 0.6: sure & right / wrong / acted on talk | 164 / 10 / 15 | 127 / 9 / 13 | 37 / 1 / 2 |
+
+The harm columns hold on the held-out month: one confident wrong command in 142. "Commands right"
+fell because Basal now leaves most collect commands to the rules: of 166 complete ones ("Kop
+kamień.", "Przynieś 16 żelaza.") 102 go to UNKNOWN, mostly at 0.4–0.6; 41 are confidently COLLECT.
+In October's measurement "Przynieś 16 żelaza." was a confident collect; since then the main
+question grew to 24 options (harvest, loot, smelt, spawn), and UNKNOWN takes what used to cross the
+threshold. No harm — on UNKNOWN the rules act — but Basal adds nothing on collect.
+
+Calibration (labelled commands where Basal named one):
+
+| Confidence | 0.3–0.4 | 0.4–0.5 | 0.5–0.6 | 0.6–0.7 | 0.7–0.8 | 0.8–0.9 |
+|---|---|---|---|---|---|---|
+| right | 53% (45) | 74% (43) | 85% (55) | 93% (75) | 95% (64) | 94% (31) |
+
+Lowering the threshold to 0.5 (October set: 122 / 9 / 10 instead of 94 / 6 / 6; November+:
+45 / 4 / 2 instead of 37 / 1 / 2) adds almost only commands the rules read anyway, so the bot would
+act the same, plus a few more wrong ones and reactions to talk. **Kept 0.6.**
+
+Where Basal acts and the rules find nothing (32, any length): mostly real misheard commands —
+"Przyjdź na mnie.", "Poczekaj.", "Zostanie.", "Przestuj.", "Jakie rzeczy masz?", "Cza robisz.",
+"Zrób kamienny killoff." (CRAFT isn't a rule command without the plan) — and a handful of room talk
+taken for STATUS. Where it overrides the rules (13): the known confusions — "Chodź na mnie." →
+COME_HERE (arguably right), "Daj mi, co masz." → inventory (wrong), "Czekaj, stój." / "Stój tu." →
+STAY — and one real gain, "Zbierz wszystkie plony, a później…" → HARVEST where the rules saw STORE.
+
+A correction signal — the player says "stój"/"nie…" or another command within 12 s — didn't tell
+good decisions from bad: 19% after Basal's, 17% after the rules'. The player chains commands.
+
+Latency: median 257 ms, p90 379 ms per command. Under a full GPU (Basal, Whisper and Bielik
+together, 12.0 of 12.3 GB) single requests took over 5 s now and then.
+
+Not in the log: Basal's answer when no action came of a sentence (`basalChoice` is written only
+with an action), so the UNKNOWN answers that keep talk out of the chat can't be checked live.
+
+### Situations
+
+Since the 31.10 fixes Basal agreed with the rules in 36% of logged situations — carrying on (rules)
+vs fleeing or fighting (Basal) 774 times. Mostly the question's fault: the two see different mobs.
+
+- **Radius.** The rules react to a hostile within 8 blocks of the bot (`THREAT_RADIUS_BOT`), or
+  within 10 of the owner when the owner is within 16. The question lists every mob up to 16 blocks
+  as "Wrogowie przy bocie" (`NEAR_BOT`). With a mob there Basal never once answered CARRY_ON.
+- **Sight and shelter.** The rules skip a mob out of sight farther than 4 blocks and one outside the
+  shelter the bot is in; the shadow's `nearbyMobs()` doesn't. 121 situations of "6 health, no
+  weapon, zombie 5 blocks off": the rules carried on (the zombie was behind a wall), Basal fled.
+  The log doesn't record sight, so this can't be replayed.
+
+Replayed with the mob list split the rules' way — within 8 of the bot; within 10 of a guarded owner;
+the rest left out or in a sentence "Daleko, na razie niegroźni: …" (both gave the same):
+
+| | Logged | Rules' radii |
+|---|---|---|
+| agree, all 1470 | 36% | **72%** |
+| agree where still asked (980) | 52% | 60% |
+| rules carry on, Basal fights or flees | 774 | 153 |
+| rules flee, Basal fights | 60 | 88 |
+
+What's left: the 121 sight/shelter cases; EAT at full health with food 14–19 (100 — the rules eat
+below 14, or when hurt below 18); fighting with weapon and armor at ≤ 10 health where the rules flee
+(88 — the label's "dość zdrowia" doesn't hold it, as with the 3-heart skeleton in the hand-written
+cases); creepers 8–16 blocks off, which the rules flee from at their own radius
+(`creepers.radiusFor`) and the replay put out of range.
+
+Before the 10 deaths since 1.11 Basal would have saved none: before the skeleton shot on 1.11 it
+said FIGHT down to 1 health; the others were drowning, lava, or flights both sides chose.
+
+**Changed (4.12):** the shadow question now gets the rules' own mob list — `TaskManager.whereMob()`,
+the same radius, sight, shelter and creeper-radius tests `snapshot()` uses, each mob marked near the
+bot or only near the owner, the latter as "Wrogowie przy graczu: …". Otherwise the log measured the
+difference in input, not in judgement. Not yet played with.
+
 ## Conclusions
 
 1. **One question over all commands ranks Basal's answers best.** Every split — categories,
@@ -475,3 +566,8 @@ only get slower. **Better kept on the RTX 3060.** If it ever runs on Pascal, pas
    mishearings is cheaper.
 7. **Labels from the rules measure harm, not gain.** A human-reviewed set from the logs is the next
    step for every decision of this kind.
+8. **The harm stays low on unseen data.** A month of commands Basal was never tuned on: 1 confident
+   wrong command in 142, 2 reactions to talk in 113. Its gain is a few dozen misheard short commands;
+   on collect it now hands nearly everything to the rules.
+9. **In shadow mode, give Basal the same facts the rules use.** Two thirds of the situation
+   disagreements were mobs the rules ignore by design (too far, out of sight, outside the shelter).

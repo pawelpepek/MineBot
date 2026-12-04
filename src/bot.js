@@ -87,7 +87,13 @@ function createBot (config, voice = null) {
   const tasks = new TaskManager(ctx)
   // Basal judges situations too, for now only into logs/situations.jsonl next to the rules' decision
   if (config.decision.engine === 'basal' && config.decision.shadowSituations) {
-    const shadow = new SituationShadow({ bot, owner: config.owner, url: config.decision.basalUrl, activity: () => tasks.describeWork() })
+    const shadow = new SituationShadow({
+      bot,
+      owner: config.owner,
+      url: config.decision.basalUrl,
+      whereMob: e => tasks.whereMob(e),
+      activity: () => tasks.describeWork()
+    })
     tasks.observer = (state, selection) => shadow.observe(state, selection)
   }
   // what the logs say the bot was doing: the task's action, or the behavior's name

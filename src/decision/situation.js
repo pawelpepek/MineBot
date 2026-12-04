@@ -27,7 +27,9 @@ const OWNER_OPTIONS = {
 
 const LOW_HEALTH = 10 // as in src/tasks/selector.js
 const FULL_FOOD = 20 // nothing can be eaten with a full food bar
-const NEAR_BOT = 16 // farther mobs are in the list only because they are near the owner
+// Logs before Dec 4 have no mob.nearBot: there every mob within 16 blocks counted as near the bot.
+const NEAR_BOT = 16
+const isNearBot = mob => mob.nearBot ?? mob.distance <= NEAR_BOT
 
 const DANGER = {
   melee: 'walczy wręcz',
@@ -44,7 +46,8 @@ const DANGER = {
 //                  // fleeing, eating or fighting: Basal echoed "Uciekam…" with FLEE 110 times of 110
 //   ownerDistance, // blocks, or null when the owner is out of sight
 //   night,
-//   mobs,          // [{ name, danger: key of DANGER, distance, ownerDistance }], nearest first
+//   mobs,          // [{ name, danger: key of DANGER, nearBot, distance, ownerDistance }], nearest first; nearBot:
+//                  // the rules count it near the bot itself (TaskManager.whereMob), not only near the owner
 //   recent         // short Polish sentences about the last seconds ("bot stracił 3 punkty zdrowia")
 // }
 function describeSituation (facts) {
@@ -62,13 +65,15 @@ function describeSituation (facts) {
 }
 
 // Mobs only near the owner go in a sentence of their own: in one list a skeleton 129 blocks away
-// made Basal flee as if it stood next to the bot (51 times in the Oct 31 log).
+// made Basal flee as if it stood next to the bot (51 times in the Oct 31 log). Which mobs are listed,
+// and where, the rules decide (TaskManager.whereMob): with every mob within 16 blocks "przy bocie",
+// Basal fled or fought in 774 logged situations where the rules carried on (Dec 4).
 function describeMobs (mobs) {
   if (mobs.length === 0) return ['W pobliżu nie ma wrogów.']
-  const nearBot = mobs.filter(mob => mob.distance <= NEAR_BOT)
-  const nearOwner = mobs.filter(mob => mob.distance > NEAR_BOT)
+  const nearBot = mobs.filter(isNearBot)
+  const nearOwner = mobs.filter(mob => !isNearBot(mob))
   const lines = [nearBot.length === 0 ? 'Przy bocie nie ma wrogów.' : `Wrogowie przy bocie: ${nearBot.map(describeMob).join('; ')}.`]
-  if (nearOwner.length > 0) lines.push(`Wrogowie przy graczu, daleko od bota: ${nearOwner.map(describeOwnersMob).join('; ')}.`)
+  if (nearOwner.length > 0) lines.push(`Wrogowie przy graczu: ${nearOwner.map(describeOwnersMob).join('; ')}.`)
   return lines
 }
 
@@ -88,7 +93,7 @@ function describeOwnersMob ({ name, danger, ownerDistance }) {
 function optionsFor (facts) {
   const nearest = facts.mobs[0]
   const fightable = nearest !== undefined && (nearest.danger === 'melee' || nearest.danger === 'ranged')
-  const nearBot = facts.mobs.some(mob => mob.distance <= NEAR_BOT)
+  const nearBot = facts.mobs.some(isNearBot)
   const keys = ['CARRY_ON']
   if (fightable) keys.push('FIGHT')
   if (nearBot) keys.push('FLEE')

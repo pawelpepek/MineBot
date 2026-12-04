@@ -1,5 +1,5 @@
 const { ACTIONS } = require('../actions')
-const { KINDS, selectBehavior, selectionKey, pickThreat, THREAT_RADIUS_BOT } = require('./selector')
+const { KINDS, selectBehavior, selectionKey, pickThreat, THREAT_RADIUS_BOT, GUARD_RADIUS } = require('./selector')
 const world = require('../world')
 const { Attack } = require('../behaviors/attack')
 const { Flee, SAFE_DISTANCE } = require('../behaviors/flee')
@@ -185,15 +185,37 @@ class TaskManager {
     this.attackers.reset()
   }
 
+  // A mob within the radius counts if the bot can see it (or it is right next to it) and no closed
+  // house is between them. Distance first: the sight check casts rays, and nearestEntity asks about
+  // every entity. Shut in a closed home, mobs outside it can't get to the bot (src/shelter.js) —
+  // checked last, as it looks round the house.
+  reaches (e, radius) {
+    const distance = world.distanceTo(this.ctx.bot, e)
+    return distance <= radius && (distance <= UNSEEN_RADIUS || world.inSight(this.ctx.bot, e)) && !this.shelter.shutOut(e)
+  }
+
+  // Where the rules count a dangerous mob, as snapshot() does: 'bot' — a danger or threat to the bot
+  // itself; 'owner' — a hostile only near an owner the bot is close enough to help; null — too far,
+  // out of sight or shut out, so the rules ignore it. The shadow Basal gets the same list: given every
+  // mob within 16 blocks, it fled or fought in 774 situations where the rules carried on
+  // (doc/basal-experiments.md#situations).
+  whereMob (e) {
+    const { bot, owner } = this.ctx
+    if (world.isAvoided(e)) return world.distanceTo(bot, e) <= SAFE_DISTANCE && !this.shelter.shutOut(e) ? 'bot' : null
+    if (world.isExplosive(e) && this.reaches(e, this.creepers.radiusFor(e))) return 'bot'
+    if (!world.isHostile(e)) return null
+    if (this.reaches(e, THREAT_RADIUS_BOT) || this.attackers.counts(bot, e)) return 'bot'
+    const ownerEntity = world.ownerEntity(bot, owner)
+    if (!ownerEntity || world.distanceTo(bot, ownerEntity) > GUARD_RADIUS) return null
+    if (e.position.distanceTo(ownerEntity.position) > THREAT_RADIUS_OWNER) return null
+    return this.shelter.shutOut(e) && this.shelter.inside(ownerEntity) ? null : 'owner'
+  }
+
   snapshot () {
     const { bot, owner } = this.ctx
     const ownerEntity = world.ownerEntity(bot, owner)
-    // Distance first: the sight check casts rays, and nearestEntity asks about every entity.
-    // Shut in a closed home, mobs outside it can't get to the bot (src/shelter.js) — checked last,
-    // as it looks round the house.
     const shutOut = e => this.shelter.shutOut(e)
-    const within = (e, radius) => world.distanceTo(bot, e) <= radius &&
-      (world.distanceTo(bot, e) <= UNSEEN_RADIUS || world.inSight(bot, e)) && !shutOut(e)
+    const within = (e, radius) => this.reaches(e, radius)
     // …or one that hurt the bot lately from further off, or out of sight (src/tasks/attackers.js)
     const nearBot = world.nearestEntity(bot, e => world.isHostile(e) && within(e, THREAT_RADIUS_BOT), THREAT_RADIUS_BOT) ??
       this.attackers.nearest(bot)

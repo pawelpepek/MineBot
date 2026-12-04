@@ -12,7 +12,9 @@ const LOG_PATH = path.join(__dirname, '..', '..', 'logs', 'situations.jsonl')
 const TIMEOUT_MS = 1500
 const MIN_INTERVAL_MS = 2000 // events closer together are asked about once, with the newest state
 const RETRY_MS = 30000 // after Basal failed to answer
-const MOB_RADIUS_BOT = 16
+// Farther than this from the bot no mob counts: an owner it guards is within 16 (GUARD_RADIUS), and
+// a mob within 10 of them (THREAT_RADIUS_OWNER). Saves asking whereMob about the whole world.
+const MOB_RADIUS_MAX = 26
 const MOB_RADIUS_OWNER = 10
 const MAX_MOBS = 5
 const RECENT_MS = 10000
@@ -26,8 +28,9 @@ const HURT = 1 // health lost between two ticks that counts as an event
 // whether Basal would have judged better (e.g. just before the deaths in logs/hazards.jsonl).
 // observe() runs on every task-manager tick and never waits for Basal.
 class SituationShadow {
-  constructor ({ bot, owner, url, activity = () => '', ask = askSituation, log = line => appendJson(LOG_PATH, line), now = Date.now }) {
-    Object.assign(this, { bot, owner, url, activity, ask, log, now })
+  // whereMob(entity) → 'bot' | 'owner' | null: where the rules count a mob (TaskManager.whereMob).
+  constructor ({ bot, owner, url, whereMob, activity = () => '', ask = askSituation, log = line => appendJson(LOG_PATH, line), now = Date.now }) {
+    Object.assign(this, { bot, owner, url, whereMob, activity, ask, log, now })
     this.seen = new Map() // mob id → last time it was seen near
     this.recent = [] // [{ t, text }]
     this.pending = new Set() // events waiting for the next question
@@ -96,17 +99,20 @@ class SituationShadow {
       .finally(() => { this.busy = false })
   }
 
-  // Hostiles, creepers and wardens near the bot or the owner, nearest to the bot first.
+  // Hostiles, creepers and wardens the rules count — near the bot, or only near the owner — nearest
+  // to the bot first. whereMob is the rules' own test (TaskManager.whereMob): radius, sight, shelter.
   nearbyMobs () {
     const { bot } = this
     const owner = world.ownerEntity(bot, this.owner)
     const dangerous = e => world.isHostile(e) || world.isExplosive(e) || world.isAvoided(e)
     const mobs = []
     for (const entity of Object.values(bot.entities)) {
-      if (entity === bot.entity || !dangerous(entity)) continue
+      if (entity === bot.entity || !dangerous(entity) || world.distanceTo(bot, entity) > MOB_RADIUS_MAX) continue
+      const place = this.whereMob(entity)
+      if (!place) continue
       const distance = world.distanceTo(bot, entity)
       const ownerDistance = owner ? entity.position.distanceTo(owner.position) : null
-      if (distance <= MOB_RADIUS_BOT || (ownerDistance !== null && ownerDistance <= MOB_RADIUS_OWNER)) mobs.push({ entity, distance, ownerDistance })
+      mobs.push({ entity, distance, ownerDistance, nearBot: place === 'bot' })
     }
     return mobs.sort((a, b) => a.distance - b.distance).slice(0, MAX_MOBS)
   }
@@ -124,9 +130,10 @@ class SituationShadow {
       activity: this.activity(),
       ownerDistance: owner ? round(world.distanceTo(bot, owner)) : null,
       night: bot.time ? !bot.time.isDay : false,
-      mobs: mobs.map(({ entity, distance, ownerDistance }) => ({
+      mobs: mobs.map(({ entity, distance, ownerDistance, nearBot }) => ({
         name: mobName(entity),
         danger: dangerOf(entity),
+        nearBot,
         distance: round(distance),
         ownerDistance: ownerDistance === null || ownerDistance > MOB_RADIUS_OWNER ? null : round(ownerDistance)
       })),

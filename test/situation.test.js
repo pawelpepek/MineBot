@@ -27,7 +27,7 @@ test('the situation reads as a short Polish description', () => {
   const text = describeSituation(facts())
   for (const part of ['Zdrowie bota: 12 z 20', 'Kamienny miecz', '6 punktów z 20', '„Kopię żelazo.”', 'Gracz jest 6 bloków od bota',
     'Jest noc', 'Wrogowie przy bocie: zombie (walczy wręcz), 5 bloków od bota; szkielet (atakuje z daleka), 14 bloków od bota, 3 bloki od gracza.',
-    'Wrogowie przy graczu, daleko od bota: pająk (walczy wręcz), 5 bloków od gracza.',
+    'Wrogowie przy graczu: pająk (walczy wręcz), 5 bloków od gracza.',
     'Przed chwilą: bot stracił 3 punkty zdrowia']) {
     assert.ok(text.includes(part), part)
   }
@@ -35,7 +35,7 @@ test('the situation reads as a short Polish description', () => {
   for (const part of ['Broń: brak, walczyłby gołymi rękami', 'Zbroja: brak', 'Gracza nie widać', 'W pobliżu nie ma wrogów']) assert.ok(bare.includes(part), part)
   assert.ok(!bare.includes('Przed chwilą'))
   const farOnly = describeSituation(facts({ mobs: [{ name: 'szkielet', danger: 'ranged', distance: 129, ownerDistance: 4 }] }))
-  assert.ok(farOnly.includes('Przy bocie nie ma wrogów. Wrogowie przy graczu, daleko od bota: szkielet (atakuje z daleka), 4 bloki od gracza.'), farOnly)
+  assert.ok(farOnly.includes('Przy bocie nie ma wrogów. Wrogowie przy graczu: szkielet (atakuje z daleka), 4 bloki od gracza.'), farOnly)
   assert.ok(!farOnly.includes('129'))
 })
 
@@ -83,6 +83,7 @@ function shadowFor (bot, answer = { choice: 'FLEE', confidence: 0.7 }) {
     owner: 'Owner',
     url: 'http://basal',
     activity: () => 'Idę za tobą.',
+    whereMob: e => e.position.distanceTo(bot.entity.position) <= 8 ? 'bot' : null,
     now: () => t,
     ask: (url, situation, options) => {
       asked.push({ situation, options })
@@ -168,4 +169,25 @@ test('with nothing to choose between it does not ask: Basal refuses a single opt
   shadow.observe({ ...calm, health: 15 }, { kind: 'FOLLOW' })
   await flush()
   assert.strictEqual(asked.length, 1, 'a mob gives it a choice again')
+})
+
+test('where a mob is comes from the rules: one they skip is not in the question, one by the owner gives no flight', async () => {
+  const near = { name: 'zombie', danger: 'melee', nearBot: false, distance: 9, ownerDistance: 3 }
+  const text = describeSituation(facts({ mobs: [near] }))
+  assert.ok(text.includes('Przy bocie nie ma wrogów. Wrogowie przy graczu: zombie (walczy wręcz), 3 bloki od gracza.'), text)
+  assert.deepStrictEqual(Object.keys(optionsFor(facts({ mobs: [near], hasFood: false }))), ['CARRY_ON', 'FIGHT'])
+
+  const bot = fakeBot()
+  const { shadow, asked } = shadowFor(bot)
+  shadow.whereMob = e => e.id === 5 ? 'bot' : null // 6: behind a wall, as far as the rules are concerned
+  bot.entities[6] = { id: 6, name: 'zombie', type: 'hostile', position: new Vec3(3, 64, 3) }
+  shadow.observe(calm, { kind: 'FOLLOW' })
+  await flush()
+  assert.strictEqual(asked.length, 0, 'a mob the rules ignore is no news')
+  bot.entities[5] = { id: 5, name: 'zombie', type: 'hostile', position: new Vec3(7, 64, 0) }
+  shadow.observe(calm, { kind: 'FOLLOW' })
+  await flush()
+  assert.strictEqual(asked.length, 1)
+  assert.ok(asked[0].situation.includes('Wrogowie przy bocie: zombie (walczy wręcz), 7 bloków od bota'), asked[0].situation)
+  assert.ok(!asked[0].situation.includes('; zombie'), 'the zombie behind the wall is left out')
 })
