@@ -10,6 +10,7 @@ const { walkFar } = require('../longWalk')
 const { goals } = require('mineflayer-pathfinder')
 const { Job } = require('./job')
 const { Smelt } = require('./smelt')
+const { PICKAXE_RESERVE, hasPickaxe, pickaxeUsesLeft } = require('../pickaxe')
 
 const SEARCH_RADIUS = 32
 const MINE_RADIUS = 64 // ore in a mine lies deeper than 32 blocks from its entrance (iron peaks at y 16, diamonds below 0)
@@ -138,6 +139,8 @@ class Collect extends Job {
     const progressAtStart = this.task.progress ?? 0
     const itemsAtStart = countItems(bot, resource.drops)
     const tools = harvestTools(bot, resource)
+    const pickaxeNeeded = tools && [...tools].some(name => name.endsWith('_pickaxe'))
+    if (pickaxeNeeded && pickaxeUsesLeft(bot) < PICKAXE_RESERVE && hasPickaxe(bot)) return say('pickaxeAlmostBroken')
     if (tools && !bot.inventory.items().some(item => tools.has(item.name))) {
       // the task manager turns this into a plan that makes the pickaxe first (needsPlan), with an LLM
       this.needsPlan = `wykop ${goal} ${resource.label}; nie mam ${hasPickaxe(bot) ? 'dość dobrego kilofa' : 'kilofa'}`
@@ -186,6 +189,7 @@ class Collect extends Job {
     this.deep = params.deep
 
     const mined = [] // where it took blocks: the vein it is in
+    const entrance = mine ?? bot.entity.position.clone() // the way out, if the pickaxe wears down
     let veinExtra = 0
     let descentFails = 0
     while (!this.stopped) {
@@ -205,6 +209,7 @@ class Collect extends Job {
         ? kindsOf(bot.registry, resource, [...asideParts, ...shares.filter(share => !open.includes(share)).map(share => share.part)])
         : null
       if (enough && (!resource.ore || veinExtra >= VEIN_EXTRA)) return this.announce('collected', collected)
+      if (pickaxeNeeded && pickaxeUsesLeft(bot) < PICKAXE_RESERVE) return this.leaveBeforePickaxeBreaks(entrance, collected)
       if (bot.inventory.emptySlotCount() <= MIN_FREE_SLOTS) {
         // room for stone may cost junk, not blocks or gear; room for ore or logs may cost more
         const dropped = await makeSpace(bot, { owner: this.ctx.owner, keep: resource.drops, forTier })
@@ -269,6 +274,23 @@ class Collect extends Job {
       }
       await nextTick() // never spin without letting physics, chat and timers run
     }
+  }
+
+  // The last pickaxe nearly worn out: mining stops while it can still dig the way back up to the
+  // mine entrance, or to where the task began. A pickaxe that broke 60 blocks down left the bot shut
+  // in deepslate for two weeks (src/pickaxe.js).
+  async leaveBeforePickaxeBreaks (entrance, collected) {
+    const { bot, say } = this.ctx
+    if (collected === 0) this.failed = 'kilof prawie się zepsuł'
+    if (bot.entity.position.y >= entrance.y - IN_MINE_DEPTH) return say('pickaxeAlmostBroken')
+    say('pickaxeWornOutLeaving')
+    console.log(`Collect: ${pickaxeUsesLeft(bot)} pickaxe uses left, leaving for ${entrance.floored()} from ${bot.entity.position.floored()}`)
+    const reached = await walkFar(bot, new goals.GoalNear(entrance.x, entrance.y, entrance.z, AT_MINE / 2), {
+      stopped: () => this.stopped,
+      label: 'Collect out of the mine'
+    })
+    if (this.stopped) return
+    say(reached ? 'outOfMine' : 'cantReachMine')
   }
 
   // The blocks nearest to the mine entrance, or to the bot without one. A mine runs deeper than
@@ -528,10 +550,6 @@ function harvestTools (bot, resource) {
     tools = tools ? new Set([...tools].filter(name => names.has(name))) : names
   }
   return tools
-}
-
-function hasPickaxe (bot) {
-  return bot.inventory.items().some(item => item.name.endsWith('_pickaxe'))
 }
 
 // Natural leaves are not persistent; leaves a player places are. A log with natural leaves

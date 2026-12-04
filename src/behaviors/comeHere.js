@@ -4,6 +4,7 @@ const { appendJson } = require('../jsonLog')
 const { ownerEntity } = require('../world')
 const { locateOwner, botDimension } = require('../ownerLocator')
 const { surroundings } = require('../water')
+const { shutInWithoutPickaxe } = require('../pickaxe')
 
 const ARRIVE_DISTANCE = 2
 const NO_PROGRESS_MS = 30000 // not a block closer for this long: it isn't getting there
@@ -62,7 +63,7 @@ class ComeHere {
     this.bestAt = Date.now()
     bot.on('path_update', this.onPath)
     bot.pathfinder.goto(new goals.GoalNear(x, y, z, ARRIVE_DISTANCE))
-      .catch(() => { if (!this.stopped) say('cantReach') })
+      .catch(() => { if (!this.stopped) say(shutInWithoutPickaxe(bot) ? 'shutInNoPickaxe' : 'cantReach') })
       .finally(() => {
         bot.removeListener('path_update', this.onPath)
         this.done = true

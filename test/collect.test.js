@@ -361,6 +361,31 @@ test('diamonds far below: found where they lie, dug down to in short stretches, 
   assert.ok(legs.at(-1).y - -58 <= 8, 'the last stretch ends close above the ore')
 })
 
+test('the last pickaxe wearing down deep in the mine: it stops and walks back up while it can dig', async () => {
+  // Nov 22: the pickaxe broke 60 blocks down and the bot stayed shut in deepslate until Dec 4
+  const { bot, legs } = deepBot({ ores: [[6, -58], [7, -58], [8, -58], [9, -58]] })
+  const pickaxe = bot.inventory.items()[0]
+  Object.assign(pickaxe, { maxDurability: 100, durabilityUsed: 0 })
+  const mine = bot.collectBlock.collect
+  bot.collectBlock.collect = async target => {
+    await mine(target)
+    pickaxe.durabilityUsed += 30
+  }
+  const { said, task } = await run(bot, { resource: 'diamond', count: 4 })
+  assert.deepStrictEqual(said, ['collecting:diamentów', 'diggingDown:diamentów', 'pickaxeWornOutLeaving', 'outOfMine'])
+  assert.strictEqual(task.progress, 3, 'three dug, the fourth left for a new pickaxe')
+  assert.ok(bot.entity.position.distanceTo(new Vec3(0, 63, 0)) <= 4, `back by where it began, at ${bot.entity.position}`)
+  assert.ok(legs.length > 0)
+})
+
+test('a pickaxe nearly worn out at the start: it asks for a new one instead of going down', async () => {
+  const { bot } = deepBot()
+  Object.assign(bot.inventory.items()[0], { maxDurability: 1561, durabilityUsed: 1550 })
+  const { said, task } = await run(bot, { resource: 'diamond', count: 2 })
+  assert.deepStrictEqual(said, ['pickaxeAlmostBroken'])
+  assert.ok(!task.progress)
+})
+
 test('down in the mine, the ore nearest the bot comes before the one nearest the entrance', async () => {
   // Nov 22: at y 35 by the mine it climbed to iron under the home, nearest the entrance, and failed there
   const { bot } = deepBot({ ores: [] })

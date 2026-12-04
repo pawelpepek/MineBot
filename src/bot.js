@@ -20,6 +20,7 @@ const { attachDoorHandler } = require('./doors')
 const { attachWaterHandler } = require('./water')
 const { attachHotFloor } = require('./hotFloor')
 const { attachDoorUnstick } = require('./doorUnstick')
+const { attachStuckWatch } = require('./stuckWatch')
 const { equipBestArmor } = require('./equipment')
 const { makeSpace, tierOf, TIER } = require('./inventorySpace')
 const { recordDeath, DeathSpots } = require('./deathSpot')
@@ -122,6 +123,7 @@ function createBot (config, voice = null) {
       attachHotFloor(bot) // same: it sneaks only while pathfinder isn't moving the bot
       attachHazardLog(bot, { activity: () => tasks.running?.task?.action ?? tasks.running?.constructor.name ?? null })
       attachDigLog(bot) // why digging fails: pathfinder swallows it
+      attachStuckWatch(bot, { say, activity: () => tasks.running?.task?.action ?? tasks.running?.constructor.name ?? null }) // any stall, whatever the behavior
       attachDigTime(bot) // digging with an enchanted tool
       console.log(`Spawned on ${config.server.host}:${config.server.port} (${bot.version}) at ${bot.entity.position}`)
       say('greeting')

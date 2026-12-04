@@ -4,6 +4,7 @@ const { locateOwner, botDimension } = require('../ownerLocator')
 const { portalJoins, findPortal } = require('../portals')
 const { NO_PROGRESS_MS } = require('./comeHere')
 const { walkFar } = require('../longWalk')
+const { shutInWithoutPickaxe } = require('../pickaxe')
 
 const FOLLOW_DISTANCE = 2
 const LOCATE_EVERY_MS = 5000
@@ -11,6 +12,8 @@ const PROGRESS_BLOCKS = 1 // walking to a portal: this much closer counts as get
 const IN_PORTAL = 1.5 // this close to the portal block it stands in it, waiting to be moved
 const REPLAN_DISTANCE = 32 // the owner out of sight moved this far from where it walks: walks to them anew
 const OWNER_WALK_ATTEMPTS = 2 // walks to the owner that failed in a row before it says it can't get there
+const FOLLOW_NEAR = 16 // the owner in sight this close: followed step by step (GoalFollow)
+const FOLLOW_FAR = 24 // further than this: walked to where they stand, like an owner out of sight
 
 // Walks after the owner. When the owner is out of sight, it asks the server where they are
 // and walks there — however far — until it can see them again. An owner who went through a nether
@@ -64,9 +67,16 @@ class Follow {
     }
     this.lastSeen = target.position.clone()
     this.lost = false
-    this.endOwnerWalk()
     this.unreachablePortal = null // the owner came for it
     this.usePortal(null)
+    const distance = bot.entity.position.distanceTo(target.position)
+    const far = this.targetId === target.id ? distance > FOLLOW_FAR : distance > FOLLOW_NEAR
+    if (far) {
+      this.targetId = null
+      this.walkToSpot(target.position)
+      return
+    }
+    this.endOwnerWalk()
     if (target.id === this.targetId) return
     this.targetId = target.id
     bot.pathfinder.setGoal(new goals.GoalFollow(target, FOLLOW_DISTANCE), true)
@@ -91,7 +101,7 @@ class Follow {
       this.targetId = null
       this.lastLocate = 0
       this.reported = null
-      bot.pathfinder.setGoal(null)
+      if (!this.ownerWalk) bot.pathfinder.setGoal(null) // a walk to the owner's spot goes on
     }
     if (this.locating || Date.now() - this.lastLocate < LOCATE_EVERY_MS) return
     this.locating = true
@@ -116,13 +126,21 @@ class Follow {
       return
     }
     this.usePortal(null)
-    const position = location.position
+    this.walkToSpot(location.position)
+    this.report('walkingToYou')
+  }
+
+  // The owner far away, in sight or not: a walk to where they stand, kept while they stay within
+  // REPLAN_DISTANCE of that spot. Following a far owner in sight with GoalFollow made pathfinder throw
+  // the path away (goal_moved) every time they stepped 2 blocks: 60 blocks down in its mine, 123
+  // blocks from the owner, the bot stood digging the same deepslate and stopping (Dec 4).
+  walkToSpot (position) {
+    const { bot } = this.ctx
     if (this.ownerWalk?.goal && bot.pathfinder.goal !== this.ownerWalk.goal) this.ownerWalk = null // got there
     if (this.ownerWalk && this.ownerWalk.target.distanceTo(position) <= REPLAN_DISTANCE) return // on its way there
     if (this.unreachableOwner && this.unreachableOwner.distanceTo(position) <= REPLAN_DISTANCE) return // gave up on that spot
     this.unreachableOwner = null
     this.walkToOwner(position)
-    this.report('walkingToYou')
   }
 
   // Where the server says the owner is, in the same world. It used to set a new goal on every locate
@@ -142,7 +160,7 @@ class Follow {
       bot.pathfinder.setGoal(goal)
       return
     }
-    const current = () => this.ownerWalk?.id === id && this.lost && !this.stopped
+    const current = () => this.ownerWalk?.id === id && !this.stopped
     walkFar(bot, goal, { stopped: () => !current(), label: 'Follow to the owner' }).then(reached => {
       if (!current()) return
       this.ownerWalk = null // the next locate walks on from here, to wherever the owner is then
@@ -154,7 +172,7 @@ class Follow {
       this.ownerWalkFailures = 0
       this.unreachableOwner = position.clone()
       console.log(`Follow: no way to the owner at ${position.floored()} from ${bot.entity.position.floored()}, waiting for them to move`)
-      this.report('cantReach')
+      this.report(shutInWithoutPickaxe(bot) ? 'shutInNoPickaxe' : 'cantReach')
     }).catch(err => console.log(`Follow: walking to the owner: ${err.message}`))
   }
 

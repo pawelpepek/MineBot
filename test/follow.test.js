@@ -106,6 +106,7 @@ test('an owner who went through a portal is followed into it', async () => {
   assert.strictEqual(goals.at(-1), goal, 'keeps standing there while the portal works')
 
   bot.game.dimension = 'minecraft:the_nether'
+  bot.entity.position = new Vec3(78, 70, 4) // moved through by the server
   bot.players.Owner = { entity: { id: 1, position: new Vec3(81, 70, 4) } }
   follow.update()
   assert.strictEqual(goals.at(-1).constructor.name, 'GoalFollow', 'follows the owner on the other side')
@@ -149,6 +150,59 @@ test('an owner out of sight is walked to once, not re-planned on every locate', 
   assert.ok(goals.length > walks)
   const goal = goals.at(-1)
   assert.deepStrictEqual([goal.x, goal.z], [105, 0])
+})
+
+test('an owner in sight but far is walked to once, and followed step by step only when near', async () => {
+  const { bot, goals } = portalBot()
+  bot.blockAt = () => ({ name: 'stone' })
+  const said = []
+  const follow = new Follow({ bot, owner: 'Owner', say: key => said.push(key) })
+  const owner = { id: 1, position: new Vec3(120, 70, 0) }
+  bot.players.Owner = { entity: owner }
+
+  follow.start()
+  await settle()
+  const walks = goals.length
+  assert.ok(walks > 0, 'it walks')
+  assert.notStrictEqual(goals.at(-1).constructor.name, 'GoalFollow', 'not a goal that moves with the owner')
+
+  owner.position = new Vec3(125, 70, 3) // the owner shuffles about: the walk and any dig go on
+  follow.update()
+  follow.update()
+  await settle()
+  assert.strictEqual(goals.length, walks)
+
+  owner.position = new Vec3(170, 70, 0) // far from where it walks: a new walk
+  follow.update()
+  await settle()
+  assert.ok(goals.length > walks)
+  assert.deepStrictEqual([goals.at(-1).x, goals.at(-1).z], [170, 0])
+
+  bot.entity.position = new Vec3(158, 70, 0) // got close
+  follow.update()
+  assert.strictEqual(goals.at(-1).constructor.name, 'GoalFollow')
+  const following = goals.length
+
+  owner.position = new Vec3(178, 70, 0) // 20 blocks: still followed, no switching back and forth
+  follow.update()
+  assert.strictEqual(goals.length, following)
+  assert.deepStrictEqual(said, [], 'nothing to say while it sees the owner')
+})
+
+test('a walk to a far owner goes on when they drop out of sight', async () => {
+  const where = new Vec3(120, 70, 0)
+  const { bot, goals } = locatedOwnerBot(where)
+  const follow = new Follow({ bot, owner: 'Owner', say: () => {} })
+  bot.players.Owner = { entity: { id: 1, position: where.clone() } }
+
+  follow.start()
+  await settle()
+  const walks = goals.length
+  bot.players.Owner = {}
+  await locateAgain(follow)
+  await settle()
+  assert.strictEqual(goals.length, walks, 'the same walk, not stopped and planned again')
+  assert.notStrictEqual(goals.at(-1), null)
 })
 
 test('with no portal in sight it walks to the nearest one it went through before', async () => {
