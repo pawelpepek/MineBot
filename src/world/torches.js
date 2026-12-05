@@ -12,10 +12,11 @@ const SPOTS = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] // its own cell first, 
 // While it mines underground (Collect calls this between blocks): a torch where it is dark, made
 // from coal or charcoal and a stick (or planks, or a log) when it has none — a 2×2 recipe, no
 // table needed. Without torches or what they are made of it just goes on in the dark.
+// craft false: only torches it carries (a trip for coal keeps its coal, src/items/smelter.js).
 // → true when it put one down.
-async function lightUp (bot) {
+async function lightUp (bot, { craft = true } = {}) {
   if (!isDark(bot)) return false
-  if (!torches(bot) && !await craftTorches(bot)) return false
+  if (!torches(bot) && !(craft && await craftTorches(bot))) return false
   const spot = torchSpot(bot)
   if (!spot) return false
   await bot.equip(torches(bot), 'hand')

@@ -6,6 +6,7 @@ const { locateOwner, botDimension } = require('../movement/ownerLocator')
 const { surroundings } = require('../logging/surroundings')
 const { shutInWithoutPickaxe } = require('../items/pickaxe')
 const { Behavior } = require('./behavior')
+const { climbFirst, needsClimb } = require('../movement/longWalk')
 
 const ARRIVE_DISTANCE = 2
 const NO_PROGRESS_MS = 30000 // not a block closer for this long: it isn't getting there
@@ -61,7 +62,16 @@ class ComeHere extends Behavior {
     this.goal = position.clone()
     this.bestAt = Date.now()
     bot.on('path_update', this.onPath)
-    bot.pathfinder.goto(new goals.GoalNear(x, y, z, ARRIVE_DISTANCE))
+    // out of a deep mine: up to the owner's height first (src/movement/longWalk.js climbFirst) — a way
+    // up and across at once from 90 blocks down is too much for pathfinder to find
+    const walk = () => bot.pathfinder.goto(new goals.GoalNear(x, y, z, ARRIVE_DISTANCE))
+    const going = needsClimb(bot, y)
+      ? climbFirst(bot, y, { stopped: () => this.stopped || this.gaveUp, label: 'ComeHere' }).then(up => {
+        if (!up) throw new Error('no way up')
+        return walk()
+      })
+      : walk()
+    going
       .catch(() => {
         if (this.stopped) return
         say(shutInWithoutPickaxe(bot) ? 'shutInNoPickaxe' : 'cantReach')

@@ -67,7 +67,9 @@ const DEEP_Y = -54 // diamonds lie thickest below -50; gold, at -16, is there to
 // nearest ore first, copper least of all — it is dug only right beside the bot (params.aside), and
 // gets a share of its own only when nothing else is short. A trip for ore lasts until it has at least
 // 16 iron and 8 gold ("ma tak długo kopać wszystkie rudy, aż ma przynajmniej 8 złota i 16 żelaza"),
-// whichever chest was empty. But not to the last piece (Dec 4: plenty of ore dug, 4 gold short, it
+// whichever chest was empty. It makes no torches on the way (torches: false), only puts down those it
+// carries: the coal it digs is for the smelter (Dec 5: "niech nie robi tych pochodni… niech zbiera
+// węgiel" — torches ate the coal share, and the trip went on digging coal 100 blocks down). But not to the last piece (Dec 4: plenty of ore dug, 4 gold short, it
 // kept looking): with the coal and one metal's share done, it comes back once it has dug as many ore
 // blocks of any kind as the shares add up to (params.enough — blocks, not items: a lapis ore drops
 // several). The gold still short is dug on a later trip.
@@ -90,7 +92,8 @@ function tripFor ({ oreSlots, waiting, fuel }) {
     ...(ores.some(slot => slot !== 'copper') ? { deep: DEEP_Y } : {}),
     count,
     ...(ores.length > 1 ? { enough: { blocks: count, full: each.coal ? ['coal'] : [], anyFull: ores } } : {}),
-    label: 'rud dla huty'
+    label: 'rud dla huty',
+    torches: false
   }
 }
 

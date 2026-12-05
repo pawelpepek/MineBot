@@ -58,3 +58,34 @@ test('shares: enough ore dug ends the trip with a share still open', () => {
   task.oreBlocks = 10
   assert.strictEqual(goal.round().enough, true, 'gold 0 of 8, but the trip is done')
 })
+
+test('shares: a task that starts again goes on from what it got of each share', () => {
+  const inventory = [{ name: 'coal', count: 8 }, { name: 'raw_iron', count: 1 }]
+  const params = { ores: ['coal', 'iron'], each: { coal: 8, iron: 16 } }
+  const task = { params, shares: [{ key: 'coal', got: 8, count: 8 }, { key: 'iron', got: 1, count: 16 }], progress: 9 }
+  // after an escape's replan: a new goal for the same task, the coal and iron still carried
+  const goal = collectGoal(botWith(inventory), task, resolveOreGroup(registry, ['coal', 'iron']))
+  let round = goal.round()
+  assert.deepStrictEqual(task.shares, [{ key: 'coal', got: 8, count: 8 }, { key: 'iron', got: 1, count: 16 }])
+  assert.strictEqual(round.collected, 9, 'not counted twice')
+  assert.ok(!round.wanted.blockIds.includes(registry.blocksByName.coal_ore.id), 'coal still has its share')
+  inventory[1].count = 3
+  round = goal.round()
+  assert.deepStrictEqual(task.shares[1], { key: 'iron', got: 3, count: 16 })
+  assert.strictEqual(round.collected, 11)
+})
+
+test('shares: coal used up on the way (torches) still counts as dug', () => {
+  const inventory = [{ name: 'coal', count: 1 }]
+  const task = { params: { ores: ['coal', 'iron'], each: { coal: 8, iron: 16 } } }
+  const goal = collectGoal(botWith(inventory), task, resolveOreGroup(registry, ['coal', 'iron']))
+  goal.round()
+  inventory[0].count = 4 // dug 3
+  goal.round()
+  inventory[0].count = 1 // 3 made into torches
+  goal.round()
+  assert.deepStrictEqual(task.shares[0], { key: 'coal', got: 3, count: 8 }, 'not 0, and never below it')
+  inventory[0].count = 3 // dug 2 more
+  goal.round()
+  assert.deepStrictEqual(task.shares[0], { key: 'coal', got: 5, count: 8 })
+})

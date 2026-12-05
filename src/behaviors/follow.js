@@ -2,7 +2,7 @@ const { goals } = require('mineflayer-pathfinder')
 const { ownerEntity } = require('../world/world')
 const { locateOwner, botDimension } = require('../movement/ownerLocator')
 const { PortalFollow } = require('./portalFollow')
-const { walkFar } = require('../movement/longWalk')
+const { walkFar, climbFirst } = require('../movement/longWalk')
 const { shutInWithoutPickaxe } = require('../items/pickaxe')
 const { Behavior } = require('./behavior')
 
@@ -140,7 +140,9 @@ class Follow extends Behavior {
       return
     }
     const current = () => this.ownerWalk?.id === id && !this.stopped
-    walkFar(bot, goal, { stopped: () => !current(), label: 'Follow to the owner' }).then(reached => {
+    const walk = { stopped: () => !current(), label: 'Follow to the owner' }
+    // out of a deep mine: up to the owner's height first (longWalk.js climbFirst), then across
+    climbFirst(bot, position.y, walk).then(up => up && walkFar(bot, goal, walk)).then(reached => {
       if (!current()) return
       this.ownerWalk = null // the next locate walks on from here, to wherever the owner is then
       if (reached) {

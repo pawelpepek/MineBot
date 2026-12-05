@@ -36,6 +36,7 @@ function woodBot ({ house = false, logs = 10 } = {}) {
     heldItem: null,
     getEquipmentDestSlot: () => 5,
     tossStack: async stack => inventory.splice(inventory.indexOf(stack), 1),
+    look: async () => {},
     chat () {},
     blockAt: pos => world.get(`${pos.x},${pos.y},${pos.z}`) ?? block('air', pos.clone()),
     findBlocks: ({ matching }) => [...world.values()].filter(b => matching.includes(b.type)).map(b => b.position),
@@ -281,6 +282,21 @@ test('two diamonds asked for: it finishes the vein it is in, but leaves ore else
   assert.deepStrictEqual(said, ['collecting:diamentów', 'noTorches', 'collected:3'], 'no tree near to make torches from')
   assert.strictEqual(task.progress, 3)
   assert.ok(world.has('20,60,0'), 'the far one stays')
+})
+
+test('a trip that makes no torches (for the smelter) fetches nothing for them and keeps its coal', async () => {
+  const { bot, world } = oreBot()
+  world.set('2,64,0', block('oak_log', new Vec3(2, 64, 0)))
+  world.set('2,67,0', block('oak_leaves', new Vec3(2, 67, 0), { persistent: false }))
+  bot.inventory.items().push({ name: 'coal', count: 2 }, { name: 'stick', count: 2 })
+  let crafted = 0
+  bot.recipesFor = () => [{}]
+  bot.craft = async () => { crafted++ }
+  const { said } = await run(bot, { resource: 'diamond', count: 1, torches: false })
+  assert.strictEqual(crafted, 0, 'no torches made')
+  assert.ok(!said.some(key => key.startsWith('preparingTorches') || key === 'noTorches'), said.join(', '))
+  assert.match(said.at(-1), /^collected:/)
+  assert.strictEqual(bot.inventory.items().find(i => i.name === 'coal').count, 2)
 })
 
 test('"szukaj wszystkich rud" mines any ore', async () => {

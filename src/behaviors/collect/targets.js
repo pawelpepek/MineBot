@@ -14,8 +14,9 @@ const CLOSE_BELOW = 8 // ore no further than this below the bot is dug to in one
 const FOUND = 64
 
 // Which block a Collect mines next. Never one in `failed` (positions as strings, kept on the task:
-// given up, left in place, no way there), a log that isn't a tree's, terrain round a home, or a
-// block it would mine with its head under water.
+// given up, left in place, no way there), a log that isn't a tree's, terrain round a home, a
+// block it would mine with its head under water, or one pathfinder won't let it break (water or lava
+// beside it, gravel over it: collectblock would leave it in place, src/movement/movements.js breakRefusal).
 // deep: the level a trip goes down to first (diamonds and gold, Collect's params.deep, src/items/smelter.js).
 class TargetFinder {
   constructor (ctx, failed, { deep } = {}) {
@@ -91,7 +92,9 @@ class TargetFinder {
       if (this.failed.has(position.toString())) continue
       if (!mined.some(done => done.distanceTo(position) <= VEIN_REACH)) continue
       if (isDeepWaterAt(bot, position)) continue
-      return bot.blockAt(position)
+      const block = bot.blockAt(position)
+      if (this.refused(block)) continue
+      return block
     }
     return null
   }
@@ -106,10 +109,16 @@ class TargetFinder {
         // no holes round the house: only a tree's logs are taken there (src/movement/homeGround.js)
         if (!block.name.endsWith('_log') && this.ctx.homeGround?.protects(position)) continue
         if (isDeepWaterAt(bot, position)) continue // it would mine it with its head under water
+        if (this.refused(block)) continue
         return block
       }
     }
     return null
+  }
+
+  // Pathfinder won't break it, so neither would collectblock (the mining movements Collect digs with).
+  refused (block) {
+    return Boolean(this.ctx.movements?.mining?.breakRefusal?.(block))
   }
 }
 

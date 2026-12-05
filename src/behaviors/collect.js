@@ -79,7 +79,8 @@ class Collect extends Job {
     if (resource.dimension && resource.dimension !== botDimension(bot) && !await this.crossTo(resource)) return
     if (goal.progressAtStart === 0) this.announce('collecting', resource.label)
     this.useMovements('mining')
-    if (resource.underground) await prepareTorches(this, resource.label)
+    // a smelter trip makes no torches (params.torches false): the coal goes to the smelter
+    if (resource.underground && params.torches !== false) await prepareTorches(this, resource.label)
     if (this.stopped) return
     const mine = resource.underground ? finder.mine() : null
     if (mine && bot.entity.position.distanceTo(mine) > AT_MINE && !finder.inMine(mine) && !finder.oreNearby(resource)) {
@@ -145,7 +146,7 @@ class Collect extends Job {
       }
       if (resource.underground) {
         // a dark corridor fills with mobs: twice in game the bot died to zombies 50 blocks down
-        await lightUp(bot).catch(err => console.log(`Collect: no torch placed (${err.message})`))
+        await lightUp(bot, { craft: this.task.params.torches !== false }).catch(err => console.log(`Collect: no torch placed (${err.message})`))
       }
       await nextTick() // never spin without letting physics, chat and timers run
     }
@@ -164,7 +165,7 @@ class Collect extends Job {
       // spun the loop until Node ran out of memory, so a block still in place counts as failed.
       if (bot.blockAt(block.position)?.type === block.type) {
         failed.add(block.position.toString())
-        console.log(`Collect: ${block.name} at ${block.position} was left in place, skipping it`)
+        console.log(`Collect: ${block.name} at ${block.position} was left in place (${this.whyLeft(block)}), skipping it`)
         return 'failed'
       }
       return 'mined'
@@ -177,6 +178,17 @@ class Collect extends Job {
     } finally {
       this.watch.clear()
     }
+  }
+
+  // Why collectblock left the block alone, for the log: pathfinder's rule against breaking it (a
+  // liquid beside it, gravel over it — the finder skips those, but the world changes on the way), the
+  // tool in hand, or neither (out of reach, or the dig never finished).
+  whyLeft (block) {
+    const { bot, movements } = this.ctx
+    const refusal = movements.mining.breakRefusal?.(bot.blockAt(block.position) ?? block)
+    if (refusal) return refusal
+    if (bot.heldItem && !block.canHarvest(bot.heldItem.type)) return `${bot.heldItem.name} can't harvest it`
+    return `not dug, bot at ${bot.entity.position.floored()}`
   }
 
   // Nothing more to take: what it got so far, or — with nothing at all — why, for a plan's repair.
@@ -224,7 +236,7 @@ class Collect extends Job {
           console.log(`Collect: no way down to ${block.name} at ${block.position} from ${bot.entity.position.floored()}`)
           return null
         }
-        await lightUp(bot).catch(err => console.log(`Collect: no torch placed (${err.message})`))
+        await lightUp(bot, { craft: this.task.params.torches !== false }).catch(err => console.log(`Collect: no torch placed (${err.message})`))
         const passed = finder.nearby(resource)
         if (passed) return passed
       }

@@ -18,7 +18,7 @@ What the bot does without being told, next to the [commands](commands.md) it is 
 
 ## Finding you
 
-- When you are too far away to see, it asks the server for your position (`/data get entity` — the bot must be op) and walks there, however far. If it gets no closer for 30 s, it says it can't reach you and writes the spot to `logs/stuck.log`.
+- When you are too far away to see, it asks the server for your position (`/data get entity` — the bot must be op) and walks there, however far. If it gets no closer for 30 s, it says it can't reach you and writes the spot to `logs/stuck.log`. From deep in a mine (more than 16 blocks below you) it first climbs to your height, 16 blocks at a time — taking stairs or a cave going up where there are any, else digging a staircase through natural rock — and then walks over to you.
 - When you go through a nether portal while it follows you, it walks into the same portal after you (it can't follow you into the End).
 - It remembers every portal it has gone through, both ends, so once led through it later finds its way: with no portal nearby it walks to the nearest one it knows, and if it can't get to the portal (no closer for a minute) it asks you to come for it. Otherwise it never steps into a portal.
 

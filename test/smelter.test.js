@@ -129,7 +129,8 @@ test('one trip for all that is short: down to diamonds and gold, copper only bes
     deep: -54,
     count: 32,
     enough: { blocks: 32, full: ['coal'], anyFull: ['iron', 'gold'] },
-    label: 'rud dla huty'
+    label: 'rud dla huty',
+    torches: false
   })
   // ores waiting: no ore digging, only the coal they lack, and not deep; without a coal chest, nothing
   const coal = tripFor({ oreSlots: ['iron'], waiting: { iron: 64 }, fuel: [] })
@@ -323,11 +324,11 @@ test('each ore goes into its chest, and the coal the ores need into the coal che
   assert.strictEqual(total(contents.get('iron'), 'raw_iron'), 32)
   assert.strictEqual(total(contents.get('gold'), 'raw_gold') + total(contents.get('gold'), 'gold_ore'), 6)
   assert.strictEqual(total(contents.get('copper'), 'raw_copper'), 3)
-  // 41 ores waiting need 5 coal more; all its coal goes in but 4 kept for torches
-  assert.strictEqual(total(contents.get('fuel'), 'coal'), 7)
-  assert.strictEqual(total(inventory, 'coal'), 4)
+  // 41 ores waiting need 5 coal more; all its coal goes in, none kept back
+  assert.strictEqual(total(contents.get('fuel'), 'coal'), 11)
+  assert.strictEqual(total(inventory, 'coal'), 0)
   assert.strictEqual(total(inventory, 'cobblestone'), 30)
-  assert.deepStrictEqual(said, [['smelterFilled', [['żelazo', 20], ['miedź', 3], ['złoto', 6], ['węgiel', 6]]]])
+  assert.deepStrictEqual(said, [['smelterFilled', [['żelazo', 20], ['miedź', 3], ['złoto', 6], ['węgiel', 10]]]])
 })
 
 test('too little coal: it puts in what it has and goes to dig the rest, then serves again', async () => {
@@ -363,7 +364,7 @@ test('nothing to put in and the ore chests empty: one trip for the ores, their c
   assert.deepStrictEqual(said, [['smelterTrip', ['8 węgla', '16 żelaza', '8 złota'], true]])
   assert.deepStrictEqual(behavior.followUps[0], {
     action: ACTIONS.COLLECT,
-    params: { ores: ['coal', 'iron', 'gold', 'diamond', 'redstone', 'lapis', 'emerald', 'copper'], each: { coal: 8, iron: 16, gold: 8 }, aside: ['copper'], deep: -54, count: 32, enough: { blocks: 32, full: ['coal'], anyFull: ['iron', 'gold'] }, label: 'rud dla huty' }
+    params: { ores: ['coal', 'iron', 'gold', 'diamond', 'redstone', 'lapis', 'emerald', 'copper'], each: { coal: 8, iron: 16, gold: 8 }, aside: ['copper'], deep: -54, count: 32, enough: { blocks: 32, full: ['coal'], anyFull: ['iron', 'gold'] }, label: 'rud dla huty', torches: false }
   })
 })
 
@@ -454,4 +455,26 @@ test('a smelter chest that is gone is said, the others are still filled', async 
   const { said } = await run(ServeSmelter, { bot, places: places(smelter({ iron: IRON, gold: GOLD })) })
   assert.strictEqual(total(contents.get('gold'), 'raw_gold'), 2)
   assert.deepStrictEqual(said, [['smelterChestGone', 'żelazo'], ['smelterFilled', [['złoto', 2]]]])
+})
+
+test('a smelter trip makes no torches: its coal is for the smelter', () => {
+  assert.strictEqual(tripFor({ oreSlots: ['iron'], waiting: { iron: 0 }, fuel: [] }).torches, false)
+})
+
+test('short of ore with a pickaxe about to break: no trip, it says why once and looks again later', async () => {
+  const pickaxe = item => Object.assign(item, { maxDurability: 250, durabilityUsed: 230 })
+  const { bot } = smelterBot([['raw_iron', 2], ['iron_pickaxe', 1]], { iron: [], fuel: [] })
+  pickaxe(bot.inventory.items().find(i => i.name === 'iron_pickaxe'))
+  const where = places(smelter({ iron: IRON, fuel: COAL }))
+  let { said, behavior } = await run(ServeSmelter, { bot, places: where }, { trip: true, dry: 1 })
+  assert.deepStrictEqual(said.at(-1), ['smelterNeedsPickaxe'])
+  assert.ok(!said.some(([key]) => key === 'smelterNoOre' || key === 'smelterTrip'))
+  assert.deepStrictEqual(behavior.followUps, [{ action: ACTIONS.SERVE_SMELTER, params: { waitMs: 120000, wornPickaxe: true } }])
+  // the next look (without its 2 minutes' wait here)
+  ;({ said, behavior } = await run(ServeSmelter, { bot, places: where }, { wornPickaxe: true }))
+  assert.ok(!said.some(([key]) => key === 'smelterNeedsPickaxe'), 'said once')
+  // a new pickaxe: the next look goes digging
+  bot.inventory.items().find(i => i.name === 'iron_pickaxe').durabilityUsed = 0
+  ;({ said, behavior } = await run(ServeSmelter, { bot, places: where }, { wornPickaxe: true }))
+  assert.strictEqual(behavior.followUps[0].action, ACTIONS.COLLECT)
 })

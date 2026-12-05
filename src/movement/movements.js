@@ -125,6 +125,23 @@ class CompanionMovements extends Movements {
       : []
   }
 
+  // Why pathfinder's own rules forbid breaking this block, or null when they allow it: water or lava
+  // beside it (it would flow in), gravel or sand over it (it would fall). Not the terrain rule below:
+  // Collect allows its target (allowedTargets). collectblock checks the same safeToBreak and quietly
+  // leaves such a block alone, so Collect's TargetFinder skips it before walking there — on Dec 5 the
+  // bot went to 9 ores in 5 minutes that it then left in place, and to the same coal ore every trip.
+  breakRefusal (block) {
+    if (super.safeToBreak(block)) return null
+    if (!this.canDig) return 'no digging'
+    const sides = [[0, 1, 0], [-1, 0, 0], [1, 0, 0], [0, 0, -1], [0, 0, 1]]
+    const liquid = sides.map(([dx, dy, dz]) => this.getBlock(block.position, dx, dy, dz)).find(next => next.liquid)
+    if (this.dontCreateFlow && liquid) return `${liquid.name} beside it`
+    const above = this.getBlock(block.position, 0, 1, 0)
+    if (this.dontMineUnderFallingBlock && above.canFall) return `${above.name} over it`
+    if (this.dontMineUnderFallingBlock && this.getNumEntitiesAt(block.position, 0, 1, 0) > 0) return 'something standing on it'
+    return 'pathfinder will not break it'
+  }
+
   safeToBreak (block) {
     if (!super.safeToBreak(block)) return false
     if (this.allowedTargets.has(block.position.toString())) return true
