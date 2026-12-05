@@ -2,7 +2,7 @@ const { loadConfig } = require('./src/config')
 const { createBot } = require('./src/bot')
 const { createVoiceLink } = require('./src/net/voiceLink')
 const { logError } = require('./src/logging/errorLog')
-const { startMemoryWatch } = require('./src/logging/memoryWatch')
+const { startMemoryWatch, botCounts } = require('./src/logging/memoryWatch')
 
 const RECONNECT_MIN_MS = 5000
 const RECONNECT_MAX_MS = 60000
@@ -43,5 +43,7 @@ process.on('SIGTERM', shutdown)
 process.on('unhandledRejection', err => logError('Unhandled rejection', err))
 process.on('uncaughtExceptionMonitor', err => logError('Crash', err))
 
-startMemoryWatch() // where the heap goes: it ran out after an hour of mining (Nov 22)
+// where the heap goes: it ran out after an hour of mining (Nov 22); with counts of the bot's
+// listeners, entities and chunks in each line
+startMemoryWatch({ details: () => botCounts(bot) })
 connect()
