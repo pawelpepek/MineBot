@@ -1,20 +1,20 @@
 // The MineBot panel's logic (scripts/panel.js is its window and HTTP side): which PC runs which
 // service (config.json "roles"), starting and stopping each one on this PC (scripts/serviceHost.js) or
-// on another PC through its agent (scripts/agent.js), the microphones of the PC with the microphone,
-// and the settings it may change in config.json (scripts/panelSettings.js).
+// on another PC through its agent (scripts/agentLinks.js), the microphones of the PC with the
+// microphone, the settings it may change in config.json (scripts/panelSettings.js), and every PC's
+// GPU (scripts/gpuHistory.js).
 const crypto = require('crypto')
 const fs = require('fs')
 const os = require('os')
 const path = require('path')
 const { applyTopology, servicesFor, findMachine, machineName } = require('../src/net/topology')
 const { withoutSecrets } = require('./agentAuth')
-const { AgentClient } = require('./agentClient')
+const { AgentLinks } = require('./agentLinks')
 const { ServiceHost } = require('./serviceHost')
 const { watchGpu } = require('./gpuMonitor')
+const { GpuHistory } = require('./gpuHistory')
 const { SERVICES, machineOf, withTopology, applyChanges, settingsOf, relevantConfig, formatConfig } = require('./panelSettings')
 
-const RETRY_MS = 15000
-const GPU_HISTORY_MS = 5 * 60 * 1000
 const MAX_LOG = 2000
 // Changing these restarts a running voice service at once: switching the microphone should just work.
 const VOICE_LIVE = ['voice.inputDevice', 'voice.mode', 'voice.pushToTalkKey', 'voice.vadThreshold', 'voice.headphones']
@@ -32,14 +32,18 @@ class PanelController {
     this.configPath = configPath
     this.onChange = onChange
     this.onLog = onLog
-    this.onGpu = onGpu
     this.logs = []
-    this.gpu = {} // machine id → { error, gpus: { index → { name, memoryTotal, samples } } }
+    this.gpu = new GpuHistory({ onSample: onGpu })
     this.states = {} // machine id → service → { state, detail }
     this.startedWith = {} // service → the relevant config it was started with
-    this.remotes = {} // machine id → { client, status, error, settings, pending, retry }
-    this.requests = 0
-    this.closing = false
+    this.agents = new AgentLinks({
+      config: () => this.raw,
+      label: id => this.machineLabel(id),
+      log: line => this.log('panel', line),
+      onMessage: (id, message) => this.fromAgent(id, message),
+      onLost: id => { this.states[id] = {} },
+      changed: () => this.changed()
+    })
     this.openLog(logPath)
     this.load()
     this.token = this.raw.voice?.token || crypto.randomBytes(16).toString('hex')
@@ -47,31 +51,13 @@ class PanelController {
       onLine: (name, line) => this.log(`${this.machineLabel(this.here)}/${name}`, line),
       onState: (name, state, detail) => this.setState(this.here, name, state, detail)
     })
-    this.stopGpu = watchGpu(sample => this.recordGpu(this.here, sample), { onError: error => this.recordGpu(this.here, { error }) })
+    this.stopGpu = watchGpu(sample => this.gpu.record(this.here, sample), { onError: error => this.gpu.record(this.here, { error }) })
     this.syncMachines()
   }
 
-  // --- GPU ------------------------------------------------------------------------------
-
-  // A reading from this PC or an agent: kept for the last GPU_HISTORY_MS, for the page's chart.
-  recordGpu (machine, sample) {
-    const entry = this.gpu[machine] || (this.gpu[machine] = { error: null, gpus: {} })
-    if (sample.error) {
-      entry.error = sample.error
-      return this.onGpu(machine, { error: sample.error })
-    }
-    entry.error = null
-    const { index, name, memoryTotal, time, load, memoryUsed, temperature } = sample
-    const gpu = entry.gpus[index] || (entry.gpus[index] = { name, memoryTotal, samples: [] })
-    Object.assign(gpu, { name, memoryTotal })
-    gpu.samples.push({ time, load, memoryUsed, temperature })
-    while (gpu.samples.length && gpu.samples[0].time < time - GPU_HISTORY_MS) gpu.samples.shift()
-    this.onGpu(machine, { index, name, memoryTotal, time, load, memoryUsed, temperature })
-  }
-
-  // Everything kept, for a page that just opened.
+  // Every PC's GPU readings kept, for a page that just opened.
   gpuHistory () {
-    return Object.fromEntries(Object.entries(this.gpu).map(([id, entry]) => [id, { name: this.machineLabel(id), ...entry }]))
+    return this.gpu.all(id => this.machineLabel(id))
   }
 
   // --- config.json ------------------------------------------------------------------
@@ -127,79 +113,19 @@ class PanelController {
   // Watches this PC's services and connects to the agents of the other PCs that run something.
   syncMachines () {
     this.host.watch(servicesFor(this.raw, this.here), this.configFor(this.here)).catch(() => {})
-    for (const id of Object.keys(this.raw.machines)) {
-      if (id === this.here || servicesFor(this.raw, id).length === 0) continue
-      const remote = this.remotes[id]
-      if (!remote) this.connect(id)
-      else if (remote.status === 'connected') this.sendWatch(id)
-    }
+    this.agents.sync(Object.keys(this.raw.machines).filter(id => id !== this.here && servicesFor(this.raw, id).length > 0))
   }
 
+  // Connects to the agent on that PC again (/api/reconnect).
   connect (id) {
-    if (this.closing) return
-    const previous = this.remotes[id]
-    clearTimeout(previous?.retry)
-    const remote = { status: 'connecting', error: null, lastError: previous?.error || null, settings: {}, pending: new Map(), retry: null }
-    this.remotes[id] = remote
-    remote.client = new AgentClient(this.raw, id, {
-      onMessage: message => this.fromAgent(id, message),
-      onClose: () => this.lost(id, 'connection lost')
-    })
-    this.changed()
-    remote.client.connect().then(hello => {
-      if (!hello.features?.includes('services')) {
-        remote.client.close()
-        return this.lost(id, 'the agent there runs an older MineBot - git pull on that PC, then restart its agent (or log off and on)')
-      }
-      remote.status = 'connected'
-      remote.settings = hello.settings || {}
-      this.log('panel', `Connected to the agent on ${this.machineLabel(id)}`)
-      this.sendWatch(id)
-      this.changed()
-    }).catch(err => this.lost(id, err.message))
+    this.agents.connect(id)
   }
 
-  lost (id, error) {
-    const remote = this.remotes[id]
-    if (!remote || remote.status === 'offline' || this.closing) return
-    remote.status = 'offline'
-    remote.error = error
-    if (error !== remote.lastError) this.log('panel', `${this.machineLabel(id)}: ${error}`) // not again on every retry
-    for (const { reject } of remote.pending.values()) reject(new Error(`${this.machineLabel(id)}: ${error}`))
-    remote.pending.clear()
-    this.states[id] = {}
-    if (!this.closing) remote.retry = setTimeout(() => this.connect(id), RETRY_MS)
-    this.changed()
-  }
-
-  sendWatch (id) {
-    this.remotes[id].client.send({ type: 'watch', machine: id, config: withoutSecrets(this.raw) })
-  }
-
+  // What an agent reports: its services' output and states, and its GPU.
   fromAgent (id, message) {
-    const remote = this.remotes[id]
     if (message.type === 'log') this.log(`${this.machineLabel(id)}/${message.name}`, message.line)
     else if (message.type === 'state') this.setState(id, message.name, message.state, message.detail)
-    else if (message.type === 'gpu') this.recordGpu(id, message.error ? { error: message.error } : message.sample)
-    else if (message.type === 'done' || message.type === 'failed') {
-      const pending = remote.pending.get(message.id)
-      if (!pending) return
-      remote.pending.delete(message.id)
-      if (message.type === 'done') pending.resolve(message)
-      else pending.reject(new Error(message.message))
-    }
-  }
-
-  request (id, message) {
-    const remote = this.remotes[id]
-    if (remote?.status !== 'connected') {
-      return Promise.reject(new Error(`${this.machineLabel(id)} is not connected${remote?.error ? `: ${remote.error}` : ''}`))
-    }
-    const requestId = ++this.requests
-    return new Promise((resolve, reject) => {
-      remote.pending.set(requestId, { resolve, reject })
-      remote.client.send({ ...message, id: requestId })
-    })
+    else if (message.type === 'gpu') this.gpu.record(id, message.error ? { error: message.error } : message.sample)
   }
 
   // --- services -----------------------------------------------------------------------
@@ -226,9 +152,8 @@ class PanelController {
     this.startedWith[service] = JSON.stringify(relevantConfig(config, service))
     this.log('panel', `Starting ${service} on ${this.machineLabel(machine)}`)
     if (machine === this.here) return this.host.start(service, { raw: this.raw, config })
-    const remote = this.remotes[machine]
-    const token = remote?.status === 'connected' ? remote.client.seal(this.token) : null // request() refuses otherwise
-    await this.request(machine, { type: 'startService', service, machine, config: withoutSecrets(this.raw), token })
+    const token = this.agents.seal(machine, this.token) // null when not connected: request() refuses then
+    await this.agents.request(machine, { type: 'startService', service, machine, config: withoutSecrets(this.raw), token })
   }
 
   async stopService (service) {
@@ -236,7 +161,7 @@ class PanelController {
     if (!machine) return
     this.log('panel', `Stopping ${service} on ${this.machineLabel(machine)}`)
     if (machine === this.here) await this.host.stop(service)
-    else await this.request(machine, { type: 'stopService', service })
+    else await this.agents.request(machine, { type: 'stopService', service })
     delete this.startedWith[service]
   }
 
@@ -274,7 +199,7 @@ class PanelController {
     const machine = this.raw.roles.microphone
     if (!machine) throw new Error('The microphone is off in the roles')
     if (machine === this.here) return (await this.host.mics({ seconds })).devices
-    return (await this.request(machine, { type: 'mics', seconds })).devices
+    return (await this.agents.request(machine, { type: 'mics', seconds })).devices
   }
 
   // --- what the page shows ------------------------------------------------------------
@@ -287,8 +212,8 @@ class PanelController {
       host: raw.machines[id].host,
       here: id === this.here,
       used: servicesFor(raw, id).length > 0,
-      status: id === this.here ? 'here' : this.remotes[id]?.status || 'unused',
-      error: this.remotes[id]?.error || null
+      status: id === this.here ? 'here' : this.agents.status(id) || 'unused',
+      error: this.agents.error(id)
     }))
     const services = SERVICES.map(row => {
       const machine = machineOf(raw, row.service)
@@ -310,7 +235,7 @@ class PanelController {
     for (const [key, role] of Object.entries(MODEL_SERVICE)) {
       const machine = raw.roles[role === 'whisper' ? 'whisper' : role === 'voice' ? 'microphone' : role]
       if (machine && machine !== this.here) {
-        models[key] = { machine: this.machineLabel(machine), value: this.remotes[machine]?.settings?.[key] ?? null }
+        models[key] = { machine: this.machineLabel(machine), value: this.agents.settings(machine)[key] ?? null }
       }
     }
     return {
@@ -351,14 +276,9 @@ class PanelController {
 
   // Stops this PC's services and disconnects the agents, which stop theirs.
   shutdown () {
-    this.closing = true
     this.stopGpu()
     this.host.close()
-    for (const remote of Object.values(this.remotes)) {
-      clearTimeout(remote.retry)
-      remote.client?.send({ type: 'stop' })
-      remote.client?.close()
-    }
+    this.agents.close()
   }
 }
 
