@@ -1,6 +1,8 @@
 # Lint and unit tests on every push to main and every pull request.
 # Windows, like the PCs the bot and voice service run on (paths, PowerShell scripts).
 # Nothing here needs a Minecraft server, a GPU or downloaded models.
+# Each job writes JUnit XML that dorny/test-reporter shows as a list of tests: a check run
+# ("Bot tests", "Voice tests") and the run's summary page.
 name: Tests
 
 on:
@@ -12,31 +14,59 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+  actions: read
+  checks: write # the test report's check run
+
 jobs:
   node:
     name: Bot (lint, node --test)
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npm run lint
-      - run: npm test
+      # npm test, plus a JUnit file for the report (one suite per test file, scripts/junitReporter.js).
+      - name: npm test
+        shell: bash
+        run: |
+          mkdir -p test-results
+          node --test --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=./scripts/junitReporter.js --test-reporter-destination=test-results/node.xml
+      # A pull request from a fork gets a read-only token and cannot create a check run.
+      - name: Test report
+        uses: dorny/test-reporter@v3
+        if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+        with:
+          name: Bot tests
+          path: test-results/node.xml
+          reporter: java-junit
 
   voice:
-    name: Voice service (unittest)
+    name: Voice service (pytest)
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       # The tests mock Whisper, Piper and audio devices: only numpy and websockets are needed,
       # at the versions voice/requirements.txt pins. The test that needs a real model skips itself.
+      # pytest runs the unittest tests too, and writes the JUnit file for the report.
       - name: Install test dependencies
         shell: bash
-        run: python -m pip install $(grep -E '^(numpy|websockets)==' voice/requirements.txt)
-      - run: python -m unittest discover voice
+        run: python -m pip install pytest==9.2.0 $(grep -E '^(numpy|websockets)==' voice/requirements.txt)
+      - name: Voice tests
+        run: python -m pytest voice -p no:cacheprovider --junitxml=test-results/voice.xml -o junit_suite_name=voice
+      - name: Test report
+        uses: dorny/test-reporter@v3
+        if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+        with:
+          name: Voice tests
+          path: test-results/voice.xml
+          reporter: java-junit

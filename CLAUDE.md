@@ -52,6 +52,6 @@ Follow the stages in [doc/plan.md](doc/plan.md) (groundwork → rules → voice 
 ## Testing
 
 - `npm test` runs unit tests (`node:test`, `test/`) for logic that doesn't need a server: command parsing, deciders, behavior selection. Keep selection logic pure so it stays testable.
-- CI (`.github/workflows/test.yml`, Windows) runs `npm run lint`, `npm test` and the voice unittests on pushes to `main` and pull requests; voice tests there get only numpy and websockets, so keep Whisper/Piper/audio mocked in them.
+- CI (`.github/workflows/test.yml`, Windows) runs `npm run lint`, `npm test` and the voice unittests (through pytest) on pushes to `main` and pull requests, and shows the tests as a list via dorny/test-reporter (JUnit XML; Node's from `scripts/junitReporter.js`, one suite per test file — Node's own junit reporter shows up as an empty report there). Voice tests there get only numpy and websockets, so keep Whisper/Piper/audio mocked in them.
 - Verifying behaviors requires a running Minecraft server — if there isn't one, say so plainly instead of claiming it works. The main server is shared with other players: don't run in-game tests there (bot chat, `/summon`) without asking.
 - Measure real VRAM usage with `nvidia-smi`, not estimates.

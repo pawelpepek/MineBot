@@ -167,3 +167,6 @@ basal/models/
 
 # Downloaded game data (Polish item names from Mojang's language file)
 data/
+
+# JUnit files the CI writes for the test report
+test-results/
