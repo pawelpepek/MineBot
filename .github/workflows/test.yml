@@ -1,0 +1,42 @@
+# Lint and unit tests on every push to main and every pull request.
+# Windows, like the PCs the bot and voice service run on (paths, PowerShell scripts).
+# Nothing here needs a Minecraft server, a GPU or downloaded models.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  node:
+    name: Bot (lint, node --test)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm test
+
+  voice:
+    name: Voice service (unittest)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      # The tests mock Whisper, Piper and audio devices: only numpy and websockets are needed,
+      # at the versions voice/requirements.txt pins. The test that needs a real model skips itself.
+      - name: Install test dependencies
+        shell: bash
+        run: python -m pip install $(grep -E '^(numpy|websockets)==' voice/requirements.txt)
+      - run: python -m unittest discover voice

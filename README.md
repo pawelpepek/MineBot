@@ -72,7 +72,7 @@ Every stage ends with something playable. Task breakdown and progress: [doc/plan
    npm start
    ```
 
-Lint with `npm run lint` ([standard](https://standardjs.com/) style), unit tests with `npm test`.
+Lint with `npm run lint` ([standard](https://standardjs.com/) style), unit tests with `npm test`; the voice service's tests with `voice/.venv/Scripts/python -m unittest discover voice`. GitHub Actions runs all three on every push to `main` and every pull request (`.github/workflows/test.yml`).
 
 ### One start for every PC
 
