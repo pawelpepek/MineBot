@@ -3,7 +3,7 @@ const { goals } = require('mineflayer-pathfinder')
 const { appendJson } = require('../logging/jsonLog')
 const { ownerEntity } = require('../world/world')
 const { locateOwner, botDimension } = require('../movement/ownerLocator')
-const { surroundings } = require('../movement/water')
+const { surroundings } = require('../logging/surroundings')
 const { shutInWithoutPickaxe } = require('../items/pickaxe')
 const { Behavior } = require('./behavior')
 

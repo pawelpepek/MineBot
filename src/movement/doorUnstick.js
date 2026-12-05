@@ -1,7 +1,7 @@
 const path = require('path')
 const { Vec3 } = require('vec3')
 const { isHandOpenable } = require('./movements')
-const { surroundings } = require('./water')
+const { surroundings } = require('../logging/surroundings')
 const { appendJson } = require('../logging/jsonLog')
 
 const STUCK_MS = 1500 // pathing but no progress for this long, next to a door → stuck

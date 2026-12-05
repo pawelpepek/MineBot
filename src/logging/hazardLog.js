@@ -2,7 +2,7 @@ const path = require('path')
 const { appendJson } = require('./jsonLog')
 const world = require('../world/world')
 const { botDimension } = require('../movement/ownerLocator')
-const { airLevel } = require('../movement/water')
+const { airLevel } = require('../movement/airRoute')
 const { combatGear } = require('../items/equipment')
 
 const LOG_PATH = path.join(__dirname, '..', '..', 'logs', 'hazards.jsonl')

@@ -1,6 +1,6 @@
 const path = require('path')
 const { Vec3 } = require('vec3')
-const { surroundings, heldControls } = require('./water')
+const { surroundings, heldControls } = require('../logging/surroundings')
 const { appendJson } = require('../logging/jsonLog')
 const { shutInWithoutPickaxe, pickaxeUsesLeft } = require('../items/pickaxe')
 

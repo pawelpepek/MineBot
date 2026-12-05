@@ -1,7 +1,7 @@
 const { Movements } = require('mineflayer-pathfinder')
 const { Vec3 } = require('vec3')
 const { isNaturalTerrain } = require('../world/resources')
-const { airDistance } = require('./water')
+const { airDistance } = require('./airRoute')
 
 // Water and what grows or rises in it (no collision box, the bot swims there).
 const WATER = ['water', 'seagrass', 'tall_seagrass', 'kelp', 'kelp_plant', 'bubble_column']

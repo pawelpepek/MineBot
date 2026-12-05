@@ -1,6 +1,6 @@
 const { Vec3 } = require('vec3')
 const { botDimension } = require('../../movement/ownerLocator')
-const { isDeepWaterAt } = require('../../movement/water')
+const { isDeepWaterAt } = require('../../world/waterBlocks')
 const { isNaturalTree } = require('../../world/trees')
 
 const SEARCH_RADIUS = 32

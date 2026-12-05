@@ -2,7 +2,7 @@ const { goals } = require('mineflayer-pathfinder')
 const { isDroppedItem } = require('../world/world')
 const { botDimension } = require('../movement/ownerLocator')
 const { portalJoins, choosePortal } = require('../movement/portals')
-const { isSubmerged } = require('../movement/water')
+const { isSubmerged } = require('../world/waterBlocks')
 const { Job, WALK_ATTEMPTS } = require('./job')
 const { sleep } = require('../delay')
 
