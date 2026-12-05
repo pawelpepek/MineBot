@@ -134,7 +134,7 @@ test('"co robisz?" answers without interrupting the task', () => {
   const running = tasks.running
   tasks.handle([{ action: ACTIONS.STATUS, params: {} }])
   assert.strictEqual(tasks.running, running, 'still the same behavior')
-  assert.strictEqual(tasks.queue[0].action, ACTIONS.COME_HERE)
+  assert.strictEqual(tasks.queue.head.action, ACTIONS.COME_HERE)
   assert.deepStrictEqual(said.at(-1), ['status', 'Idę do ciebie.'])
   tasks.stop()
 })
@@ -152,7 +152,7 @@ test('"ile masz rudy?" is answered without dropping the task', () => {
   const running = tasks.running
   tasks.handle([{ action: ACTIONS.REPORT_INVENTORY, params: { category: 'valuable' } }])
   assert.strictEqual(tasks.running, running, 'still the same behavior')
-  assert.deepStrictEqual(tasks.queue.map(t => t.action), [ACTIONS.COME_HERE])
+  assert.deepStrictEqual(tasks.queue.list.map(t => t.action), [ACTIONS.COME_HERE])
   assert.deepStrictEqual(said.at(-1), ['inventoryValuable', 0])
   tasks.stop()
 })
@@ -164,10 +164,10 @@ test('"daj mi…" in the middle of a task is done first, then the task goes on',
   tasks.handle([{ action: ACTIONS.COME_HERE, params: {} }])
   tasks.handle([{ action: ACTIONS.GIVE, params: { resource: 'iron' } }])
   tasks.handle([{ action: ACTIONS.GIVE, params: { resource: 'gold' } }])
-  assert.deepStrictEqual(tasks.queue.map(t => [t.action, t.params.resource]),
+  assert.deepStrictEqual(tasks.queue.list.map(t => [t.action, t.params.resource]),
     [[ACTIONS.GIVE, 'gold'], [ACTIONS.COME_HERE, undefined]], 'a second "daj mi" replaces the first, not the task')
   tasks.handle([{ action: ACTIONS.FOLLOW, params: {} }])
-  assert.deepStrictEqual(tasks.queue, [], 'other commands still replace it')
+  assert.deepStrictEqual(tasks.queue.list, [], 'other commands still replace it')
   tasks.stop()
 })
 
@@ -328,15 +328,15 @@ test('home after "wróć do domu", it empties its pockets into the chest by the 
   tasks.handle([{ action: ACTIONS.GO_HOME, params: {} }])
   Object.assign(tasks.running, { arrivedHome: true, staysAfter: true, done: true })
   tasks.tick()
-  assert.deepStrictEqual(tasks.queue.map(t => [t.action, t.params]), [[ACTIONS.STORE, { home: true }]])
+  assert.deepStrictEqual(tasks.queue.list.map(t => [t.action, t.params]), [[ACTIONS.STORE, { home: true }]])
   assert.strictEqual(tasks.base, ACTIONS.STAY)
 
   spots.chest = at(500) // a chest far from home: no detour
-  tasks.queue = []
+  tasks.queue.clear()
   tasks.handle([{ action: ACTIONS.GO_HOME, params: {} }])
   Object.assign(tasks.running, { arrivedHome: true, done: true })
   tasks.tick()
-  assert.deepStrictEqual(tasks.queue, [])
+  assert.deepStrictEqual(tasks.queue.list, [])
 })
 
 test('a job that wants more done next has it queued in order; a new command drops it', () => {
@@ -353,13 +353,13 @@ test('a job that wants more done next has it queued in order; a new command drop
     ]
   })
   tasks.tick()
-  assert.deepStrictEqual(tasks.queue.map(t => [t.action, t.params]), [
+  assert.deepStrictEqual(tasks.queue.list.map(t => [t.action, t.params]), [
     [ACTIONS.COLLECT, { resource: 'coal', count: 8 }], [ACTIONS.SERVE_SMELTER, { trip: true }]
   ])
-  assert.strictEqual(tasks.running.task, tasks.queue[0])
+  assert.strictEqual(tasks.running.task, tasks.queue.head)
 
   tasks.handle([{ action: ACTIONS.COME_HERE, params: {} }])
-  assert.deepStrictEqual(tasks.queue.map(t => t.action), [ACTIONS.COME_HERE])
+  assert.deepStrictEqual(tasks.queue.list.map(t => t.action), [ACTIONS.COME_HERE])
 })
 
 // A shield in the off-hand (slot 45), and just enough of mineflayer to raise it.
@@ -468,12 +468,12 @@ test('the same job said again goes on with its progress; another count is taken,
   const tasks = new TaskManager({ bot, owner: 'Owner', say: (key, ...args) => said.push([key, ...args]) })
   tasks.behaviors.create = () => ({ start () {}, stop () {}, done: false }) // a job that takes a while
   tasks.handle([{ action: ACTIONS.COLLECT, params: { resource: null, count: null, ores: 'valuable' } }])
-  const task = tasks.queue[0]
+  const task = tasks.queue.head
   const running = tasks.running
   task.progress = 3
 
   tasks.handle([{ action: ACTIONS.COLLECT, params: { resource: null, count: 64, ores: 'valuable' } }])
-  assert.strictEqual(tasks.queue[0], task, 'the same task')
+  assert.strictEqual(tasks.queue.head, task, 'the same task')
   assert.strictEqual(tasks.running, running, 'not started over')
   assert.strictEqual(task.params.count, 64)
   assert.deepStrictEqual(said.at(-1), ['alreadyDoing', 'Szukam cennych rud, mam już 3 z 64.'])
@@ -482,8 +482,8 @@ test('the same job said again goes on with its progress; another count is taken,
   assert.strictEqual(task.params.count, 64, 'no count said: the count stays')
 
   tasks.handle([{ action: ACTIONS.COLLECT, params: { resource: 'iron', count: 4 } }])
-  assert.notStrictEqual(tasks.queue[0], task)
-  assert.strictEqual(tasks.queue[0].params.resource, 'iron')
+  assert.notStrictEqual(tasks.queue.head, task)
+  assert.strictEqual(tasks.queue.head.params.resource, 'iron')
   tasks.stop()
 })
 
@@ -492,9 +492,9 @@ test("a plan's step is not taken for the player's own job", () => {
   const tasks = new TaskManager({ bot, owner: 'Owner', say () {} })
   tasks.behaviors.create = () => ({ start () {}, stop () {}, done: false })
   const step = { id: 99, action: ACTIONS.COLLECT, params: { resource: 'iron', count: 4 }, plan: 1 }
-  tasks.queue = [step]
+  tasks.queue.list = [step]
   tasks.handle([{ action: ACTIONS.COLLECT, params: { resource: 'iron', count: 4 } }])
-  assert.notStrictEqual(tasks.queue[0], step)
+  assert.notStrictEqual(tasks.queue.head, step)
   tasks.stop()
 })
 

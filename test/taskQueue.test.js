@@ -1,0 +1,50 @@
+const test = require('node:test')
+const assert = require('node:assert')
+const { ACTIONS } = require('../src/actions')
+const { TaskQueue } = require('../src/tasks/taskQueue')
+
+const actions = queue => queue.list.map(task => task.action)
+
+test('a new command replaces the task; giving is done in between and the task waits', () => {
+  const queue = new TaskQueue()
+  const collect = queue.enqueue(ACTIONS.COLLECT, { resource: 'iron', count: 8 })
+  assert.strictEqual(queue.head, collect)
+  queue.enqueue(ACTIONS.GIVE, { resource: 'iron' })
+  queue.enqueue(ACTIONS.EQUIP_BEST, {})
+  assert.deepStrictEqual(actions(queue), [ACTIONS.EQUIP_BEST, ACTIONS.COLLECT], 'one interjection at a time, the task kept')
+  queue.enqueue(ACTIONS.GO_HOME, {})
+  assert.deepStrictEqual(actions(queue), [ACTIONS.GO_HOME])
+  assert.notStrictEqual(queue.head.id, collect.id, 'every task its own id')
+})
+
+test('the same long job said again goes on, with the new count', () => {
+  const queue = new TaskQueue()
+  const collect = queue.enqueue(ACTIONS.COLLECT, { resource: 'iron', count: 8 })
+  queue.enqueue(ACTIONS.GIVE, { resource: 'coal' })
+  assert.strictEqual(queue.continueSame(ACTIONS.COLLECT, { resource: 'iron', count: 16 }), collect, 'behind the interjection too')
+  assert.strictEqual(collect.params.count, 16)
+  assert.strictEqual(queue.continueSame(ACTIONS.COLLECT, { resource: 'iron', count: null }), collect)
+  assert.strictEqual(collect.params.count, 16, 'no count said: the old one stays')
+  assert.strictEqual(queue.continueSame(ACTIONS.COLLECT, { resource: 'coal', count: 16 }), null, 'another resource')
+  assert.strictEqual(queue.continueSame(ACTIONS.CRAFT, { items: ['torch'] }), null, 'not a long job')
+  collect.plan = 1
+  assert.strictEqual(queue.continueSame(ACTIONS.COLLECT, { resource: 'iron' }), null, 'a plan\'s step is the plan\'s')
+})
+
+test('follow-ups go first in order; a finished task leaves only from the head; a dropped plan takes its step', () => {
+  const queue = new TaskQueue()
+  const serve = queue.enqueue(ACTIONS.SERVE_SMELTER, {})
+  queue.finished(serve)
+  assert.strictEqual(queue.length, 0)
+  queue.putFirst([{ action: ACTIONS.COLLECT, params: {} }, { action: ACTIONS.SERVE_SMELTER, params: { trip: true } }])
+  assert.deepStrictEqual(actions(queue), [ACTIONS.COLLECT, ACTIONS.SERVE_SMELTER])
+  queue.finished(serve)
+  assert.strictEqual(queue.length, 2, 'not at the head: nothing leaves')
+
+  queue.clear()
+  queue.add({ action: ACTIONS.COLLECT, params: {}, plan: 2, step: 0 })
+  queue.dropPlan(1)
+  assert.strictEqual(queue.length, 1)
+  queue.dropPlan(2)
+  assert.strictEqual(queue.head, null)
+})

@@ -112,6 +112,7 @@ A fight with a hostile mob the bot can't get to (on a ledge, across water or a r
 
 - Each entry is one action from the vocabulary plus parameters, e.g. `{ action: 'COLLECT', item: 'log', count: 16 }`.
 - A single command usually produces one entry; the LLM can produce several (a "scenario").
+- The queue keeps the order (`src/tasks/taskQueue.js`): a new command replaces the task, giving or putting on armor is done in between and the task waits behind it, the same long job said again goes on with its progress, and what a finished job wants next (`followUps`, storing and surveying at home) goes first. When tasks come and go is the task manager's (`src/tasks/taskManager.js`).
 - Every behavior is **interruptible** (has `stop()`) and, where it makes sense, **resumable** (keeps its progress, e.g. logs collected so far).
 - Every behavior extends `Behavior` (`src/behaviors/behavior.js`), which spells out what the task manager calls (`start`, `update`, `stop`) and reads (`done`, `task`, `target`, `opponent`, and once done `failed`, `needsPlan`, `followUps`, `staysAfter`, `arrivedHome`, `timedOut`), and switches pathfinder movements for it, putting the companion's back when it ends or is stopped. One that does a piece of work and finishes is a `Job` (`src/behaviors/job.js`): an async `run()`, `cleanUp()`, failures said and kept for a plan's repair (`fail()`).
 - `stop` clears the queue and stops all behaviors immediately.

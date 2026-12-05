@@ -339,13 +339,13 @@ test('the task manager runs a plan\'s steps one after another', async () => {
   const { bot, tasks, planner } = managed()
   await planned(tasks)
   assert.match(planner.asked[0].state, /Teraz: Idę za tobą\./, 'the planner knows what the bot is doing')
-  assert.deepStrictEqual(tasks.queue.map(t => [t.action, t.plan, t.step]), [[ACTIONS.COLLECT, 1, 0]])
+  assert.deepStrictEqual(tasks.queue.list.map(t => [t.action, t.plan, t.step]), [[ACTIONS.COLLECT, 1, 0]])
   assert.match(tasks.describe(), /^Plan 1, kamienny kilof, krok 1 z 3\./)
 
   bot.items = [stack('oak_log', 6)]
   tasks.running.done = true
   tasks.tick()
-  assert.deepStrictEqual(tasks.queue.map(t => [t.action, t.step]), [[ACTIONS.CRAFT, 1]])
+  assert.deepStrictEqual(tasks.queue.list.map(t => [t.action, t.step]), [[ACTIONS.CRAFT, 1]])
 })
 
 test('a craft missing materials becomes a plan; a plan\'s own failing step does not', async () => {
@@ -374,20 +374,20 @@ test('a command of the player\'s puts the plan aside; answers and gifts don\'t',
   await planned(tasks)
   tasks.handle([{ action: ACTIONS.STATUS, params: {} }])
   tasks.handle([{ action: ACTIONS.GIVE, params: { resource: 'wood' } }])
-  assert.deepStrictEqual(tasks.queue.map(t => t.action), [ACTIONS.GIVE, ACTIONS.COLLECT], 'given in between, then back to the plan')
+  assert.deepStrictEqual(tasks.queue.list.map(t => t.action), [ACTIONS.GIVE, ACTIONS.COLLECT], 'given in between, then back to the plan')
   assert.ok(!keys(said).includes('planSuspended'))
 
   tasks.handle([{ action: ACTIONS.COLLECT, params: { resource: 'stone', count: 5 } }])
   assert.deepStrictEqual(said.find(([key]) => key === 'planSuspended'), ['planSuspended', 1, 'kamienny kilof', 0, 3])
-  assert.deepStrictEqual(tasks.queue.map(t => [t.action, t.plan]), [[ACTIONS.COLLECT, undefined]])
+  assert.deepStrictEqual(tasks.queue.list.map(t => [t.action, t.plan]), [[ACTIONS.COLLECT, undefined]])
 
   tasks.running.done = true // the player's collect is done: the plan is mentioned once
   tasks.tick()
   assert.deepStrictEqual(said.filter(([key]) => key === 'planReminder'), [['planReminder', 1, 'kamienny kilof']])
-  assert.deepStrictEqual(tasks.queue, [], 'and it waits for "kontynuuj plan"')
+  assert.deepStrictEqual(tasks.queue.list, [], 'and it waits for "kontynuuj plan"')
 
   tasks.handle([{ action: ACTIONS.RESUME_PLAN, params: {} }])
-  assert.deepStrictEqual(tasks.queue.map(t => [t.action, t.plan]), [[ACTIONS.COLLECT, 1]])
+  assert.deepStrictEqual(tasks.queue.list.map(t => [t.action, t.plan]), [[ACTIONS.COLLECT, 1]])
 })
 
 test('stop and death put the plan aside too, and dropping it stops its step', async () => {
@@ -395,7 +395,7 @@ test('stop and death put the plan aside too, and dropping it stops its step', as
   await planned(tasks)
   tasks.handle([{ action: ACTIONS.STOP, params: {} }])
   assert.ok(keys(said).includes('planSuspended'))
-  assert.deepStrictEqual(tasks.queue, [])
+  assert.deepStrictEqual(tasks.queue.list, [])
 
   tasks.handle([{ action: ACTIONS.RESUME_PLAN, params: {} }])
   tasks.reset()
@@ -404,7 +404,7 @@ test('stop and death put the plan aside too, and dropping it stops its step', as
   tasks.handle([{ action: ACTIONS.RESUME_PLAN, params: {} }])
   assert.strictEqual(tasks.queue.length, 1)
   tasks.handle([{ action: ACTIONS.DROP_PLAN, params: {} }])
-  assert.deepStrictEqual(tasks.queue, [])
+  assert.deepStrictEqual(tasks.queue.list, [])
   assert.deepStrictEqual(said.at(-1), ['planDropped', 1, 'kamienny kilof'])
 })
 
