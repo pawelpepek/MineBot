@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>What MineBot can do: skills and commands</title>
+  <meta name="description" content="What the bot does in the game: walks with you, fights, mines, crafts, runs a metal smelter, keeps a home and chests, goes on trips and talks. With example commands in Polish.">
+  <link rel="alternate" hreflang="pl" href="https://pawelpepek.github.io/MineBot/skills.html">
+  <link rel="alternate" hreflang="en" href="https://pawelpepek.github.io/MineBot/en/skills.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../style.css">
+  <meta property="og:title" content="What MineBot can do">
+  <meta property="og:description" content="The skills of a voice-controlled Minecraft bot, with example commands and a drawing of the metal smelter.">
+  <script src="../site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="./"><img src="../favicon.svg" alt="">MineBot</a>
+    <nav class="nav" aria-label="Chapters">
+      <a href="#moving">Moving</a>
+      <a href="#fighting">Fighting</a>
+      <a href="#mining">Mining</a>
+      <a href="#crafting">Crafting</a>
+      <a href="#smelter">Smelter</a>
+      <a href="#home">Home</a>
+      <a href="#trips">Trips</a>
+      <a href="#talking">Talking</a>
+    </nav>
+    <div class="lang" role="group" aria-label="Language">
+      <a href="../skills.html" hreflang="pl" lang="pl" data-lang="pl">PL</a>
+      <span aria-current="true" lang="en">EN</span>
+    </div>
+    <a class="gh" href="https://github.com/pawelpepek/MineBot" aria-label="Code on GitHub">
+      <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+    </a>
+  </div>
+</header>
+
+<main id="main">
+<div class="hero page-hero" id="top">
+  <div class="wrap">
+    <div>
+      <p class="crumb"><a href="./">MineBot</a> / skills</p>
+      <h1>What <em>MineBot</em> can do</h1>
+      <p class="lead">The bot plays like a second player: it has its own inventory, needs a pickaxe for stone and armor to fight, and says what it lacks. Below is each skill with example commands, what the bot answers, and what it won't do. Commands and replies are in Polish; the blue lines translate them.</p>
+      <ul class="chapters">
+        <li><a href="#moving"><span class="block b-grass"></span>Walks with you</a></li>
+        <li><a href="#fighting"><span class="block b-sword"></span>Fights and defends</a></li>
+        <li><a href="#mining"><span class="block b-iron"></span>Mines and gathers</a></li>
+        <li><a href="#crafting"><span class="block b-wood"></span>Crafts</a></li>
+        <li><a href="#smelter"><span class="block b-furnace"></span>Runs a smelter</a></li>
+        <li><a href="#home"><span class="block b-chest"></span>Home and chests</a></li>
+        <li><a href="#trips"><span class="block b-map"></span>Trips</a></li>
+        <li><a href="#talking"><span class="block b-book"></span>Talks and plans</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="ground" aria-hidden="true"></div>
+</div>
+
+<section id="moving">
+  <div class="wrap skill">
+    <div>
+      <h2><span class="block b-grass"></span>Walks with you</h2>
+      <p class="section-lead">It follows you like a second player: it walks round obstacles, opens wooden doors and gates and closes them behind itself, and lays a bridge of blocks it carries over a gap or lava. When you are far away, it asks the server where you are and walks there, even across half the world.</p>
+      <ul class="checks">
+        <li><q lang="pl">chodź za mną</q>, <q lang="pl">do mnie</q>, <q lang="pl">zostań</q> (follow me, come here, stay): follows you, comes, or waits.</li>
+        <li><q lang="pl">idź tam</q> (go there): walks onto the block you look at (up to 64 blocks) and waits there.</li>
+        <li><q lang="pl">stój</q> (stop): drops everything at once, without asking any model.</li>
+        <li>It follows you through a Nether portal and remembers both ends of every portal. When it loses you, it walks back to a portal it knows; when it can't get there, it asks you to come for it.</li>
+        <li>It swims up for air, gets out of lava, and leaves water for the nearest bank.</li>
+      </ul>
+      <p class="wont"><strong>What it won't do:</strong> break your builds to get through (planks, cobblestone, bricks), make parkour jumps, or follow you into the End.</p>
+    </div>
+    <figure class="chat mini" lang="pl">
+      <ol>
+        <li class="heard">[głos] chodź za mną</li>
+        <li><span class="who">&lt;MineBot&gt;</span> Idę za tobą.</li>
+        <li class="gloss" lang="en">I'm following you.</li>
+        <li><span class="who">&lt;MineBot&gt;</span> Jesteś daleko, idę do ciebie.</li>
+        <li class="gloss" lang="en">You're far away, I'm coming to you.</li>
+        <li><span class="who">&lt;MineBot&gt;</span> Idę za tobą przez portal.</li>
+        <li class="gloss" lang="en">I'm following you through the portal.</li>
+        <li class="heard">[głos] idź tam</li>
+        <li><span class="who">&lt;MineBot&gt;</span> Jestem. Czekam tutaj.</li>
+        <li class="gloss" lang="en">I'm here. Waiting.</li>
+      </ol>
+    </figure>
+  </div>
+</section>
+
+<section id="fighting" class="alt">
+  <div class="wrap skill">
+    <div>
+      <h2><span class="block b-sword"></span>Fights and defends</h2>
+      <p class="section-lead">It fights when it has what it takes: with a sword or axe and armor (an iron chestplate or about a full leather set) it defends you and itself. With a weapon but no armor it fights only a mob already on it. With no weapon it runs.</p>
+      <ul class="checks">
+        <li><q lang="pl">broń mnie</q> (defend me): follows you and fights the mobs that come close.</li>
+        <li><q lang="pl">upoluj krowę</q>, <q lang="pl">atakuj szkieleta</q> (hunt a cow, attack the skeleton): goes for the nearest such mob (32 blocks), and after an animal picks up the meat.</li>
+        <li><q lang="pl">strzel do szkieleta</q> (shoot the skeleton): shoots a bow up to 40 blocks, raising it for distance.</li>
+        <li>From a creeper closer than 8 blocks it hides behind a shield, or runs. From a warden it always runs.</li>
+        <li>At 5 hearts it runs, but a zombie or spider already on it is fought: it would catch up anyway.</li>
+        <li>It eats when hungry. Before a fight it takes its best sword, and better armor you throw it goes on at once.</li>
+      </ul>
+      <p class="wont"><strong>What it won't do:</strong> attack a creeper with a sword. It never attacks wolves, cats, horses, villagers, golems or mobs with a name tag.</p>
+    </div>
+    <figure class="chat mini" lang="pl">
+      <ol>
+        <li class="heard">[głos] broń mnie</li>
+        <li><span class="who">&lt;MineBot&gt;</span> Będę cię bronić.</li>
+        <li class="gloss" lang="en">I'll defend you.</li>
+        <li class="heard">[głos] atakuj creepera</li>
+        <li><span class="who">&lt;MineBot&gt;</span> Creepera nie atakuję, wybuchnie. Mogę do niego strzelić z łuku.</li>
+        <li class="gloss" lang="en">I don't attack creepers, it will blow up. I can shoot it with a bow.</li>
+        <li><span class="who">&lt;MineBot&gt;</span> <span class="warn">Creeper! Zasłaniam się tarczą.</span></li>
+        <li class="gloss" lang="en">Creeper! Raising my shield.</li>
+      </ol>
+    </figure>
+  </div>
+</section>
+
+<section id="mining">
+  <div class="wrap skill">
+    <div>
+      <h2><span class="block b-iron"></span>Mines and gathers</h2>
+      <p class="section-lead">You say what and how much, and the bot digs until it has that many more. It knows coal, iron, copper, gold, diamonds, redstone, lapis, emeralds, stone, wood, sand, gravel and clay, and any other natural block by its name in the Polish game.</p>
+      <ul class="checks">
+        <li>It goes down by stairs, never a vertical shaft, so you can both walk back up.</li>
+        <li>It puts torches down in the dark. With none left, it makes them from coal and a stick.</li>
+        <li>It finishes the vein of ore it started, but doesn't look for a new one.</li>
+        <li><q lang="pl">tu jest kopalnia</q> (this is the mine): from then on ores and stone come from around its entrance. For ancient debris and quartz it goes through a portal to the Nether.</li>
+        <li>With a full pack it drops junk first, then common blocks. Never what it is collecting, food or anything valuable.</li>
+        <li><q lang="pl">zbierz plony</q> (harvest the crops): harvests ripe wheat, carrots, potatoes and beetroots and plants them back, without trampling the farmland.</li>
+        <li><q lang="pl">przynieś 16 skóry</q> (bring 16 leather): looks for cows and wild horses farther and farther, up to 200 blocks.</li>
+      </ul>
+      <p class="wont"><strong>What it won't do:</strong> dig building blocks (planks, cobblestone, bricks) or logs from walls. Within 24 blocks of a home it digs no holes. It won't touch stone without a pickaxe.</p>
+    </div>
+    <figure class="chat mini" lang="pl">
+      <ol>
+        <li class="heard">[głos] wykop dziesięć żelaza</li>
+        <li class="gloss" lang="en">dig ten iron</li>
+        <li class="heard">[głos] co robisz?</li>
+        <li><span class="who">&lt;MineBot&gt;</span> Szukam żelaza, mam już 5 z 10.</li>
+        <li class="gloss" lang="en">Looking for iron, I have 5 of 10.</li>
+        <li class="heard">[głos] zbierz plony</li>
+        <li><span class="who">&lt;MineBot&gt;</span> Zebrałem 23 pszenicy, posiałem 20.</li>
+        <li class="gloss" lang="en">Harvested 23 wheat, planted 20.</li>
+      </ol>
+    </figure>
+  </div>
+</section>
+
+<section id="crafting" class="alt">
+  <div class="wrap skill">
+    <div>
+      <h2><span class="block b-wood"></span>Crafts</h2>
+      <p class="section-lead">It crafts an item from what it carries, with everything on the way: logs, planks, sticks, pickaxe. For bigger recipes it uses a crafting table within 32 blocks, or makes one and puts it down next to itself.</p>
+      <ul class="checks">
+        <li><q lang="pl">zrób kilof</q> (make a pickaxe): makes the best pickaxe it can.</li>
+        <li>What it lacks it names instead of starting: <q lang="pl">Do zrobienia: żelazny kilof brakuje mi: sztabka żelaza (3).</q> (for an iron pickaxe I lack 3 iron ingots)</li>
+        <li><q lang="pl">przetop żelazo</q>, <q lang="pl">upiecz mięso</q>, <q lang="pl">zrób węgiel drzewny</q> (smelt iron, cook meat, make charcoal): in the nearest furnace or a new one from 8 cobblestone. It burns coal, planks or logs, never anything valuable.</li>
+        <li><q lang="pl">jak zrobić kompostownik?</q> (how do I make a composter?): answers with the recipe straight from the game's data, without stopping its work.</li>
+      </ul>
+      <p class="wont"><strong>What it won't do:</strong> make up recipes. It doesn't ask the language model for them, because it invented them. It smelts one kind at a time, a stack at most.</p>
+    </div>
+    <figure class="chat mini" lang="pl">
+      <ol>
+        <li class="heard">[głos] jak zrobić kompostownik?</li>
+        <li><span class="who">&lt;MineBot&gt;</span> Kompostownik: 7× płyta (dowolny rodzaj), na stole rzemieślniczym.</li>
+        <li class="gloss" lang="en">Composter: 7× slab (any kind), on a crafting table.</li>
+        <li class="heard">[głos] przetop żelazo</li>
+        <li><span class="who">&lt;MineBot&gt;</span> Gotowe: sztabka żelaza (3).</li>
+        <li class="gloss" lang="en">Done: iron ingot (3).</li>
+      </ol>
+    </figure>
+  </div>
+</section>
+
+<section id="smelter" class="feature">
+  <div class="wrap">
+    <h2><span class="block b-furnace"></span>Runs a metal smelter</h2>
+    <p class="section-lead">The smelter is your build of three blast furnaces, chests and hoppers. You build it, the bot feeds it: it brings ores and coal, and when they run out it goes down the mine itself. The ingots collect in a chest at the bottom.</p>
+
+    <div class="smelter">
+      <figure class="drawing">
+        <img src="../img/smelter.svg" alt="Drawing of the smelter: three blast furnaces in a row, a hopper and an ore chest over each, a coal chest and a row of hoppers behind them, hoppers under the furnaces and a double chest for the ingots." width="531" height="438">
+        <figcaption>An explanatory drawing, blocks pulled slightly apart so each one shows.</figcaption>
+      </figure>
+      <ol class="legend">
+        <li><strong>Ore chests:</strong> iron, copper and gold, one over each furnace.</li>
+        <li><strong>Hoppers</strong> under the chests feed ore into the furnaces from the top.</li>
+        <li><strong>Three blast furnaces.</strong> They smelt twice as fast as a plain furnace, on the same coal.</li>
+        <li><strong>Coal chest</strong> at the back.</li>
+        <li><strong>A row of hoppers</strong> carries the coal into the furnaces' backs.</li>
+        <li><strong>Hoppers under the furnaces</strong> take the ingots out.</li>
+        <li><strong>Double chest</strong> for the ingots.</li>
+        <li class="extra">A fifth chest, optional, for the ores no furnace smelts: diamonds, redstone, lapis, emeralds.</li>
+      </ol>
+    </div>
+
+    <ol class="steps">
+      <li><strong>Build it</strong><p>As in the drawing. The shape may differ, as long as each chest feeds its own furnace through a hopper.</p></li>
+      <li><strong>Show the chests</strong><p>Looking at a chest, say <q lang="pl">to skrzynia na żelazo</q> (this is the iron chest; <span lang="pl">na miedź, na złoto, na węgiel, na inne rudy</span>: copper, gold, coal, other ores). The bot answers <q lang="pl">Dobrze, to skrzynia huty na żelazo.</q> Once is enough; it remembers across restarts.</p></li>
+      <li><strong>Say <q lang="pl">obsługuj hutę</q></strong><p>(run the smelter) From then on the bot keeps ores and coal in the smelter by itself, until you give it another command.</p></li>
+    </ol>
+
+    <h3>One round</h3>
+    <figure class="diagram round">
+      <svg viewBox="0 0 960 400" role="img" aria-labelledby="round-title">
+        <title id="round-title">A round of running the smelter: the bot takes ores and coal from home, fills the smelter and checks whether anything is short. If so, it goes down the mine and comes back to serve the smelter again; two empty trips in a row end it. If not, it waits two minutes and looks again.</title>
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="arrowhead"/></marker>
+        </defs>
+        <rect class="node" x="20" y="170" width="200" height="100" rx="10"/>
+        <text class="t-node" x="38" y="204">Takes from home</text>
+        <text class="t-sub" x="38" y="228">raw ores and coal from</text>
+        <text class="t-sub" x="38" y="248">the chests at home</text>
+
+        <rect class="node" x="270" y="170" width="210" height="100" rx="10"/>
+        <text class="t-node" x="288" y="204">Fills the smelter</text>
+        <text class="t-sub" x="288" y="228">ores to their chests, coal:</text>
+        <text class="t-sub" x="288" y="248">1 per 8 ores, 4 kept back</text>
+
+        <polygon class="node ask" points="520,220 600,160 680,220 600,280"/>
+        <text class="t-node" x="600" y="215" text-anchor="middle">Anything</text>
+        <text class="t-node" x="600" y="236" text-anchor="middle">short?</text>
+
+        <rect class="node trip" x="740" y="60" width="200" height="128" rx="10"/>
+        <text class="t-node" x="756" y="92">Goes down the mine</text>
+        <text class="t-sub" x="756" y="116">down to gold level, until</text>
+        <text class="t-sub" x="756" y="136">it has 16 iron and 8 gold</text>
+        <text class="t-stop" x="756" y="170">2 empty trips: it stops</text>
+
+        <rect class="node" x="740" y="256" width="200" height="96" rx="10"/>
+        <text class="t-node" x="756" y="290">Waits 2 minutes</text>
+        <text class="t-sub" x="756" y="314">by the smelter, then</text>
+        <text class="t-sub" x="756" y="334">looks again</text>
+
+        <path class="edge" d="M220 220 H268"/>
+        <path class="edge" d="M480 220 H518"/>
+        <path class="edge" d="M680 220 L738 140"/>
+        <text class="t-edge" x="694" y="168">yes</text>
+        <path class="edge" d="M680 220 L738 300"/>
+        <text class="t-edge" x="694" y="286">no</text>
+        <path class="edge" d="M840 60 V30 H120 V168"/>
+        <text class="t-edge" x="480" y="52" text-anchor="middle">comes back and serves the smelter again</text>
+        <path class="edge" d="M840 352 V382 H120 V272"/>
+        <text class="t-edge" x="480" y="374" text-anchor="middle">next round</text>
+      </svg>
+      <figcaption>Any other command ends it. Something is short when the iron or gold chest is empty, or the waiting ores lack coal.</figcaption>
+    </figure>
+
+    <div class="skill">
+      <div>
+        <ul class="checks">
+          <li>From home it takes four stacks of ore at most, and coal for them. Never from the smelter's own chests.</li>
+          <li>On a trip it goes down to the level of diamonds and gold and digs the nearest ores: all of them, not only the ones short. Copper it takes only right next to it.</li>
+          <li>Diamonds, redstone, lapis and emeralds from the trip go into the fifth chest.</li>
+          <li><q lang="pl">co robisz?</q> (what are you doing?) tells how far it got: <q lang="pl">węgiel 8 z 8, żelazo 0 z 16</q> (coal 8 of 8, iron 0 of 16).</li>
+          <li>A chest that won't open it tries once more from another spot, then skips.</li>
+        </ul>
+        <p class="note"><strong>The experience is yours.</strong> The bot never opens a furnace. A hopper takes the ingots out, and the furnace keeps the experience points until a player takes an ingot from it. A lever on the hopper under a furnace keeps the ingots in the furnace: then you collect them yourself, experience included.</p>
+      </div>
+      <figure class="chat mini" lang="pl">
+        <ol>
+          <li class="heard">[głos] obsługuj hutę</li>
+          <li><span class="who">&lt;MineBot&gt;</span> Włożyłem do huty: surowe żelazo (24), surowa miedź (9), węgiel (5).</li>
+          <li class="gloss" lang="en">Put in the smelter: raw iron (24), raw copper (9), coal (5).</li>
+          <li><span class="who">&lt;MineBot&gt;</span> Brakuje w hucie, idę wykopać: złoto. Schodzę na poziom diamentów i złota i biorę rudy, które są najbliżej. Potem wrócę ją obsłużyć.</li>
+          <li class="gloss" lang="en">The smelter is short, I'm going to dig: gold. Going down to diamond and gold level for the nearest ores. Then I'll come back to it.</li>
+          <li><span class="who">&lt;MineBot&gt;</span> W hucie są rudy i węgiel. Będę do niej zaglądać co dwie minuty.</li>
+          <li class="gloss" lang="en">The smelter has ores and coal. I'll look in every two minutes.</li>
+        </ol>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section id="home" class="alt">
+  <div class="wrap skill">
+    <div>
+      <h2><span class="block b-chest"></span>Home and chests</h2>
+      <p class="section-lead">The bot remembers places, also across restarts: numbered homes, its own chest, the mine entrance and the smelter. It looks after the home: it digs nothing up around it.</p>
+      <ul class="checks">
+        <li><q lang="pl">tu jest dom</q>, <q lang="pl">tu jest dom 2</q> (this is home, this is home 2): remembers where you stand.</li>
+        <li><q lang="pl">wróć do domu</q> (go home): walks there and puts its loot in its chest. It keeps its armor, weapons, tools, food and torches.</li>
+        <li><q lang="pl">prowadź do domu</q> (lead me home): leads you, and waits when you fall behind.</li>
+        <li><q lang="pl">weź 12 węgla ze skrzyni</q> (take 12 coal from the chest): takes from the chests of the home it is at. It knows them, because it looks through them each time it comes back.</li>
+        <li><q lang="pl">ustaw spawn tutaj</q> (set spawn here) sets its spawn without a bed, <q lang="pl">idź spać</q> (go to sleep) puts it to bed. When you go to sleep, so does it, so the night can pass.</li>
+      </ul>
+      <p class="wont"><strong>What it won't do:</strong> touch the terrain within 24 blocks of a home, or take from chests closer than 64 blocks to a home on its trips.</p>
+    </div>
+    <figure class="chat mini" lang="pl">
+      <ol>
+        <li class="heard">[głos] tu jest twoja skrzynia</li>
+        <li><span class="who">&lt;MineBot&gt;</span> Dobrze, to moja skrzynia.</li>
+        <li class="gloss" lang="en">OK, that's my chest.</li>
+        <li class="heard">[głos] prowadź do domu</li>
+        <li><span class="who">&lt;MineBot&gt;</span> Chodź za mną, zaprowadzę cię do domu.</li>
+        <li class="gloss" lang="en">Follow me, I'll take you home.</li>
+        <li><span class="who">&lt;MineBot&gt;</span> Czekam na ciebie.</li>
+        <li class="gloss" lang="en">I'm waiting for you.</li>
+      </ol>
+    </figure>
+  </div>
+</section>
+
+<section id="trips">
+  <div class="wrap skill">
+    <div>
+      <h2><span class="block b-map"></span>Trips</h2>
+      <p class="section-lead"><q lang="pl">Poszukaj skrzyń</q> (look for chests) sends the bot after the world's chests: dungeons, mineshaft minecarts, villages, buried treasure. It searches the chests within 96 blocks and walks on the way you look: four legs, up to 10 minutes, until dusk or a full pack. It comes back the same way and hands you the loot.</p>
+      <ul class="checks">
+        <li>It takes only what is valuable: diamonds, ingots, ores, enchanted books and gear, golden apples, saddles, music discs.</li>
+        <li>Armor and weapons better than its own, a bow and arrows it keeps and puts on at once.</li>
+        <li>It digs buried chests free and steps round pressure plates and tripwires. A chest by a spawner it leaves alone unless armed.</li>
+        <li>It remembers the chests it opened, so the next trip finds new ones.</li>
+        <li><q lang="pl">wróć po rzeczy</q> (go back for your things): after dying it goes back to one of the last three spots and picks up its things, also in the Nether.</li>
+      </ul>
+      <p class="wont"><strong>What it won't do:</strong> set off at dusk, or take from chests near a home.</p>
+    </div>
+    <figure class="chat mini" lang="pl">
+      <ol>
+        <li class="heard">[głos] poszukaj skrzyń</li>
+        <li class="heard">[głos] co robisz?</li>
+        <li><span class="who">&lt;MineBot&gt;</span> Szukam skrzyń ze skarbami, przeszukałem już 4 skrzynie.</li>
+        <li class="gloss" lang="en">Looking for treasure chests, searched 4 so far.</li>
+        <li><span class="who">&lt;MineBot&gt;</span> Mam pełny plecak. Wracam do ciebie. Mam: diament (3), sztabka złota (7), siodło (1).</li>
+        <li class="gloss" lang="en">My pack is full. Coming back to you. I have: diamond (3), gold ingot (7), saddle (1).</li>
+      </ol>
+    </figure>
+  </div>
+</section>
+
+<section id="talking" class="alt">
+  <div class="wrap skill">
+    <div>
+      <h2><span class="block b-book"></span>Talks and plans</h2>
+      <p class="section-lead">Questions don't stop its work: the bot says what it has and what it is doing, and keeps digging. What neither the rules nor Basal understand goes to a local language model, which answers in words or picks one command. Talk in the room it skips.</p>
+      <ul class="checks">
+        <li><q lang="pl">co masz?</q> (what have you got?): a list only you see, in colours: blue gear, gold valuables, green food.</li>
+        <li><q lang="pl">ile masz żelaza?</q>, <q lang="pl">masz chleb?</q> (how much iron? got bread?): it knows the names from the Polish game, in every inflection.</li>
+        <li><q lang="pl">daj mi rudy</q>, <q lang="pl">daj mi wszystko</q> (give me the ores, give me everything): comes, throws you the items and goes back to its task.</li>
+        <li><q lang="pl">zrób sobie żelazną zbroję</q> (make yourself iron armor): the model writes a plan in steps: stone, stone pickaxe, iron, coal, smelting, armor. Each step is an ordinary command the rules check. When a step fails, the model rewrites the rest.</li>
+        <li>Another command, <q lang="pl">stój</q> or dying puts the plan aside. <q lang="pl">kontynuuj plan</q> (continue the plan) resumes it, and <q lang="pl">jakie masz plany?</q> (what plans do you have?) lists them with their progress.</li>
+      </ul>
+      <p class="wont"><strong>What it won't do:</strong> let the model's text steer the bot; it goes only to speech and chat. No model runs in the cloud.</p>
+    </div>
+    <figure class="chat mini" lang="pl">
+      <ol>
+        <li class="heard">[głos] zrób sobie żelazną zbroję <span class="by">[llm]</span></li>
+        <li><span class="who">&lt;MineBot&gt;</span> Muszę się zastanowić…</li>
+        <li class="gloss" lang="en">I need to think…</li>
+        <li><span class="who">&lt;MineBot&gt;</span> Plan 1, krok 1 z 6: wykop kamień.</li>
+        <li class="gloss" lang="en">Plan 1, step 1 of 6: dig stone.</li>
+        <li class="heard">[głos] stój</li>
+        <li><span class="who">&lt;MineBot&gt;</span> Odkładam plan 1 (zbroja, zrobione 2 z 6).</li>
+        <li class="gloss" lang="en">Putting plan 1 aside (armor, 2 of 6 done).</li>
+        <li class="heard">[głos] kontynuuj plan</li>
+      </ol>
+    </figure>
+  </div>
+</section>
+
+<section id="more" class="start">
+  <div class="wrap">
+    <h2>More</h2>
+    <p class="section-lead">This page shows the main things. Every command with its variants, and what the bot does without being told, are in the documentation.</p>
+    <div class="buttons">
+      <a class="btn primary" href="https://github.com/pawelpepek/MineBot/blob/main/doc/commands.md">Full command list</a>
+      <a class="btn" href="https://github.com/pawelpepek/MineBot/blob/main/doc/behavior.md">What it does on its own</a>
+      <a class="btn" href="./#start">Get started</a>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>MineBot · MIT license · <a href="https://github.com/pawelpepek/MineBot">GitHub</a></p>
+    <p>Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.</p>
+  </div>
+</footer>
+</body>
+</html>

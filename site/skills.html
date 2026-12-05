@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Co potrafi MineBot: umiejętności i polecenia</title>
+  <meta name="description" content="Co bot robi w grze: chodzi z tobą, walczy, kopie, robi przedmioty, obsługuje hutę, pamięta dom i skrzynie, chodzi na wyprawy i rozmawia. Z przykładami poleceń po polsku.">
+  <link rel="alternate" hreflang="pl" href="https://pawelpepek.github.io/MineBot/skills.html">
+  <link rel="alternate" hreflang="en" href="https://pawelpepek.github.io/MineBot/en/skills.html">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <meta property="og:title" content="Co potrafi MineBot">
+  <meta property="og:description" content="Umiejętności bota do Minecrafta sterowanego głosem, z przykładami poleceń i rysunkiem huty.">
+  <script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Przejdź do treści</a>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="./"><img src="favicon.svg" alt="">MineBot</a>
+    <nav class="nav" aria-label="Rozdziały">
+      <a href="#moving">Ruch</a>
+      <a href="#fighting">Walka</a>
+      <a href="#mining">Kopanie</a>
+      <a href="#crafting">Rzemiosło</a>
+      <a href="#smelter">Huta</a>
+      <a href="#home">Dom</a>
+      <a href="#trips">Wyprawy</a>
+      <a href="#talking">Rozmowa</a>
+    </nav>
+    <div class="lang" role="group" aria-label="Język">
+      <span aria-current="true" lang="pl">PL</span>
+      <a href="en/skills.html" hreflang="en" lang="en" data-lang="en">EN</a>
+    </div>
+    <a class="gh" href="https://github.com/pawelpepek/MineBot" aria-label="Kod na GitHubie">
+      <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+    </a>
+  </div>
+</header>
+
+<main id="main">
+<div class="hero page-hero" id="top">
+  <div class="wrap">
+    <div>
+      <p class="crumb"><a href="./">MineBot</a> / umiejętności</p>
+      <h1>Co potrafi <em>MineBot</em></h1>
+      <p class="lead">Bot gra jak drugi gracz: ma własny ekwipunek, potrzebuje kilofa do kamienia i zbroi do walki, a gdy czegoś brakuje, mówi czego. Poniżej każda umiejętność z przykładami poleceń, tym, co bot odpowiada, i tym, czego nie zrobi.</p>
+      <ul class="chapters">
+        <li><a href="#moving"><span class="block b-grass"></span>Chodzi z tobą</a></li>
+        <li><a href="#fighting"><span class="block b-sword"></span>Walczy i broni</a></li>
+        <li><a href="#mining"><span class="block b-iron"></span>Kopie i zbiera</a></li>
+        <li><a href="#crafting"><span class="block b-wood"></span>Robi przedmioty</a></li>
+        <li><a href="#smelter"><span class="block b-furnace"></span>Obsługuje hutę</a></li>
+        <li><a href="#home"><span class="block b-chest"></span>Dom i skrzynie</a></li>
+        <li><a href="#trips"><span class="block b-map"></span>Wyprawy</a></li>
+        <li><a href="#talking"><span class="block b-book"></span>Rozmawia i planuje</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="ground" aria-hidden="true"></div>
+</div>
+
+<section id="moving">
+  <div class="wrap skill">
+    <div>
+      <h2><span class="block b-grass"></span>Chodzi z tobą</h2>
+      <p class="section-lead">Idzie za tobą jak drugi gracz: omija przeszkody, otwiera drewniane drzwi i furtki i zamyka je za sobą, nad przepaścią albo lawą kładzie mostek z bloków, które nosi. Gdy jesteś daleko, pyta serwer, gdzie jesteś, i idzie do ciebie, choćby przez pół świata.</p>
+      <ul class="checks">
+        <li><q>chodź za mną</q>, <q>do mnie</q>, <q>zostań</q>: idzie za tobą, przychodzi albo czeka.</li>
+        <li><q>idź tam</q>: idzie na blok, na który patrzysz (do 64 bloków), i tam czeka.</li>
+        <li><q>stój</q>: przerywa wszystko od razu, bez pytania żadnego modelu.</li>
+        <li>Przechodzi za tobą przez portal do Netheru i pamięta oba końce każdego portalu. Gdy cię zgubi, sam wraca do znanego portalu, a gdy nie może dojść, prosi, żebyś po niego przyszedł.</li>
+        <li>Wypływa po powietrze, ucieka z lawy, z wody wychodzi na najbliższy brzeg.</li>
+      </ul>
+      <p class="wont"><strong>Czego nie zrobi:</strong> nie rozbija twoich budowli, żeby przejść (deski, bruk, cegły), nie skacze parkourem i nie pójdzie za tobą do Endu.</p>
+    </div>
+    <figure class="chat mini">
+      <ol>
+        <li class="heard">[głos] chodź za mną</li>
+        <li><span class="who">&lt;MineBot&gt;</span> Idę za tobą.</li>
+        <li><span class="who">&lt;MineBot&gt;</span> Jesteś daleko, idę do ciebie.</li>
+        <li><span class="who">&lt;MineBot&gt;</span> Idę za tobą przez portal.</li>
+        <li class="heard">[głos] idź tam</li>
+        <li><span class="who">&lt;MineBot&gt;</span> Idę tam.</li>
+        <li><span class="who">&lt;MineBot&gt;</span> Jestem. Czekam tutaj.</li>
+      </ol>
+    </figure>
+  </div>
+</section>
+
+<section id="fighting" class="alt">
+  <div class="wrap skill">
+    <div>
+      <h2><span class="block b-sword"></span>Walczy i broni</h2>
+      <p class="section-lead">Walczy, gdy ma czym: z mieczem albo siekierą i zbroją (żelazny napierśnik albo prawie cały skórzany komplet) broni ciebie i siebie. Z bronią, ale bez zbroi, walczy tylko z potworem, który już go atakuje. Bez broni ucieka.</p>
+      <ul class="checks">
+        <li><q>broń mnie</q>: idzie za tobą i walczy z potworami, które się zbliżą.</li>
+        <li><q>upoluj krowę</q>, <q>atakuj szkieleta</q>: idzie do najbliższego takiego moba (32 bloki), a po zwierzęciu zbiera mięso.</li>
+        <li><q>strzel do szkieleta</q>: strzela z łuku na 40 bloków, unosząc łuk na odległość.</li>
+        <li>Przed creeperem bliżej niż 8 bloków zasłania się tarczą albo ucieka. Przed wardenem ucieka zawsze.</li>
+        <li>Przy 5 sercach ucieka, ale zombie albo pająka, który już go dopadł, dobija: i tak by go dogonił.</li>
+        <li>Je, gdy jest głodny. Przed walką bierze najlepszy miecz, a lepszą zbroję, którą mu rzucisz, od razu zakłada.</li>
+      </ul>
+      <p class="wont"><strong>Czego nie zrobi:</strong> nie zaatakuje creepera mieczem. Nigdy nie atakuje wilków, kotów, koni, osadników, golemów ani mobów z imieniem.</p>
+    </div>
+    <figure class="chat mini">
+      <ol>
+        <li class="heard">[głos] broń mnie</li>
+        <li><span class="who">&lt;MineBot&gt;</span> Będę cię bronić.</li>
+        <li class="heard">[głos] atakuj creepera</li>
+        <li><span class="who">&lt;MineBot&gt;</span> Creepera nie atakuję, wybuchnie. Mogę do niego strzelić z łuku.</li>
+        <li><span class="who">&lt;MineBot&gt;</span> <span class="warn">Creeper! Zasłaniam się tarczą.</span></li>
+        <li><span class="who">&lt;MineBot&gt;</span> Chwila, coś zjem.</li>
+      </ol>
+    </figure>
+  </div>
+</section>
+
+<section id="mining">
+  <div class="wrap skill">
+    <div>
+      <h2><span class="block b-iron"></span>Kopie i zbiera</h2>
+      <p class="section-lead">Mówisz co i ile, a bot kopie, aż ma tyle więcej. Zna węgiel, żelazo, miedź, złoto, diamenty, redstone, lapis, szmaragdy, kamień, drewno, piasek, żwir i glinę, a każdy inny naturalny blok po nazwie z polskiej wersji gry.</p>
+      <ul class="checks">
+        <li>Schodzi schodami, nie pionowym szybem, więc obaj wyjdziecie na górę.</li>
+        <li>W ciemności stawia pochodnie. Gdy ich nie ma, robi je z węgla i patyka.</li>
+        <li>Kończy żyłę rudy, którą zaczął, ale nie szuka już nowej.</li>
+        <li><q>tu jest kopalnia</q>: rudy i kamień kopie odtąd wokół jej wejścia. Po starożytne zgliszcza i kwarc idzie przez portal do Netheru.</li>
+        <li>Gdy plecak jest pełny, wyrzuca najpierw śmieci, potem zwykłe bloki. Nigdy tego, co zbiera, jedzenia ani cennych rzeczy.</li>
+        <li><q>zbierz plony</q>: zbiera dojrzałą pszenicę, marchew, ziemniaki i buraki i sieje je z powrotem, nie depcząc grządek.</li>
+        <li><q>przynieś 16 skóry</q>: szuka krów i dzikich koni coraz dalej, do 200 bloków.</li>
+      </ul>
+      <p class="wont"><strong>Czego nie zrobi:</strong> nie kopie bloków, z których się buduje (deski, bruk, cegły), ani bali ze ścian. W promieniu 24 bloków od domu nie robi dziur. Kamienia nie ruszy bez kilofa.</p>
+    </div>
+    <figure class="chat mini">
+      <ol>
+        <li class="heard">[głos] wykop dziesięć żelaza</li>
+        <li><span class="who">&lt;MineBot&gt;</span> Szukam żelaza.</li>
+        <li class="heard">[głos] co robisz?</li>
+        <li><span class="who">&lt;MineBot&gt;</span> Szukam żelaza, mam już 5 z 10.</li>
+        <li><span class="who">&lt;MineBot&gt;</span> Wyrzucam niepotrzebne rzeczy, bo nie mam miejsca.</li>
+        <li class="heard">[głos] zbierz plony</li>
+        <li><span class="who">&lt;MineBot&gt;</span> Zebrałem 23 pszenicy, posiałem 20.</li>
+      </ol>
+    </figure>
+  </div>
+</section>
+
+<section id="crafting" class="alt">
+  <div class="wrap skill">
+    <div>
+      <h2><span class="block b-wood"></span>Robi przedmioty</h2>
+      <p class="section-lead">Robi przedmiot z tego, co niesie, razem ze wszystkim po drodze: kłody, deski, patyki, kilof. Do większych przepisów używa stołu rzemieślniczego w promieniu 32 bloków albo robi własny i stawia go obok siebie.</p>
+      <ul class="checks">
+        <li><q>zrób kilof</q>: robi najlepszy kilof, na jaki go stać.</li>
+        <li>Czego brakuje, mówi, zamiast zaczynać: <q>Do zrobienia: żelazny kilof brakuje mi: sztabka żelaza (3).</q></li>
+        <li><q>przetop żelazo</q>, <q>upiecz mięso</q>, <q>zrób węgiel drzewny</q>: w najbliższym piecu albo w nowym z 8 bruku. Pali węglem, deskami albo drewnem, nigdy czymś cennym.</li>
+        <li><q>jak zrobić kompostownik?</q>: odpowiada przepisem prosto z danych gry, bez przerywania pracy.</li>
+      </ul>
+      <p class="wont"><strong>Czego nie zrobi:</strong> nie zmyśla przepisów. Nie pyta o nie modelu językowego, bo ten je wymyślał. Przetapia jeden rodzaj naraz, najwyżej stack.</p>
+    </div>
+    <figure class="chat mini">
+      <ol>
+        <li class="heard">[głos] jak zrobić kompostownik?</li>
+        <li><span class="who">&lt;MineBot&gt;</span> Kompostownik: 7× płyta (dowolny rodzaj), na stole rzemieślniczym.</li>
+        <li class="heard">[głos] zrób żelazny kilof</li>
+        <li><span class="who">&lt;MineBot&gt;</span> Do zrobienia: żelazny kilof brakuje mi: sztabka żelaza (3).</li>
+        <li class="heard">[głos] przetop żelazo</li>
+        <li><span class="who">&lt;MineBot&gt;</span> Gotowe: sztabka żelaza (3).</li>
+      </ol>
+    </figure>
+  </div>
+</section>
+
+<section id="smelter" class="feature">
+  <div class="wrap">
+    <h2><span class="block b-furnace"></span>Obsługuje hutę</h2>
+    <p class="section-lead">Huta to twoja budowla z trzech pieców hutniczych, skrzyń i lejów. Ty ją budujesz, bot ją karmi: przynosi rudy i węgiel, a gdy się kończą, sam schodzi do kopalni. Sztabki zbierają się w skrzyni na dole.</p>
+
+    <div class="smelter">
+      <figure class="drawing">
+        <img src="img/smelter.svg" alt="Rysunek huty: trzy piece hutnicze w rzędzie, nad każdym lej i skrzynia na rudę, za nimi skrzynia na węgiel i rząd lejów, pod piecami leje i podwójna skrzynia na sztabki." width="531" height="438">
+        <figcaption>Rysunek poglądowy, bloki lekko rozsunięte, żeby każdy było widać.</figcaption>
+      </figure>
+      <ol class="legend">
+        <li><strong>Skrzynie na rudy:</strong> żelazo, miedź i złoto, po jednej nad każdym piecem.</li>
+        <li><strong>Leje</strong> pod skrzyniami wsypują rudę do pieców od góry.</li>
+        <li><strong>Trzy piece hutnicze.</strong> Topią dwa razy szybciej niż zwykły piec, przy tym samym węglu.</li>
+        <li><strong>Skrzynia na węgiel</strong> z tyłu.</li>
+        <li><strong>Rząd lejów</strong> niesie węgiel do pieców od tyłu.</li>
+        <li><strong>Leje pod piecami</strong> wyciągają gotowe sztabki.</li>
+        <li><strong>Podwójna skrzynia</strong> na sztabki.</li>
+        <li class="extra">Piąta skrzynia, nieobowiązkowa, na rudy, których piec nie topi: diamenty, redstone, lapis, szmaragdy.</li>
+      </ol>
+    </div>
+
+    <ol class="steps">
+      <li><strong>Zbuduj</strong><p>Jak na rysunku. Kształt może być inny, byle każda skrzynia trafiała lejem do swojego pieca.</p></li>
+      <li><strong>Pokaż skrzynie</strong><p>Patrząc na skrzynię, powiedz <q>to skrzynia na żelazo</q> (na miedź, na złoto, na węgiel, na inne rudy). Bot odpowie: <q>Dobrze, to skrzynia huty na żelazo.</q> Raz wystarczy, zapamięta też po restarcie.</p></li>
+      <li><strong>Powiedz <q>obsługuj hutę</q></strong><p>Od tej chwili bot sam pilnuje, żeby w hucie były rudy i węgiel, aż dasz mu inne polecenie.</p></li>
+    </ol>
+
+    <h3>Jedna runda</h3>
+    <figure class="diagram round">
+      <svg viewBox="0 0 960 400" role="img" aria-labelledby="round-title">
+        <title id="round-title">Runda obsługi huty: bot bierze rudy i węgiel z domu, napełnia hutę i sprawdza, czy czegoś brakuje. Jeśli tak, idzie do kopalni i wraca obsłużyć hutę znowu; dwie puste wyprawy z rzędu kończą obsługę. Jeśli nie, czeka dwie minuty i zagląda znowu.</title>
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="arrowhead"/></marker>
+        </defs>
+        <rect class="node" x="20" y="170" width="200" height="100" rx="10"/>
+        <text class="t-node" x="38" y="204">Bierze z domu</text>
+        <text class="t-sub" x="38" y="228">surowe rudy i węgiel</text>
+        <text class="t-sub" x="38" y="248">ze skrzyń przy domu</text>
+
+        <rect class="node" x="270" y="170" width="210" height="100" rx="10"/>
+        <text class="t-node" x="288" y="204">Napełnia hutę</text>
+        <text class="t-sub" x="288" y="228">rudy do ich skrzyń, węgiel:</text>
+        <text class="t-sub" x="288" y="248">1 na 8 rud, 4 na pochodnie</text>
+
+        <polygon class="node ask" points="520,220 600,160 680,220 600,280"/>
+        <text class="t-node" x="600" y="215" text-anchor="middle">Czegoś</text>
+        <text class="t-node" x="600" y="236" text-anchor="middle">brakuje?</text>
+
+        <rect class="node trip" x="740" y="60" width="200" height="128" rx="10"/>
+        <text class="t-node" x="756" y="92">Idzie do kopalni</text>
+        <text class="t-sub" x="756" y="116">w dół, do poziomu złota,</text>
+        <text class="t-sub" x="756" y="136">aż ma 16 żelaza i 8 złota</text>
+        <text class="t-stop" x="756" y="170">2 puste wyprawy: koniec</text>
+
+        <rect class="node" x="740" y="256" width="200" height="96" rx="10"/>
+        <text class="t-node" x="756" y="290">Czeka 2 minuty</text>
+        <text class="t-sub" x="756" y="314">przy hucie, a potem</text>
+        <text class="t-sub" x="756" y="334">zagląda znowu</text>
+
+        <path class="edge" d="M220 220 H268"/>
+        <path class="edge" d="M480 220 H518"/>
+        <path class="edge" d="M680 220 L738 140"/>
+        <text class="t-edge" x="694" y="168">tak</text>
+        <path class="edge" d="M680 220 L738 300"/>
+        <text class="t-edge" x="694" y="286">nie</text>
+        <path class="edge" d="M840 60 V30 H120 V168"/>
+        <text class="t-edge" x="480" y="52" text-anchor="middle">wraca i obsługuje hutę znowu</text>
+        <path class="edge" d="M840 352 V382 H120 V272"/>
+        <text class="t-edge" x="480" y="374" text-anchor="middle">kolejna runda</text>
+      </svg>
+      <figcaption>Każde inne polecenie kończy obsługę huty. Brakuje, gdy skrzynia na żelazo albo złoto jest pusta, albo gdy rudom zabraknie węgla.</figcaption>
+    </figure>
+
+    <div class="skill">
+      <div>
+        <ul class="checks">
+          <li>Z domu bierze najwyżej cztery stacki rud, i węgiel dla nich. Nigdy nie bierze ze skrzyń huty.</li>
+          <li>Na wyprawie schodzi na poziom diamentów i złota i kopie najbliższe rudy: wszystkie, nie tylko brakujące. Miedź bierze tylko, gdy jest tuż obok.</li>
+          <li>Diamenty, redstone, lapis i szmaragdy z wyprawy trafiają do piątej skrzyni.</li>
+          <li><q>co robisz?</q> mówi, ile już ma: <q>węgiel 8 z 8, żelazo 0 z 16</q>.</li>
+          <li>Skrzynię, która się nie otwiera, próbuje jeszcze raz z innego miejsca, a potem pomija.</li>
+        </ul>
+        <p class="note"><strong>Doświadczenie dla ciebie.</strong> Bot nigdy nie otwiera pieca. Sztabki wyciąga lej, a piec trzyma punkty doświadczenia, aż gracz weźmie z niego sztabkę. Dźwignia przy leju pod piecem zatrzymuje sztabki w piecu: wtedy odbierasz je sam, razem z doświadczeniem.</p>
+      </div>
+      <figure class="chat mini">
+        <ol>
+          <li class="heard">[głos] obsługuj hutę</li>
+          <li><span class="who">&lt;MineBot&gt;</span> Włożyłem do huty: surowe żelazo (24), surowa miedź (9), węgiel (5).</li>
+          <li><span class="who">&lt;MineBot&gt;</span> Brakuje w hucie, idę wykopać: złoto. Schodzę na poziom diamentów i złota i biorę rudy, które są najbliżej. Potem wrócę ją obsłużyć.</li>
+          <li class="heard">[głos] co robisz?</li>
+          <li><span class="who">&lt;MineBot&gt;</span> Szukam rud: węgiel 8 z 8, złoto 3 z 8.</li>
+          <li><span class="who">&lt;MineBot&gt;</span> W hucie są rudy i węgiel. Będę do niej zaglądać co dwie minuty.</li>
+        </ol>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section id="home" class="alt">
+  <div class="wrap skill">
+    <div>
+      <h2><span class="block b-chest"></span>Dom i skrzynie</h2>
+      <p class="section-lead">Bot pamięta miejsca, także po restarcie: domy z numerami, swoją skrzynię, wejście do kopalni i hutę. Domu pilnuje: w jego okolicy niczego nie rozkopuje.</p>
+      <ul class="checks">
+        <li><q>tu jest dom</q>, <q>tu jest dom 2</q>: zapamiętuje miejsce, w którym stoisz.</li>
+        <li><q>wróć do domu</q>: idzie sam i odkłada łupy do swojej skrzyni. Zostawia sobie zbroję, broń, narzędzia, jedzenie i pochodnie.</li>
+        <li><q>prowadź do domu</q>: prowadzi cię i czeka, gdy zostaniesz w tyle.</li>
+        <li><q>weź 12 węgla ze skrzyni</q>: bierze ze skrzyń domu, przy którym jest. Zna je, bo przegląda je po każdym powrocie.</li>
+        <li><q>ustaw spawn tutaj</q> ustawia jego spawn bez łóżka, <q>idź spać</q> kładzie go do łóżka. Gdy ty idziesz spać, on też, żeby noc mogła minąć.</li>
+      </ul>
+      <p class="wont"><strong>Czego nie zrobi:</strong> w promieniu 24 bloków od domu nie rusza terenu, a na wyprawach nie bierze ze skrzyń bliżej niż 64 bloki od domu.</p>
+    </div>
+    <figure class="chat mini">
+      <ol>
+        <li class="heard">[głos] tu jest twoja skrzynia</li>
+        <li><span class="who">&lt;MineBot&gt;</span> Dobrze, to moja skrzynia.</li>
+        <li class="heard">[głos] prowadź do domu</li>
+        <li><span class="who">&lt;MineBot&gt;</span> Chodź za mną, zaprowadzę cię do domu.</li>
+        <li><span class="who">&lt;MineBot&gt;</span> Czekam na ciebie.</li>
+        <li><span class="who">&lt;MineBot&gt;</span> Odłożyłem do skrzyni 7 rodzajów rzeczy.</li>
+      </ol>
+    </figure>
+  </div>
+</section>
+
+<section id="trips">
+  <div class="wrap skill">
+    <div>
+      <h2><span class="block b-map"></span>Wyprawy</h2>
+      <p class="section-lead"><q>Poszukaj skrzyń</q> wysyła bota po skrzynie świata: lochy, wagoniki w kopalniach, wioski, zakopane skarby. Przeszukuje skrzynie w promieniu 96 bloków i idzie dalej tam, gdzie patrzysz: cztery etapy, do 10 minut, do zmierzchu albo pełnego plecaka. Wraca tą samą drogą i oddaje ci łup.</p>
+      <ul class="checks">
+        <li>Bierze tylko cenne rzeczy: diamenty, sztabki, rudy, zaklęte książki i sprzęt, złote jabłka, siodła, płyty.</li>
+        <li>Lepszą zbroję i broń, łuk i strzały zostawia sobie i od razu zakłada.</li>
+        <li>Odkopuje zakopane skrzynie i omija płyty naciskowe i potykacze. Skrzyni przy spawnerze nie rusza bez broni.</li>
+        <li>Pamięta otwarte skrzynie, więc następna wyprawa znajdzie nowe.</li>
+        <li><q>wróć po rzeczy</q>: po śmierci wraca na jedno z trzech ostatnich miejsc i zbiera swoje rzeczy, także w Netherze.</li>
+      </ul>
+      <p class="wont"><strong>Czego nie zrobi:</strong> nie wyrusza o zmierzchu i nie bierze ze skrzyń w pobliżu domu.</p>
+    </div>
+    <figure class="chat mini">
+      <ol>
+        <li class="heard">[głos] poszukaj skrzyń</li>
+        <li><span class="who">&lt;MineBot&gt;</span> Robi się ciemno, nie pójdę teraz szukać skrzyń. Poproś mnie rano.</li>
+        <li class="heard">[głos] poszukaj skrzyń</li>
+        <li class="heard">[głos] co robisz?</li>
+        <li><span class="who">&lt;MineBot&gt;</span> Szukam skrzyń ze skarbami, przeszukałem już 4 skrzynie.</li>
+        <li><span class="who">&lt;MineBot&gt;</span> Mam pełny plecak. Wracam do ciebie. Mam: diament (3), sztabka złota (7), siodło (1).</li>
+        <li class="heard">[głos] wróć po rzeczy</li>
+        <li><span class="who">&lt;MineBot&gt;</span> Idę po swoje rzeczy.</li>
+      </ol>
+    </figure>
+  </div>
+</section>
+
+<section id="talking" class="alt">
+  <div class="wrap skill">
+    <div>
+      <h2><span class="block b-book"></span>Rozmawia i planuje</h2>
+      <p class="section-lead">Pytania nie przerywają pracy: bot mówi, co ma i co robi, i kopie dalej. To, czego nie rozumieją reguły ani Basal, trafia do lokalnego modelu językowego, który odpowiada słowami albo wybiera jedno polecenie. Rozmowę w pokoju pomija.</p>
+      <ul class="checks">
+        <li><q>co masz?</q>: lista tylko dla ciebie, w kolorach: niebieski sprzęt, złote cenne rzeczy, zielone jedzenie.</li>
+        <li><q>ile masz żelaza?</q>, <q>masz chleb?</q>: zna nazwy z polskiej gry, w każdej odmianie.</li>
+        <li><q>daj mi rudy</q>, <q>daj mi wszystko</q>: przychodzi, rzuca ci rzeczy i wraca do zadania.</li>
+        <li><q>zrób sobie żelazną zbroję</q>: model rozpisuje plan na kroki: kamień, kamienny kilof, żelazo, węgiel, przetapianie, zbroja. Każdy krok to zwykłe polecenie sprawdzone przez reguły. Gdy krok się nie uda, model poprawia resztę planu.</li>
+        <li>Inne polecenie, <q>stój</q> albo śmierć odkłada plan na bok. <q>kontynuuj plan</q> go wznawia, a <q>jakie masz plany?</q> wylicza je z postępem.</li>
+      </ul>
+      <p class="wont"><strong>Czego nie zrobi:</strong> tekst modelu nigdy nie steruje botem, idzie tylko do mowy i czatu. Żaden model nie działa w chmurze.</p>
+    </div>
+    <figure class="chat mini">
+      <ol>
+        <li class="heard">[głos] zrób sobie żelazną zbroję <span class="by">[llm]</span></li>
+        <li><span class="who">&lt;MineBot&gt;</span> Muszę się zastanowić…</li>
+        <li><span class="who">&lt;MineBot&gt;</span> Plan 1, krok 1 z 6: wykop kamień.</li>
+        <li class="heard">[głos] ile masz żelaza? <span class="by">[basal 0.93]</span></li>
+        <li><span class="who">&lt;MineBot&gt;</span> Mam 9 sztuk żelaza.</li>
+        <li class="heard">[głos] stój</li>
+        <li><span class="who">&lt;MineBot&gt;</span> Odkładam plan 1 (zbroja, zrobione 2 z 6).</li>
+        <li class="heard">[głos] kontynuuj plan</li>
+      </ol>
+    </figure>
+  </div>
+</section>
+
+<section id="more" class="start">
+  <div class="wrap">
+    <h2>Więcej</h2>
+    <p class="section-lead">Ta strona pokazuje to, co najważniejsze. Wszystkie polecenia z odmianami i zachowania bota bez poleceń są w dokumentacji (po angielsku).</p>
+    <div class="buttons">
+      <a class="btn primary" href="https://github.com/pawelpepek/MineBot/blob/main/doc/commands.md">Pełna lista poleceń</a>
+      <a class="btn" href="https://github.com/pawelpepek/MineBot/blob/main/doc/behavior.md">Co robi sam z siebie</a>
+      <a class="btn" href="./#start">Jak zacząć</a>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>MineBot · licencja MIT · <a href="https://github.com/pawelpepek/MineBot">GitHub</a></p>
+    <p>To nie jest oficjalny produkt Minecraft. Projekt nie jest zatwierdzony przez Mojang ani Microsoft ani z nimi powiązany.</p>
+  </div>
+</footer>
+</body>
+</html>

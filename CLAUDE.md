@@ -39,8 +39,9 @@ For Mineflayer API questions use the `mineflayer` skill (`.claude/skills/minefla
 
 ## Site
 
-- `site/` is the project's GitHub Pages site for people (plain HTML, CSS and JS, no build): Polish at `site/index.html` (the default), English at `site/en/index.html`, the same section ids in both so the language switch keeps the section. `.github/workflows/pages.yml` publishes it on pushes to `main` that touch `site/`. Change both languages together, and keep it short: the full command list and details stay in `doc/`.
+- `site/` is the project's GitHub Pages site for people (plain HTML, CSS and JS, no build): Polish at `site/index.html` (the default), English at `site/en/index.html`; the skills page is `site/skills.html` and `site/en/skills.html`. Each page has the same file name and section ids in both languages, so the language switch keeps the section. `.github/workflows/pages.yml` publishes it on pushes to `main` that touch `site/`. Change both languages together, and keep it short: the full command list and details stay in `doc/`.
 - Screenshots go in `site/img/` as WebP. Never show real LAN addresses or player names: the panel shows each PC's address, so swap in `config.example.json`'s example ones (`192.168.1.20`/`.21`) before capturing.
+- The smelter drawing `site/img/smelter.svg` is drawn by `node scripts/drawSmelter.js` (an isometric drawing of the build in [command-tree.md](doc/command-tree.md#metal-smelter)); if the build changes, redraw it and keep the numbered legend on both skills pages in step.
 
 ## Design rules
 
