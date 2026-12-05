@@ -1,8 +1,8 @@
 # Lint and unit tests on every push to main and every pull request.
 # Windows, like the PCs the bot and voice service run on (paths, PowerShell scripts).
 # Nothing here needs a Minecraft server, a GPU or downloaded models.
-# Each job writes JUnit XML that dorny/test-reporter shows as a list of tests: a check run
-# ("Bot tests", "Voice tests") and the run's summary page.
+# Each job writes JUnit XML that dorny/test-reporter turns into a list of tests on the run's
+# summary page (its default; it creates no check run, so it needs no write permission).
 name: Tests
 
 on:
@@ -16,8 +16,6 @@ concurrency:
 
 permissions:
   contents: read
-  actions: read
-  checks: write # the test report's check run
 
 jobs:
   node:
@@ -38,10 +36,9 @@ jobs:
           mkdir -p test-results
           node --test --test-reporter=spec --test-reporter-destination=stdout \
             --test-reporter=./scripts/junitReporter.js --test-reporter-destination=test-results/node.xml
-      # A pull request from a fork gets a read-only token and cannot create a check run.
       - name: Test report
         uses: dorny/test-reporter@v3
-        if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+        if: ${{ !cancelled() }}
         with:
           name: Bot tests
           path: test-results/node.xml
@@ -65,7 +62,7 @@ jobs:
         run: python -m pytest voice -p no:cacheprovider --junitxml=test-results/voice.xml -o junit_suite_name=voice
       - name: Test report
         uses: dorny/test-reporter@v3
-        if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+        if: ${{ !cancelled() }}
         with:
           name: Voice tests
           path: test-results/voice.xml

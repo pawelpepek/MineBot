@@ -72,7 +72,7 @@ Every stage ends with something playable. Task breakdown and progress: [doc/plan
    npm start
    ```
 
-Lint with `npm run lint` ([standard](https://standardjs.com/) style), unit tests with `npm test`; the voice service's tests with `voice/.venv/Scripts/python -m unittest discover voice`. GitHub Actions runs all three on every push to `main` and every pull request (`.github/workflows/test.yml`); the list of tests, with failures, is in the run's summary and in the "Bot tests" and "Voice tests" checks.
+Lint with `npm run lint` ([standard](https://standardjs.com/) style), unit tests with `npm test`; the voice service's tests with `voice/.venv/Scripts/python -m unittest discover voice`. GitHub Actions runs all three on every push to `main` and every pull request (`.github/workflows/test.yml`); the list of tests, with failures, is on the run's summary page (Actions → the run; sign in to GitHub to see it).
 
 ### One start for every PC
 
