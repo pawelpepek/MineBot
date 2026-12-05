@@ -3,31 +3,25 @@ const { ContainerJob, WALK_ATTEMPTS } = require('./job')
 const { Give } = require('./give')
 const { isDusk } = require('./huntForDrops')
 const { walkFar } = require('../movement/longWalk')
-const { sleep } = require('../delay')
+const { avoidBlocks } = require('../movement/movements')
 const { ownerEntity } = require('../world/world')
 const { locateOwner, botDimension } = require('../movement/ownerLocator')
 const { combatGear, equipBestArmor, wornItems, weaponRank } = require('../items/equipment')
-const { isNaturalTerrain } = require('../world/resources')
+const { chestBlocks, chestCarts, isThere, nearSpawner, otherHalf, clearLid } = require('../world/chests')
 const { polishName } = require('../items/itemNames')
 const { LootMemory } = require('../memory/lootMemory')
 const loot = require('../items/loot')
 
 const SCAN_RADIUS = 96 // chunks this close are sent at any view distance from 7 up
-const MAX_FOUND = 64
 const LEG = 96 // a leg of the trip; scanning at its end covers what lay beside the way
 const MAX_LEGS = 4
 const LEG_ARRIVE = 8
 const TIME_LIMIT_MS = 10 * 60 * 1000
 const REACH = 2
 const OPEN_MS = 5000 // a chest under a block never opens: mineflayer would wait for ever
-const LID_TRIES = 4 // sand and gravel fall back onto a buried chest
-const LID_SETTLE_MS = 400
-const SPAWNER_RADIUS = 8
 const ARMORED = 6 // as the reflexes (src/tasks/selector.js): a weapon and this much armor to fight
 const NEAR_OWNER = 8
 const BACK_ARRIVE = 4
-const CHEST_BLOCKS = ['chest', 'barrel'] // not trapped chests: a player's trap may hang on one
-const LIDDED = ['chest'] // won't open under a solid block; a barrel opens whatever is on it
 const TRAPS = ['stone_pressure_plate', 'tripwire'] // a desert pyramid's TNT, a jungle temple's arrows
 
 // "Poszukaj skrzyń", "idź szukać skarbów": a trip out for the chests of the world — dungeons,
@@ -39,13 +33,14 @@ const TRAPS = ['stone_pressure_plate', 'tripwire'] // a desert pyramid's TNT, a 
 // weapons better than its own it keeps and puts on. Chests by a home or its own chest it leaves
 // alone (the maintainer's choice on a shared server: any other chest is fair game), and chests by a
 // spawner while it isn't armed to fight. Chests it looked into are remembered (data/loot.json), so
-// the next trip finds new ones. Fights and meals pause it; its progress lives on the task.
+// the next trip finds new ones. Fights and meals pause it; its progress lives on the task. What a
+// chest in the world is, and how to get into one, is src/world/chests.js.
 class LootChests extends ContainerJob {
   constructor (ctx, task) {
     super(ctx, task.params)
     this.task = task
     this.give = null
-    this.avoiding = [] // [movements, block id] added for the trip
+    this.unavoid = null // lets the traps be stepped on again (avoidTraps)
   }
 
   memory () {
@@ -129,12 +124,12 @@ class LootChests extends ContainerJob {
     const here = bot.entity.position
     const homes = places?.all() ?? []
     const ready = this.readyToFight()
-    const found = [...this.chestBlocks(), ...this.chestCarts()]
+    const found = [...chestBlocks(bot, SCAN_RADIUS), ...chestCarts(bot, SCAN_RADIUS)]
       .filter(t => !this.memory().looted(t.position, trip.dimension) && !trip.skipped.includes(key(t.position)))
       .sort((a, b) => here.distanceTo(a.position) - here.distanceTo(b.position))
     for (const target of found) {
       if (loot.isProtected(target.position, trip.dimension, homes)) continue
-      if (!ready && this.nearSpawner(target.position)) {
+      if (!ready && nearSpawner(bot, target.position)) {
         this.skip(trip, target, 'a spawner next to it and the bot is not armed to fight')
         continue
       }
@@ -143,33 +138,9 @@ class LootChests extends ContainerJob {
     return null
   }
 
-  // Chests and barrels in reach; of a double chest only one half (both open the same inventory).
-  chestBlocks () {
-    const { bot } = this.ctx
-    const matching = CHEST_BLOCKS.map(name => bot.registry.blocksByName[name]?.id).filter(id => id !== undefined)
-    return bot.findBlocks({ matching, maxDistance: SCAN_RADIUS, count: MAX_FOUND })
-      .map(position => bot.blockAt(position))
-      .filter(block => block && block.getProperties?.().type !== 'right')
-      .map(block => ({ block, position: block.position }))
-  }
-
-  // Minecarts with chests: a mineshaft's loot.
-  chestCarts () {
-    const { bot } = this.ctx
-    return Object.values(bot.entities)
-      .filter(e => e.name === 'chest_minecart' && e.isValid !== false && e.position.distanceTo(bot.entity.position) <= SCAN_RADIUS)
-      .map(entity => ({ entity, position: entity.position.floored() }))
-  }
-
   readyToFight () {
     const gear = combatGear(this.ctx.bot)
     return gear.weapon !== null && gear.armor >= ARMORED
-  }
-
-  nearSpawner (position) {
-    const { bot } = this.ctx
-    const spawner = bot.registry.blocksByName.spawner?.id
-    return spawner !== undefined && Boolean(bot.findBlock({ point: position, matching: spawner, maxDistance: SPAWNER_RADIUS }))
   }
 
   skip (trip, target, why) {
@@ -186,17 +157,16 @@ class LootChests extends ContainerJob {
       walkFar(bot, new goals.GoalNear(where.x, where.y, where.z, REACH), { stopped: () => this.stopped, label: 'Loot' }))
     if (this.stopped) return
     if (!reached) return this.skip(trip, target, 'no way there')
+    if (!isThere(bot, target)) return this.skip(trip, target, 'gone')
     const container = target.entity ?? bot.blockAt(where)
-    const there = target.entity ? target.entity.isValid !== false : CHEST_BLOCKS.includes(container?.name)
-    if (!there) return this.skip(trip, target, 'gone')
-    if (!target.entity) await this.clearLid(container)
+    if (!target.entity) await clearLid(bot, container, { stopped: () => this.stopped })
     if (this.stopped) return
-    const window = this.window = await openWithin(() => bot.openContainer(container), OPEN_MS)
+    const window = await this.openWithin(container, OPEN_MS)
     if (this.stopped) return
     if (!window) return this.skip(trip, target, 'it did not open')
     this.remember(target, trip.dimension)
     trip.chests++
-    const items = window.containerItems().map(item => ({ slot: item.slot, name: item.name, count: item.count, enchanted: hasEnchants(item) }))
+    const items = window.containerItems().map(item => ({ slot: item.slot, name: item.name, count: item.count, enchanted: loot.hasEnchants(item) }))
     const got = {}
     let forBot = false
     for (const pick of loot.pickLoot(items, this.gear())) {
@@ -220,35 +190,12 @@ class LootChests extends ContainerJob {
     if (forBot && !this.stopped && await equipBestArmor(bot) > 0) say('wearing')
   }
 
-  // A chest won't open under a solid block: buried treasure lies under sand. Terrain on top is dug away.
-  async clearLid (block) {
-    const { bot } = this.ctx
-    if (!LIDDED.includes(block.name)) return
-    for (let i = 0; i < LID_TRIES && !this.stopped; i++) {
-      const above = bot.blockAt(block.position.offset(0, 1, 0))
-      if (!above || above.boundingBox !== 'block' || !isNaturalTerrain(above.name)) return
-      try {
-        await bot.tool?.equipForBlock(above, {})
-        await bot.dig(above)
-      } catch (err) {
-        return console.log(`Loot: couldn't dig the ${above.name} off the chest: ${err.message}`)
-      }
-      await sleep(LID_SETTLE_MS)
-    }
-  }
-
   // Both halves of a double chest.
   remember (target, dimension) {
     const memory = this.memory()
     memory.addChest(target.position, dimension)
-    if (!target.block) return
-    const { type, facing } = target.block.getProperties?.() ?? {}
-    if (type !== 'left' && type !== 'right') return
-    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const other = this.ctx.bot.blockAt(target.position.offset(dx, 0, dz))
-      const props = other?.getProperties?.() ?? {}
-      if (other?.name === target.block.name && props.facing === facing && props.type !== type && props.type !== 'single') memory.addChest(other.position, dimension)
-    }
+    const other = target.block ? otherHalf(this.ctx.bot, target.block) : null
+    if (other) memory.addChest(other.position, dimension)
   }
 
   gear () {
@@ -312,42 +259,15 @@ class LootChests extends ContainerJob {
   // Pressure plates and tripwires are stepped round on the trip: under a desert pyramid's plate lies TNT.
   avoidTraps () {
     const { bot, movements } = this.ctx
-    for (const moves of [movements?.companion, movements?.mining]) {
-      if (!moves?.blocksToAvoid) continue
-      for (const name of TRAPS) {
-        const id = bot.registry.blocksByName[name]?.id
-        if (id === undefined || moves.blocksToAvoid.has(id)) continue
-        moves.blocksToAvoid.add(id)
-        this.avoiding.push([moves, id])
-      }
-    }
+    this.unavoid = avoidBlocks(bot, [movements?.companion, movements?.mining], TRAPS)
   }
 
   cleanUp () {
     super.cleanUp()
     this.give?.stop()
     this.give = null
-    for (const [moves, id] of this.avoiding) moves.blocksToAvoid.delete(id)
-    this.avoiding = []
-  }
-}
-
-// The window, or null if it isn't open in time (one that opens later is closed then).
-async function openWithin (open, ms) {
-  const opening = open()
-  const window = await Promise.race([opening, sleep(ms).then(() => null)]).catch(err => {
-    console.log(`Loot: opening failed: ${err.message}`)
-    return null
-  })
-  if (!window) opening.then(late => late?.close()).catch(() => {})
-  return window
-}
-
-function hasEnchants (item) {
-  try {
-    return (item.enchants?.length ?? 0) > 0
-  } catch {
-    return false // an item this version's reader doesn't know
+    this.unavoid?.()
+    this.unavoid = null
   }
 }
 

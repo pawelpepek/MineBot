@@ -260,4 +260,23 @@ function setUpMovements (bot, movements, homeGround) {
   bot.collectBlock.movements = null // collectblock would switch pathfinder to its own digging movements for good
 }
 
-module.exports = { setUpMovements, CompanionMovements, MiningMovements, FleeMovements, FarmMovements, isHandOpenable, AVOID_RADIUS, HOT_FLOORS, MAX_AIR_DISTANCE }
+// Blocks (by name) the given movements step round from now on. → a function that lets them be
+// stepped on again, as before: only those it added.
+function avoidBlocks (bot, movementsList, names) {
+  const added = []
+  for (const movements of movementsList) {
+    if (!movements?.blocksToAvoid) continue
+    for (const name of names) {
+      const id = bot.registry.blocksByName[name]?.id
+      if (id === undefined || movements.blocksToAvoid.has(id)) continue
+      movements.blocksToAvoid.add(id)
+      added.push([movements, id])
+    }
+  }
+  return () => {
+    for (const [movements, id] of added) movements.blocksToAvoid.delete(id)
+    added.length = 0
+  }
+}
+
+module.exports = { setUpMovements, avoidBlocks, CompanionMovements, MiningMovements, FleeMovements, FarmMovements, isHandOpenable, AVOID_RADIUS, HOT_FLOORS, MAX_AIR_DISTANCE }

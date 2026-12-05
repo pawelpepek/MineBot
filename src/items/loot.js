@@ -126,4 +126,13 @@ function describeLoot (taken, polishName = () => null) {
     .join(', ')
 }
 
-module.exports = { pickLoot, isTreasure, isProtected, facing, compassName, turned, legTarget, leastExplored, describeLoot, DIRECTIONS, PROTECTED_RADIUS }
+// The item has enchantments; false for one this version's reader doesn't know.
+function hasEnchants (item) {
+  try {
+    return (item.enchants?.length ?? 0) > 0
+  } catch {
+    return false
+  }
+}
+
+module.exports = { hasEnchants, pickLoot, isTreasure, isProtected, facing, compassName, turned, legTarget, leastExplored, describeLoot, DIRECTIONS, PROTECTED_RADIUS }

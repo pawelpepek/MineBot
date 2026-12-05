@@ -120,6 +120,20 @@ class ContainerJob extends Job {
     this.window = null
   }
 
+  // Opens a chest, barrel or furnace (a block, or a minecart with a chest). → the window, kept as
+  // `window`, or null when it isn't open within `ms`: a chest under a block never opens, and
+  // mineflayer would wait for ever. One that opens later is closed then.
+  async openWithin (container, ms) {
+    const opening = this.ctx.bot.openContainer(container)
+    const window = await Promise.race([opening, sleep(ms).then(() => null)]).catch(err => {
+      console.log(`${this.constructor.name}: opening failed: ${err.message}`)
+      return null
+    })
+    if (!window) opening.then(late => late?.close()).catch(() => {})
+    this.window = window
+    return window
+  }
+
   close () {
     this.window?.close()
     this.window = null
