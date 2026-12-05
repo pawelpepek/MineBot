@@ -2,7 +2,7 @@
 
 A local, voice-controlled companion bot for Minecraft Java Edition, taking commands in Polish. The bot joins a server as a separate player: it follows and defends the player, mines, crafts, smelts and farms, goes on chest-hunting trips and answers by voice. All AI models run locally — no cloud, no API costs.
 
-**Website (Polish and English): [pawelpepek.github.io/MineBot](https://pawelpepek.github.io/MineBot/)**
+**Website (Polish and English): [pawelpepek.github.io/MineBot](https://pawelpepek.github.io/MineBot/)** · 45-second video of a game: [youtu.be/PLoePTpi9Yw](https://youtu.be/PLoePTpi9Yw)
 
 > Status: stages 1–2 done (a rule-based companion controlled by chat or voice, answering by voice); stages 3–4 in progress — Basal understands commands, a local LLM answers what they miss and writes simple plans, and Basal's decisions in fights are only logged so far. Progress: [doc/plan.md](doc/plan.md).
 

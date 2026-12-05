@@ -20,6 +20,7 @@
   <div class="wrap">
     <a class="brand" href="#top"><img src="../favicon.svg" alt="">MineBot</a>
     <nav class="nav" aria-label="Sections">
+      <a href="#video">Video</a>
       <a href="#features">Features</a>
       <a href="skills.html">Skills</a>
       <a href="#usage">How to use</a>
@@ -52,6 +53,7 @@
       </ul>
       <div class="buttons">
         <a class="btn primary" href="#start">Get started</a>
+        <a class="btn" href="#video">Watch the video</a>
         <a class="btn" href="https://github.com/pawelpepek/MineBot">Code on GitHub</a>
       </div>
     </div>
@@ -71,6 +73,15 @@
   </div>
   <div class="ground" aria-hidden="true"></div>
 </div>
+
+<section id="video">
+  <div class="wrap">
+    <h2>See it play</h2>
+    <p class="section-lead">45 seconds of a real game, no staged dialogue: every command is spoken into the microphone and the bot answers by voice, in Polish. It catches items thrown to it, harvests and replants wheat, leads the way home from the mine, fights off a zombie, and answers a question with the language model.</p>
+    <div class="video"><iframe src="https://www.youtube-nocookie.com/embed/PLoePTpi9Yw" title="MineBot: 45 seconds of play" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>
+    <p class="muted" style="margin-top: 16px">On YouTube: <a href="https://youtu.be/PLoePTpi9Yw">youtu.be/PLoePTpi9Yw</a></p>
+  </div>
+</section>
 
 <section id="setup" class="alt">
   <div class="wrap">
@@ -198,9 +209,9 @@
     <figure class="shot">
       <a class="zoom" href="../img/panel-light.webp"><picture>
         <source srcset="../img/panel-dark.webp" media="(prefers-color-scheme: dark)">
-        <img src="../img/panel-light.webp" alt="The MineBot panel (in Polish): the services with the PC and state of each, microphone settings, the models, and GPU charts for both PCs." width="1280" height="1000" loading="lazy">
+        <img src="../img/panel-light.webp" alt="The MineBot panel (in Polish): the services with the PC and state of each, microphone settings, the models, GPU charts for both PCs, and the logs of a game: the bot runs the smelter, raises its shield at a creeper and answers "Co robisz?" (what are you doing?)." width="1280" height="1424" loading="lazy">
       </picture></a>
-      <figcaption>Hover to magnify, or click to open the whole screenshot. The panel is a plain HTML page in an Edge window, no Electron; its labels are in Polish.</figcaption>
+      <figcaption>Hover to magnify, or click to open the whole screenshot. The panel is a plain HTML page in an Edge window, no Electron; its labels are in Polish. Taken during a game: the bot is digging ore for the smelter, and the logs show what it heard and what it said.</figcaption>
     </figure>
   </div>
 </section>
