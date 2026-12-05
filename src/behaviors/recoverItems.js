@@ -16,7 +16,7 @@ const POLL_MS = 200
 // "Wróć po rzeczy": walks back to where it died (every spot it remembers, newest first,
 // src/memory/deathSpot.js) and picks up the items lying around there, nearest first, following each one
 // while it drifts (in water they float up to the surface and flow away). Picked-up armor goes back
-// on by itself (the pickup hook in src/bot.js).
+// on by itself (attachPickupCare, src/items/pickups.js).
 // Never into a flooded cave: items with no air above them are left, and an item it runs out of air
 // going for is given up (in game it drowned again going back for what it lost when it drowned).
 // Fleeing or eating on the way stops it and the task manager starts it again later: that is a

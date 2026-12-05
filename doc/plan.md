@@ -13,7 +13,7 @@ Goal: a server to test against and a project skeleton.
   ```
   index.js            entry point: load config, create bot, graceful shutdown
   src/config.js       load and validate config.json
-  src/bot.js          createBot, logging (plugins and reconnect in stage 1)
+  src/bot.js          createBot: puts the parts together (plugins, movements, tasks, commands, voice)
   src/messages.js     Polish chat messages
   src/commands/       text → action (chat parser now, voice/Basal later)     — stage 1
   src/decision/       decide(input, state) → actions[]  (rules now, Basal later) — stage 1

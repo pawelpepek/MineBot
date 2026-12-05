@@ -56,7 +56,7 @@ class CompanionMovements extends Movements {
     this.scafoldingBlocks.push(bot.registry.itemsByName.cobbled_deepslate.id, bot.registry.itemsByName.netherrack.id)
     this.liquidCost = 3 // swim only when there's no reasonable way around: getting out of water is fiddly
     this.allowedTargets = new Set() // "(x, y, z)" of a block the bot may break although it isn't terrain
-    this.homeGround = null // src/movement/homeGround.js: the ground round the homes, never dug (set in src/bot.js)
+    this.homeGround = null // src/movement/homeGround.js: the ground round the homes, never dug (set in setUpMovements)
     // Escaping a pocket (src/behaviors/escape.js) the bot may dig home ground too: on Dec 4 Follow led
     // it up an old tunnel under the house into a dead end, and with every way out a block of dirt
     // away, the safe-spot and dig-up rungs found no way either (logs/stuck.log).
@@ -238,4 +238,26 @@ class FarmMovements extends CompanionMovements {
   }
 }
 
-module.exports = { CompanionMovements, MiningMovements, FleeMovements, FarmMovements, isHandOpenable, AVOID_RADIUS, HOT_FLOORS, MAX_AIR_DISTANCE }
+const PATH_THINK_MS = 20000 // pathfinder's default is 5000
+
+// The bot's movements, made once the registry is known (on the first spawn), into `movements` — the
+// object every behavior reads them from (ctx.movements): companion (walking, digging only as a last
+// resort), mining (Collect, digging freely), flee. None of them digs round a home (homeGround).
+// Pathfinder walks with the companion's; the plugins that would bring their own are pointed at ours.
+function setUpMovements (bot, movements, homeGround) {
+  movements.companion = new CompanionMovements(bot)
+  movements.mining = new MiningMovements(bot)
+  movements.flee = new FleeMovements(bot)
+  for (const kind of [movements.companion, movements.mining, movements.flee]) kind.homeGround = homeGround
+  bot.pathfinder.setMovements(movements.companion)
+  // Out of time, pathfinder walks to the node nearest the goal as the crow flies, and a dead end
+  // can be that: 29 blocks under a Nether portal, with a lava lake between, the bot stood still
+  // for minutes, and Collect gave up ores ("Took to long to decide path to goal"). Measured there
+  // (Nov 20): the way up took 9 s to find (16k nodes), 13.5 s with mining movements; at 5 s it
+  // timed out. While it thinks it already walks the best path so far, so this delays nothing.
+  bot.pathfinder.thinkTimeout = PATH_THINK_MS
+  bot.pvp.movements = movements.companion // pvp otherwise chases with its own movements, which may dig
+  bot.collectBlock.movements = null // collectblock would switch pathfinder to its own digging movements for good
+}
+
+module.exports = { setUpMovements, CompanionMovements, MiningMovements, FleeMovements, FarmMovements, isHandOpenable, AVOID_RADIUS, HOT_FLOORS, MAX_AIR_DISTANCE }
