@@ -34,6 +34,11 @@ For Mineflayer API questions use the `mineflayer` skill (`.claude/skills/minefla
 - Basal (model `Remek/basal-omni-pico`, package `basal` 2.4.0 in `basal/.venv`, Python 3.12, PyTorch CUDA) is a Python service (`basal-serve --mode eager`, HTTP `/v1/systemone`, port 8000); the bot talks to it over HTTP. Whisper and the optional LLM (Ollama) are separate processes too.
 - The bot runs on a PC with an RTX 3060 12 GB / 16 GB RAM, together with Basal, Whisper and the LLM. The Minecraft server runs on another PC on the LAN (vanilla Java Edition 1.21.11, `online-mode=false`), and the player plays there too (Minecraft client, mic, speakers, GTX 1060 6 GB). During development a throwaway test server may run locally in `server/` (git-ignored).
 
+## Site
+
+- `site/` is the project's GitHub Pages site for people (plain HTML, CSS and JS, no build): Polish at `site/index.html` (the default), English at `site/en/index.html`, the same section ids in both so the language switch keeps the section. `.github/workflows/pages.yml` publishes it on pushes to `main` that touch `site/`. Change both languages together, and keep it short: the full command list and details stay in README and `doc/`.
+- Screenshots go in `site/img/` as WebP. Never show real LAN addresses or player names: the panel shows each PC's address, so swap in the README's example ones (`192.168.1.20`/`.21`) before capturing.
+
 ## Design rules
 
 - **The model decides, the code executes.** Models choose from a closed list of behaviors (the command tree leaves); never execute arbitrary model output. Validate LLM responses against a JSON schema. LLM free text goes only to speech and chat.

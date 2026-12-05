@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MineBot: a voice-controlled Minecraft companion</title>
+  <meta name="description" content="A Minecraft Java bot that takes spoken commands in Polish: it follows you, defends you, mines, crafts and answers by voice. Every AI model runs locally.">
+  <link rel="alternate" hreflang="pl" href="https://pawelpepek.github.io/MineBot/">
+  <link rel="alternate" hreflang="en" href="https://pawelpepek.github.io/MineBot/en/">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../style.css">
+  <meta property="og:title" content="MineBot: a voice-controlled Minecraft companion">
+  <meta property="og:description" content="You speak, the bot in the game does it. Whisper, Basal and a local LLM, no cloud.">
+  <script src="../site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="../favicon.svg" alt="">MineBot</a>
+    <nav class="nav" aria-label="Sections">
+      <a href="#features">Features</a>
+      <a href="#usage">How to use</a>
+      <a href="#panel">Panel</a>
+      <a href="#architecture">Architecture</a>
+      <a href="#technology">Technology</a>
+      <a href="#start">Get started</a>
+    </nav>
+    <div class="lang" role="group" aria-label="Language">
+      <a href="../" hreflang="pl" lang="pl" data-lang="pl">PL</a>
+      <span aria-current="true" lang="en">EN</span>
+    </div>
+    <a class="gh" href="https://github.com/pawelpepek/MineBot" aria-label="Code on GitHub">
+      <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+    </a>
+  </div>
+</header>
+
+<main id="main">
+<div class="hero" id="top">
+  <div class="wrap">
+    <div>
+      <h1>A Minecraft companion that <em>listens to you</em></h1>
+      <p class="lead">MineBot joins your server as a second player. You talk into the microphone and it follows you, defends you, mines ore, crafts tools and answers out loud. Every AI model runs on your own computers.</p>
+      <ul class="tags">
+        <li>commands in Polish</li>
+        <li>no cloud</li>
+        <li>Minecraft Java 1.21.11</li>
+        <li>open source, MIT</li>
+      </ul>
+      <div class="buttons">
+        <a class="btn primary" href="#start">Get started</a>
+        <a class="btn" href="https://github.com/pawelpepek/MineBot">Code on GitHub</a>
+      </div>
+    </div>
+    <figure class="chat">
+      <ol>
+        <li class="heard">[głos] chodź za mną <span class="by">[basal 0.87]</span></li>
+        <li><span class="who">&lt;MineBot&gt;</span> Idę za tobą.</li>
+        <li class="heard">[głos] wykop szesnaście żelaza <span class="by">[basal 0.91]</span></li>
+        <li class="heard">[głos] co robisz? <span class="by">[basal 0.82]</span></li>
+        <li><span class="who">&lt;MineBot&gt;</span> Szukam żelaza, mam już 5 z 16.</li>
+        <li><span class="who">&lt;MineBot&gt;</span> <span class="warn">Creeper! Zasłaniam się tarczą.</span></li>
+        <li class="heard">[głos] zrób sobie żelazną zbroję <span class="by">[llm]</span></li>
+        <li><span class="who">&lt;MineBot&gt;</span> Muszę się zastanowić…</li>
+      </ol>
+      <figcaption>Example game chat (in Polish): “follow me”, “mine sixteen iron”, “what are you doing?” – “Looking for iron, 5 of 16 so far.” The gray lines are for you only: what the bot heard and who decided.</figcaption>
+    </figure>
+  </div>
+  <div class="ground" aria-hidden="true"></div>
+</div>
+
+<section id="setup" class="alt">
+  <div class="wrap">
+    <h2>Two PCs at home</h2>
+    <p class="section-lead">MineBot is a few programs. Ours run on two ordinary PCs on the same home network, because the AI models need a lot of graphics card memory and so does the game. Each PC does its own part and nothing slows down.</p>
+    <div class="setup">
+      <div class="card">
+        <h3><span class="block b-grass"></span>Player's PC</h3>
+        <p class="muted">Where you sit and play.</p>
+        <ul class="checks">
+          <li>Minecraft, and the server you play on together with the bot.</li>
+          <li>The microphone that hears your commands, and the speakers the bot talks through.</li>
+        </ul>
+      </div>
+      <div class="setup-link" aria-hidden="true"><span>home network</span></div>
+      <div class="card">
+        <h3><span class="block b-iron"></span>Bot's PC</h3>
+        <p class="muted">Where the bot thinks. It needs no game window.</p>
+        <ul class="checks">
+          <li>The bot, which joins the server like any player.</li>
+          <li>The AI models on the graphics card: they recognize speech, pick the command and talk.</li>
+        </ul>
+      </div>
+    </div>
+    <p class="muted" style="margin-top: 24px">Have one powerful PC? It can run everything. With two, you choose in the <a href="#panel">panel</a> which one does what.</p>
+  </div>
+</section>
+
+<section id="features">
+  <div class="wrap">
+    <h2>What it does</h2>
+    <p class="section-lead">The bot plays like a teammate, not a cheat. It has its own inventory, needs a pickaxe for stone and armor to fight, and when something is missing it says what.</p>
+    <div class="grid cols-4">
+      <div class="card">
+        <h3><span class="block b-grass"></span>Comes along</h3>
+        <p>Follows you, comes when called, walks to the block you look at, waits. Follows you through a Nether portal and remembers the way back.</p>
+        <p class="say"><q>chodź za mną</q> (follow me), <q>idź tam</q> (go there)</p>
+      </div>
+      <div class="card">
+        <h3><span class="block b-sword"></span>Fights and guards</h3>
+        <p>Defends you from monsters when it has a weapon and armor. Shoots mobs it can't reach with a bow. Blocks a creeper with a shield. Runs away at 5 hearts.</p>
+        <p class="say"><q>broń mnie</q> (defend me), <q>strzel do szkieleta</q> (shoot the skeleton)</p>
+      </div>
+      <div class="card">
+        <h3><span class="block b-iron"></span>Mines and gathers</h3>
+        <p>Mines what you name until it has as much as you asked for. Digs stairs, never a shaft, lights the dark with torches and finishes the ore vein. Leaves your builds alone. Also harvests ripe crops and replants them.</p>
+        <p class="say"><q>wykop 10 żelaza</q> (mine 10 iron), <q>zbierz plony</q> (harvest)</p>
+      </div>
+      <div class="card">
+        <h3><span class="block b-wood"></span>Crafts</h3>
+        <p>Crafts an item from what it carries, with everything on the way: logs, planks, sticks, pickaxe. Places a crafting table and a furnace, smelts ore and cooks meat.</p>
+        <p class="say"><q>zrób kilof</q> (make a pickaxe), <q>przetop żelazo</q> (smelt iron)</p>
+      </div>
+      <div class="card">
+        <h3><span class="block b-chest"></span>Home and chests</h3>
+        <p>Remembers homes, its own chest and the mine entrance. Goes home, leads you there and stores its loot in the chest. Digs no holes near home.</p>
+        <p class="say"><q>tu jest dom</q> (this is home), <q>prowadź do domu</q> (lead me home)</p>
+      </div>
+      <div class="card">
+        <h3><span class="block b-map"></span>Expeditions</h3>
+        <p>Searches the world's chests: dungeons, mineshafts, villages. Takes what is valuable and brings it back to you. After dying it goes back for its items, in the Nether too.</p>
+        <p class="say"><q>poszukaj skrzyń</q> (find chests), <q>wróć po rzeczy</q> (get your items)</p>
+      </div>
+      <div class="card">
+        <h3><span class="block b-book"></span>Talks</h3>
+        <p>Says what it has and what it is doing without stopping work. Gives recipes straight from the game's data. A local language model answers the rest and ignores talk in the room.</p>
+        <p class="say"><q>co masz?</q> (what do you have?), <q>jak zrobić kompostownik?</q> (how to make a composter?)</p>
+      </div>
+      <div class="card">
+        <h3><span class="block b-plan"></span>Plans</h3>
+        <p>Breaks a longer job into steps: stone, stone pickaxe, iron, coal, smelting, armor. When a step fails, it fixes the plan. A plan put aside can be resumed.</p>
+        <p class="say"><q>zrób sobie żelazną zbroję</q> (make yourself iron armor), <q>kontynuuj plan</q> (continue the plan)</p>
+      </div>
+    </div>
+    <p style="margin-top: 32px" class="muted"><strong style="color: var(--text)">On its own</strong> it eats when hungry, swims up for air, gets out of lava, opens and closes doors, bridges gaps, puts on better armor you throw it, and goes to sleep when you get into bed.</p>
+  </div>
+</section>
+
+<section id="usage" class="alt">
+  <div class="wrap">
+    <h2>How to use it</h2>
+    <p class="section-lead">Speak normally, like to a friend, in Polish. You can also type the same commands in the game chat. Only the player set as the owner can give orders.</p>
+    <ol class="steps">
+      <li><strong>Start MineBot</strong><p>The “MineBot” desktop shortcut opens the panel. “Uruchom wszystko” (start all) starts the server, the models and the bot on both PCs.</p></li>
+      <li><strong>Join the game</strong><p>The bot appears on the server as the player MineBot and starts following you.</p></li>
+      <li><strong>Talk</strong><p>The microphone listens all the time, or only while you hold a side mouse button. The bot answers by voice and in chat.</p></li>
+    </ol>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Say</th><th>Bot</th></tr></thead>
+        <tbody>
+          <tr><td><q>chodź za mną</q>, <q>do mnie</q><br><span class="muted">follow me, come here</span></td><td>follows you, or comes to where you stand</td></tr>
+          <tr><td><q>idź tam</q><br><span class="muted">go there</span></td><td>walks onto the block you look at (up to 64 blocks) and waits</td></tr>
+          <tr><td><q>stój</q><br><span class="muted">stop</span></td><td>stops everything at once, without asking any model</td></tr>
+          <tr><td><q>broń mnie</q><br><span class="muted">defend me</span></td><td>follows you and fights the monsters that come close</td></tr>
+          <tr><td><q>upoluj krowę</q><br><span class="muted">hunt a cow</span></td><td>hunts the nearest cow and picks up the meat; never wolves, cats, villagers or named animals</td></tr>
+          <tr><td><q>zbierz 16 drewna</q>, <q>szukaj diamentów</q><br><span class="muted">collect 16 wood, look for diamonds</span></td><td>mines until it has that many more; without a number, 4 to 16</td></tr>
+          <tr><td><q>zrób 16 pochodni</q><br><span class="muted">make 16 torches</span></td><td>crafts them from what it has, and names what is missing</td></tr>
+          <tr><td><q>daj mi rudy</q>, <q>daj mi wszystko</q><br><span class="muted">give me the ores, give me everything</span></td><td>comes and throws you the items, then goes back to work</td></tr>
+          <tr><td><q>co robisz?</q>, <q>ile masz żelaza?</q><br><span class="muted">what are you doing? how much iron?</span></td><td>answers without stopping its task</td></tr>
+          <tr><td><q>odłóż rzeczy do skrzyni</q><br><span class="muted">put things in the chest</span></td><td>walks to its chest and stores the loot, keeping its tools and food</td></tr>
+          <tr><td><q>idź spać</q><br><span class="muted">go to sleep</span></td><td>sleeps in the nearest free bed</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p style="margin-top: 20px" class="muted">The full list of commands is in the <a href="https://github.com/pawelpepek/MineBot#commands-chat-or-voice">documentation</a>. A command cut in two by a pause still works, and a “Nie,” (“No,”) followed by a pause takes back what you just said.</p>
+  </div>
+</section>
+
+<section id="panel">
+  <div class="wrap">
+    <div>
+      <h2>Panel</h2>
+      <p class="section-lead" style="margin-bottom: 24px">One window that starts every part, on one PC or two.</p>
+      <ul class="checks two-col">
+        <li>Each service on its own: the server, Basal, the LLM, the bot, Whisper and the microphone, with the PC that runs it.</li>
+        <li>Move a service to the other PC with one pick from a list.</li>
+        <li>Choose the microphone with a level test, the listening mode and the push-to-talk button.</li>
+        <li>A chart of both GPUs' load and memory over the last 5 minutes.</li>
+        <li>The logs of every part in one place.</li>
+        <li>Closing the window stops MineBot everywhere. The server keeps running, and its own Stop saves the world.</li>
+      </ul>
+    </div>
+    <figure class="shot">
+      <a class="zoom" href="../img/panel-light.webp"><picture>
+        <source srcset="../img/panel-dark.webp" media="(prefers-color-scheme: dark)">
+        <img src="../img/panel-light.webp" alt="The MineBot panel (in Polish): the services with the PC and state of each, microphone settings, the models, and GPU charts for both PCs." width="1280" height="1000" loading="lazy">
+      </picture></a>
+      <figcaption>Hover to magnify, or click to open the whole screenshot. The panel is a plain HTML page in an Edge window, no Electron; its labels are in Polish.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="architecture" class="alt">
+  <div class="wrap">
+    <h2>Architecture</h2>
+    <p class="section-lead">A few separate programs talk over the home network. The Node.js bot plays; the Python models listen and decide.</p>
+
+    <figure class="diagram">
+      <svg viewBox="0 0 960 440" role="img" aria-labelledby="arch-title">
+        <title id="arch-title">Player's PC: voice service, Minecraft client and server. Bot's PC: Whisper, the bot, Basal and the LLM. Speech goes to Whisper, text to the bot, which asks Basal or the LLM, plays through the server and sends the reply back to the speakers.</title>
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="arrowhead"/></marker>
+        </defs>
+        <rect class="pc" x="10" y="10" width="360" height="420" rx="14"/>
+        <text class="t-pc" x="30" y="42">Player's PC</text>
+        <text class="t-sub" x="30" y="62">where you play · GTX 1060 6 GB</text>
+        <rect class="node" x="30" y="90" width="320" height="78" rx="10"/>
+        <text class="t-node" x="48" y="122">Voice service</text>
+        <text class="t-sub" x="48" y="146">microphone · speakers · Piper (speech)</text>
+        <rect class="node" x="30" y="200" width="320" height="70" rx="10"/>
+        <text class="t-node" x="48" y="230">Minecraft client</text>
+        <text class="t-sub" x="48" y="252">the plain game, no mods</text>
+        <rect class="node" x="30" y="320" width="320" height="86" rx="10"/>
+        <text class="t-node" x="48" y="352">Minecraft server</text>
+        <text class="t-sub" x="48" y="376">vanilla Java 1.21.11 on the LAN</text>
+
+        <rect class="pc" x="590" y="10" width="360" height="420" rx="14"/>
+        <text class="t-pc" x="610" y="42">Bot's PC</text>
+        <text class="t-sub" x="610" y="62">RTX 3060 12 GB</text>
+        <rect class="node model" x="610" y="90" width="320" height="70" rx="10"/>
+        <text class="t-node" x="628" y="120">Whisper</text>
+        <text class="t-sub" x="628" y="142">speech → text, ~0.3 s</text>
+        <rect class="node" x="610" y="200" width="320" height="86" rx="10"/>
+        <text class="t-node" x="628" y="232">Bot (Node.js)</text>
+        <text class="t-sub" x="628" y="256">Mineflayer · tasks · rules</text>
+        <rect class="node model" x="610" y="320" width="150" height="86" rx="10"/>
+        <text class="t-node" x="626" y="352">Basal</text>
+        <text class="t-sub" x="626" y="374">picks the command</text>
+        <text class="t-sub" x="626" y="394">~120 ms</text>
+        <rect class="node model" x="780" y="320" width="150" height="86" rx="10"/>
+        <text class="t-node" x="796" y="352">LLM</text>
+        <text class="t-sub" x="796" y="374">Bielik 11B</text>
+        <text class="t-sub" x="796" y="394">1–3 s, rarely</text>
+
+        <path class="edge" d="M350 118 H608"/>
+        <text class="t-edge" x="479" y="108" text-anchor="middle">recorded speech</text>
+        <path class="edge" d="M770 160 V198"/>
+        <text class="t-edge" x="780" y="184">text</text>
+        <path class="edge" d="M610 228 L352 152"/>
+        <text class="t-edge" x="481" y="182" text-anchor="middle" transform="rotate(16.4 481 190)">reply to speak</text>
+        <path class="edge both" d="M610 262 L352 360"/>
+        <text class="t-edge" x="481" y="303" text-anchor="middle" transform="rotate(-20.8 481 311)">plays as a player (Mineflayer)</text>
+        <path class="edge both" d="M190 270 V318"/>
+        <text class="t-edge" x="202" y="299">game</text>
+        <path class="edge both" d="M685 288 V318"/>
+        <path class="edge both" d="M855 288 V318"/>
+      </svg>
+      <figcaption>This is our setup. Which PC runs what is set in the panel; a strong enough PC can run it all.</figcaption>
+    </figure>
+
+    <div class="grid cols-2">
+      <div>
+        <h3>Who decides</h3>
+        <ol class="ladder" style="grid-template-columns: 1fr; margin-bottom: 0">
+          <li><span class="time">instantly</span><strong>Rules</strong><p>“Stój” (stop) and other urgent words act without any model. The rules also read counts and item names.</p></li>
+          <li><span class="time">~120 ms</span><strong>Basal</strong><p>A small model (0.8 billion parameters) picks one of a few dozen commands. When it is unsure, the rules decide.</p></li>
+          <li><span class="time">1–3 s</span><strong>LLM</strong><p>When neither Basal nor the rules found a command: it answers in words, or picks one command that the rules must read the same way. Talk in the room is ignored.</p></li>
+        </ol>
+      </div>
+      <div>
+        <h3>Principles</h3>
+        <p class="principle">The model decides, the code executes.</p>
+        <p class="muted">Models only choose from a closed list of behaviors. Their text goes to speech and chat only, never to control. Movement, combat and reactions to danger never wait for a model.</p>
+        <p style="margin-bottom: 6px"><strong>Priorities</strong></p>
+        <ol class="prio">
+          <li>the bot's safety: fleeing, eating, air, lava</li>
+          <li>defending the player</li>
+          <li>the current task</li>
+          <li>following the player</li>
+        </ol>
+        <p class="muted">The more important interrupts the less important, and the interrupted task comes back: collecting wood → zombie → fight → back to collecting.</p>
+        <p class="muted"><strong style="color: var(--text)">Everything at home.</strong> The microphone is always listening, so no model runs in the cloud. The password linking the PCs never crosses the network.</p>
+      </div>
+    </div>
+    <p style="margin-top: 32px" class="muted">More: <a href="https://github.com/pawelpepek/MineBot/blob/main/doc/architecture.md">architecture</a>, <a href="https://github.com/pawelpepek/MineBot/blob/main/doc/command-tree.md">command tree</a>, <a href="https://github.com/pawelpepek/MineBot/blob/main/doc/voice.md">voice</a>, <a href="https://github.com/pawelpepek/MineBot/blob/main/doc/basal-experiments.md">Basal measurements</a>.</p>
+  </div>
+</section>
+
+<section id="technology">
+  <div class="wrap">
+    <h2>Technology</h2>
+    <p class="section-lead">Ready-made open building blocks. Custom code goes where they fall short: safe paths, the task queue, decisions.</p>
+    <div class="grid cols-3">
+      <div class="card tech">
+        <span class="role">The bot's body</span>
+        <h3><a href="https://github.com/PrismarineJS/mineflayer">Mineflayer</a></h3>
+        <p>The Node.js bot connects to the server like any player. The pathfinder, pvp and collectblock plugins walk, fight and dig, and our own rules keep it from breaking builds.</p>
+        <span class="fact">Node.js 24</span>
+      </div>
+      <div class="card tech">
+        <span class="role">Hearing</span>
+        <h3><a href="https://github.com/SYSTRAN/faster-whisper">Whisper</a></h3>
+        <p>The large-v3-turbo model through faster-whisper turns speech into text. A filter drops its typical hallucinations, such as “Thanks for watching”.</p>
+        <span class="fact">~0.26 s per command on the GPU</span>
+      </div>
+      <div class="card tech">
+        <span class="role">Fast decisions</span>
+        <h3><a href="https://huggingface.co/Remek/basal-omni-pico">Basal</a></h3>
+        <p>basal-omni-pico picks a command from a list and reports its confidence. Every way of asking it was measured on recorded commands.</p>
+        <span class="fact">0.8B parameters · ~120 ms</span>
+      </div>
+      <div class="card tech">
+        <span class="role">Talk and plans</span>
+        <h3><a href="https://huggingface.co/speakleash/Bielik-11B-v3.0-Instruct">Bielik 11B</a></h3>
+        <p>A Polish language model in <a href="https://ollama.com">Ollama</a>. Its answer is constrained by a JSON schema and checked before anything happens.</p>
+        <span class="fact">Q4_K_M · ~1.3–2 s per sentence</span>
+      </div>
+      <div class="card tech">
+        <span class="role">Voice</span>
+        <h3><a href="https://github.com/rhasspy/piper">Piper</a></h3>
+        <p>Local text-to-speech with a Polish voice. Fixed replies are rendered ahead, new ones on first use.</p>
+        <span class="fact">faster than real time</span>
+      </div>
+      <div class="card tech">
+        <span class="role">Launching</span>
+        <h3>Panel and agent</h3>
+        <p>The panel is an HTML page in an Edge window. On the other PC an agent starts only MineBot's own services, and only for someone who knows the shared password.</p>
+        <span class="fact">tests: node:test, pytest, GitHub Actions</span>
+      </div>
+    </div>
+
+    <div class="vram">
+      <h3>RTX 3060 memory (12 GB)</h3>
+      <p class="muted" style="margin: 0">Measured with nvidia-smi with every model loaded. The game runs on the other PC, which leaves room for an 11B language model.</p>
+      <div class="vram-bar" role="img" aria-label="Desktop 0.8 GB, Basal 1.9 GB, Whisper 1.1 GB, Bielik 11B 7.1 GB, about 1 GB free of 12 GB">
+        <span class="s-desktop" style="--v: 0.8" tabindex="0" data-tip="Windows desktop: 0.8 GB"></span>
+        <span class="s-basal" style="--v: 1.9" tabindex="0" data-tip="Basal: 1.9 GB"></span>
+        <span class="s-whisper" style="--v: 1.1" tabindex="0" data-tip="Whisper: 1.1 GB"></span>
+        <span class="s-llm" style="--v: 7.1" tabindex="0" data-tip="Bielik 11B: 7.1 GB"></span>
+        <span class="s-free" style="--v: 1.1" tabindex="0" data-tip="Free: ~1 GB"></span>
+      </div>
+      <ul class="vram-legend">
+        <li><i class="s-desktop"></i>Windows desktop <b>0.8 GB</b></li>
+        <li><i class="s-basal"></i>Basal <b>1.9 GB</b></li>
+        <li><i class="s-whisper"></i>Whisper <b>1.1 GB</b></li>
+        <li><i class="s-llm"></i>Bielik 11B <b>7.1 GB</b></li>
+        <li><i class="s-free-key"></i>Free <b>~1 GB</b></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="start" class="alt start">
+  <div class="wrap grid cols-2">
+    <div>
+      <h2>Get started</h2>
+      <p class="muted">You need:</p>
+      <ul class="checks">
+        <li>Windows and Minecraft Java Edition,</li>
+        <li>a 1.21.11 server on your home network with <code>online-mode=false</code> (the bot has no Microsoft account; MineBot can set the server up),</li>
+        <li>an NVIDIA GPU, ideally with 12 GB of memory (without one the bot runs on rules alone),</li>
+        <li>Node.js 24 and Git.</li>
+      </ul>
+      <p class="muted">The first start installs the Python environments, PyTorch and the models itself: several GB to download.</p>
+    </div>
+    <div>
+      <ol>
+        <li>Get the code and its dependencies:
+          <pre><code>git clone https://github.com/pawelpepek/MineBot.git
+cd MineBot
+npm install</code></pre></li>
+        <li>Copy <code>config.example.json</code> to <code>config.json</code> and fill in the server address, your player name and your PCs.</li>
+        <li>Add the panel shortcut (once) and open it from the desktop:
+          <pre><code>npm run panel:install</code></pre>
+          Or start everything in a console: <code>npm run play</code>.</li>
+        <li>Join the game and say “chodź za mną” (follow me).</li>
+      </ol>
+      <p class="muted">Two PCs, the microphone and every setting: <a href="https://github.com/pawelpepek/MineBot#getting-started">instructions in the repository</a>.</p>
+    </div>
+  </div>
+</section>
+
+<section id="status">
+  <div class="wrap">
+    <h2>Project status</h2>
+    <p class="section-lead">A hobby project built in stages. Each one ends with something you can play.</p>
+    <ol class="stages">
+      <li><span class="badge done">done</span><p><strong>Rule-based bot.</strong> Chat commands, following the player, fighting.</p></li>
+      <li><span class="badge done">done</span><p><strong>Voice.</strong> Whisper on the GPU, replies by voice and in chat.</p></li>
+      <li><span class="badge doing">in progress</span><p><strong>Basal.</strong> Understands commands. Its decisions in situations (fight or flee) are only logged and compared with the rules for now.</p></li>
+      <li><span class="badge doing">in progress</span><p><strong>Skills and LLM.</strong> Mining, crafting, expeditions, answers and simple plans work. Next: plans within plans.</p></li>
+    </ol>
+    <p style="margin-top: 20px" class="muted">Task list: <a href="https://github.com/pawelpepek/MineBot/blob/main/doc/plan.md">work plan</a>.</p>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>MineBot · MIT license · <a href="https://github.com/pawelpepek/MineBot">GitHub</a></p>
+    <p>Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.</p>
+  </div>
+</footer>
+</body>
+</html>
