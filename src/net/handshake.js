@@ -9,7 +9,7 @@
 const crypto = require('crypto')
 
 const MIN_TOKEN_LENGTH = 16
-// From config.example.json and README.md: public, so as good as no token.
+// From config.example.json and doc/setup.md: public, so as good as no token.
 const EXAMPLE_TOKENS = ['change-me-to-a-long-random-password', 'some-long-random-password', 'the same password']
 
 // A problem with a token from config.json as a message, or null when it will do.

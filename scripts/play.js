@@ -89,12 +89,12 @@ async function singlePc () {
   const { voice, decision } = config
   let voiceHere = voice.enabled
   if (voiceHere && !fs.existsSync(VOICE_PYTHON)) {
-    console.log('Voice not set up - see "Voice" in README.md. Starting without it.')
+    console.log('Voice not set up - see "Voice" in doc/setup.md. Starting without it.')
     voiceHere = false
   }
   let basalHere = decision.engine === 'basal' && decision.startBasal
   if (basalHere && !fs.existsSync(BASAL_SERVE)) {
-    console.log('Basal not set up - see "Basal" in README.md. The bot decides with the rules.')
+    console.log('Basal not set up - see "Basal" in doc/setup.md. The bot decides with the rules.')
     basalHere = false
   }
   // voice.remote: the voice service runs on the player's PC, this PC only recognizes its speech.

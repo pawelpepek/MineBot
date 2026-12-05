@@ -1,6 +1,6 @@
 # Work plan
 
-The README roadmap broken into tasks. Tick tasks off as they land; each stage ends with something playable. The current stage is detailed; later stages get refined when we reach them.
+The roadmap broken into tasks. Tick tasks off as they land; each stage ends with something playable. The current stage is detailed; later stages get refined when we reach them.
 
 ## Stage 0 — Groundwork
 

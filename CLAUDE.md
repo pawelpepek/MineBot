@@ -1,11 +1,14 @@
 # CLAUDE.md
 
-Guidance for Claude Code when working in this repository. Project overview and roadmap: [README.md](README.md).
+Guidance for Claude Code when working in this repository. Project overview: [README.md](README.md) — keep it short; details belong in `doc/`.
 
 ## Design docs
 
 Read the relevant document before working on that part, and update it when a design decision changes:
 
+- [doc/setup.md](doc/setup.md) — installing and running: one or two PCs, the panel, voice, Basal, the LLM, the settings in `config.json`.
+- [doc/commands.md](doc/commands.md) — every command the bot understands, with examples; update it when a command is added or changes.
+- [doc/behavior.md](doc/behavior.md) — what the bot does on its own (fighting, fleeing, water, portals); update it when a reaction changes.
 - [doc/plan.md](doc/plan.md) — work plan: tasks per stage, done criteria; tick tasks off when they land.
 - [doc/architecture.md](doc/architecture.md) — processes, layers, priorities, task queue, resource budget.
 - [doc/command-tree.md](doc/command-tree.md) — command classification with Basal, action vocabulary, LLM fallback.
@@ -36,8 +39,8 @@ For Mineflayer API questions use the `mineflayer` skill (`.claude/skills/minefla
 
 ## Site
 
-- `site/` is the project's GitHub Pages site for people (plain HTML, CSS and JS, no build): Polish at `site/index.html` (the default), English at `site/en/index.html`, the same section ids in both so the language switch keeps the section. `.github/workflows/pages.yml` publishes it on pushes to `main` that touch `site/`. Change both languages together, and keep it short: the full command list and details stay in README and `doc/`.
-- Screenshots go in `site/img/` as WebP. Never show real LAN addresses or player names: the panel shows each PC's address, so swap in the README's example ones (`192.168.1.20`/`.21`) before capturing.
+- `site/` is the project's GitHub Pages site for people (plain HTML, CSS and JS, no build): Polish at `site/index.html` (the default), English at `site/en/index.html`, the same section ids in both so the language switch keeps the section. `.github/workflows/pages.yml` publishes it on pushes to `main` that touch `site/`. Change both languages together, and keep it short: the full command list and details stay in `doc/`.
+- Screenshots go in `site/img/` as WebP. Never show real LAN addresses or player names: the panel shows each PC's address, so swap in `config.example.json`'s example ones (`192.168.1.20`/`.21`) before capturing.
 
 ## Design rules
 
