@@ -50,13 +50,10 @@ describe('in game', { timeout: 30 * 60000 }, () => {
     }
   })
 
-  // The water handler (src/movement/water.js): in a flooded shaft one block wide with no bank within
-  // a jump, it puts a block under itself and stands on it.
-  // Known to fail (Dec 6, the first run): bobbing in a shaft one block wide its feet rise to 0.4 above
-  // the surface cell at most, and the block goes there only once they are a whole block above, so it
-  // never does. Stepping up from water never worked in game (doc/plan.md, Oct 28); needs a new way
-  // out (a step dug into a natural wall, say). A todo until then: run, reported, not failing the run.
-  test('out of a flooded shaft, onto a block it put down', { timeout: SCENE_MS, todo: 'the step-up never comes in a shaft one block wide' }, async () => {
+  // The water handler (src/movement/water.js): in a flooded shaft one block wide, two blocks below the
+  // rim, no bank within a jump: it digs a step into the stone wall at the surface and climbs into it.
+  // Putting a block under itself, the way before, never worked (the first run of these tests, Dec 6).
+  test('out of a flooded shaft, through a step dug into its wall', { timeout: SCENE_MS }, async () => {
     const { bot, botName, GROUND } = world
     const y = GROUND - 1 // the grass
     await world.reset({ ownerAt: [10, GROUND, 30], botAt: [10, GROUND, 28] })
@@ -64,7 +61,7 @@ describe('in game', { timeout: 30 * 60000 }, () => {
     await world.run(`fill 0 ${y} 30 2 ${y + 6} 32 stone`)
     await world.run(`fill 1 ${y} 31 1 ${y + 6} 31 air`)
     await world.run(`fill 1 ${y} 31 1 ${y + 4} 31 water`)
-    await world.run(`give ${botName} cobblestone 16`)
+    await world.run(`give ${botName} stone_pickaxe`) // as down in a mine
     await world.run(`tp ${botName} 1.5 ${y + 4} 31.5`)
     await world.until(() => bot.entity.isInWater, { what: 'the bot to be in the water' })
     await world.until(() => !bot.entity.isInWater && bot.entity.onGround, { timeout: 60000, what: 'the bot to stand out of the water' })

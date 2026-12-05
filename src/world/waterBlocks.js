@@ -1,4 +1,5 @@
 const { Vec3 } = require('vec3')
+const { isNaturalTerrain } = require('./resources')
 
 const SHORE_RADIUS = 6
 const SURFACE_SEARCH = 16
@@ -72,24 +73,30 @@ function nearestBank (bot) {
   return best
 }
 
-// The surface water block the bot floats in (or just above, mid-bob), if a block put there would be a
-// step out: open air above it and something solid beside or below it to place the block against.
-function stepCell (bot) {
-  let cell = bot.entity.position.floored()
-  if (bot.blockAt(cell)?.name !== 'water') cell = cell.offset(0, -1, 0)
-  if (bot.blockAt(cell)?.name !== 'water') return null
-  const room = [1, 2].map(dy => bot.blockAt(cell.offset(0, dy, 0)))
-  if (!room.every(block => block && isFree(block))) return null
-  return placeAgainst(bot, cell) ? cell : null
-}
+const SIDES = [new Vec3(1, 0, 0), new Vec3(-1, 0, 0), new Vec3(0, 0, 1), new Vec3(0, 0, -1)]
 
-const SIDES = [new Vec3(0, -1, 0), new Vec3(1, 0, 0), new Vec3(-1, 0, 0), new Vec3(0, 0, 1), new Vec3(0, 0, -1)]
-
-// A full block next to cell and the face of it that looks at cell (placeBlock's arguments).
-function placeAgainst (bot, cell) {
+// A step out of a flooded shaft, dug into its wall: the bot floats in the surface water with its feet
+// below the surface, the wall beside it at that level is the step, and the two blocks above that
+// (where its feet and head go) are natural terrain to dig, or air already. Swimming into the hole,
+// it climbs out: the game lifts a swimmer that runs into a block with room above it. Nothing is dug
+// where water or lava lies behind or above the hole, to let in. → the blocks to dig (none when the
+// step is open already), or null when no wall has such a step.
+// Putting a block into the surface water to stand on doesn't work: bobbing, the feet rise 0.4 above
+// the cell's floor at most, and the server refuses a block where the bot is (in game, Dec 6).
+function wallStep (bot) {
+  let surface = bot.entity.position.floored()
+  if (bot.blockAt(surface)?.name !== 'water') surface = surface.offset(0, -1, 0) // mid-bob, above the water
+  if (bot.blockAt(surface)?.name !== 'water') return null
+  const above = bot.blockAt(surface.offset(0, 1, 0))
+  if (!above || !isFree(above)) return null // under a ceiling: not a shaft
   for (const side of SIDES) {
-    const block = bot.blockAt(cell.plus(side))
-    if (block && block.boundingBox === 'block') return { block, face: new Vec3(0, 0, 0).minus(side) } // not scaled(-1): no -0
+    const step = bot.blockAt(surface.plus(side))
+    if (!step || step.boundingBox !== 'block') continue
+    const hole = [1, 2].map(dy => bot.blockAt(step.position.offset(0, dy, 0)))
+    if (!hole.every(block => block && (isFree(block) || (block.boundingBox === 'block' && isNaturalTerrain(block.name))))) continue
+    const behind = [...hole.map(block => block.position.plus(side)), hole[1].position.offset(0, 1, 0)]
+    if (behind.some(position => WET.has(bot.blockAt(position)?.name))) continue
+    return hole.filter(block => !isFree(block))
   }
   return null
 }
@@ -109,4 +116,4 @@ function isFree (block) {
   return block.boundingBox === 'empty' && !WET.has(block.name)
 }
 
-module.exports = { WET, isFree, headInWater, openAbove, isDeepWaterAt, isSubmerged, nearestBank, stepCell, placeAgainst }
+module.exports = { WET, isFree, headInWater, openAbove, isDeepWaterAt, isSubmerged, nearestBank, wallStep }

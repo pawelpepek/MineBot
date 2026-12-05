@@ -36,7 +36,7 @@ What the bot does without being told, next to the [commands](commands.md) it is 
 
 ## Water and lava
 
-- It swims to the nearest bank when it gets stuck in water — or, in a flooded shaft with the ground out of reach, puts a block it carries under itself to climb out.
+- It swims to the nearest bank when it gets stuck in water — or, in a flooded shaft with the ground out of reach, digs a step into a natural wall (stone, dirt; never a built one) just above the water and climbs into it. Nothing is dug where water or lava lies behind the wall.
 - When it runs low on air under water it drops whatever it is doing and swims up (or to the bank, under ice or a cave ceiling).
 - It gets out of lava straight away.
 - While mining it leaves blocks under deep water alone, and gives up a block (or, going back for its things, an item) that took it out of air.
