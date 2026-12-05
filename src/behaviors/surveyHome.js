@@ -54,22 +54,21 @@ class SurveyHome extends ContainerJob {
   }
 
   async fuelIn (block) {
-    const fuel = await this.look(block, () => this.ctx.bot.openFurnace(block), window => window.fuelItem())
+    const fuel = await this.look(block, { furnace: true }, window => window.fuelItem())
     return fuel ? { name: fuel.name, count: fuel.count } : null
   }
 
   async itemsIn (block) {
-    const items = await this.look(block, () => this.ctx.bot.openContainer(block), window => window.containerItems())
+    const items = await this.look(block, {}, window => window.containerItems())
     return stacksOf(items ?? [])
   }
 
   // One that can't be reached or opened (a block on top of a chest) counts as empty.
-  async look (block, open, read) {
+  async look (block, how, read) {
     try {
       await this.goNear(block.position, REACH)
       if (this.stopped) return null
-      this.window = await open()
-      return read(this.window)
+      return read(await this.open(block, how))
     } catch (err) {
       console.log(`Couldn't look into the ${block.name} at ${block.position}: ${err.message}`)
       return null

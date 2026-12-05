@@ -57,7 +57,7 @@ async function withdrawFrom (job, chest, names, wanted) {
   if (job.stopped) return 0
   const block = bot.blockAt(new Vec3(chest.x, chest.y, chest.z))
   if (!block || !CHESTS.includes(block.name)) return 0
-  const window = job.window = await bot.openContainer(block)
+  const window = await job.open(block)
   let taken = 0
   for (const { name, count } of stacksOf(window.containerItems())) {
     if (!names.has(name) || taken >= wanted) continue

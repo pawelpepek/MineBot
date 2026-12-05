@@ -80,59 +80,19 @@ class TaskManager {
     if (!KEEPS_PLAN.has(action)) this.plans.suspend()
   }
 
-  // Carries out one command. → the task it queued, if it did.
+  // Carries out one command: at once (COMMANDS), or as a task in the queue. → the task, if it queued one.
   applyCommand (action, params) {
-    const { say } = this.ctx
-    switch (action) {
-      case ACTIONS.PLAN: // the LLM writes it meanwhile (a few seconds); the next tick takes its first step
-        this.queue.clear()
-        this.plans.plan(params.goal).catch(err => console.log(`Planning failed: ${err.message}`))
-        return null
-      case ACTIONS.RESUME_PLAN:
-        this.queue.clear()
-        this.plans.resume(params)
-        return null
-      case ACTIONS.LIST_PLANS:
-        this.plans.list(params) // "jaki jest plan 1?": that plan's steps
-        return null
-      case ACTIONS.DROP_PLAN: {
-        this.queue.dropPlan(this.plans.drop(params))
-        return null
-      }
-      case ACTIONS.STOP:
-        this.stopRunning()
-        this.queue.clear()
-        this.base = ACTIONS.STAY
-        this.reflexPauseUntil = Date.now() + REFLEX_PAUSE_MS
-        say('stopping')
-        return null
-      case ACTIONS.FOLLOW:
-        this.queue.clear()
-        this.base = ACTIONS.FOLLOW
-        say('following')
-        return null
-      case ACTIONS.STAY:
-        this.queue.clear()
-        this.base = ACTIONS.STAY
-        say('staying')
-        return null
-      case ACTIONS.STATUS: // "co robisz?" — answered without touching what it's doing
-        say('status', this.describe())
-        return null
-      case ACTIONS.REPORT_INVENTORY: // "ile masz rudy?" while mining: answered now, the mining goes on
-        new ReportInventory(this.ctx, params).start()
-        return null
-      case ACTIONS.RECIPE: // "jak zrobić kompostownik?" — from the game's recipes
-        say('recipe', describeRecipe(this.ctx.bot.registry, params))
-        return null
-      case ACTIONS.DEFEND_PLAYER:
-        this.reflexPauseUntil = 0
-        this.base = ACTIONS.FOLLOW
-        say('defending')
-        return null
-      default:
-        return this.queueTask(action, params)
-    }
+    const command = COMMANDS[action]
+    if (!command) return this.queueTask(action, params)
+    command(this, params)
+    return null
+  }
+
+  // "chodź za mną", "zostań": the base mode, with whatever was queued dropped.
+  setBase (mode, key) {
+    this.queue.clear()
+    this.base = mode
+    this.ctx.say(key)
   }
 
   // The same job already in hand goes on, and the player hears what it is doing; or a new task.
@@ -297,6 +257,39 @@ class TaskManager {
     const task = this.queue.head
     const target = this.selection?.kind === KINDS.TASK ? this.selection.target ?? this.running?.target : null
     return describeActivity({ kind: task ? KINDS.TASK : null, task, target, base: this.base, sleeping: this.ctx.bot.isSleeping })
+  }
+}
+
+// Commands carried out at once rather than queued: the plan commands, the base modes, answers.
+// (manager, params) → nothing. Any other action is a task (src/tasks/behaviorFactory.js).
+const COMMANDS = {
+  // the LLM writes it meanwhile (a few seconds); the next tick takes its first step
+  [ACTIONS.PLAN]: (manager, params) => {
+    manager.queue.clear()
+    manager.plans.plan(params.goal).catch(err => console.log(`Planning failed: ${err.message}`))
+  },
+  [ACTIONS.RESUME_PLAN]: (manager, params) => {
+    manager.queue.clear()
+    manager.plans.resume(params)
+  },
+  [ACTIONS.LIST_PLANS]: (manager, params) => manager.plans.list(params), // "jaki jest plan 1?": that plan's steps
+  [ACTIONS.DROP_PLAN]: (manager, params) => manager.queue.dropPlan(manager.plans.drop(params)),
+  [ACTIONS.STOP]: manager => {
+    manager.stopRunning()
+    manager.reflexPauseUntil = Date.now() + REFLEX_PAUSE_MS
+    manager.setBase(ACTIONS.STAY, 'stopping')
+  },
+  [ACTIONS.FOLLOW]: manager => manager.setBase(ACTIONS.FOLLOW, 'following'),
+  [ACTIONS.STAY]: manager => manager.setBase(ACTIONS.STAY, 'staying'),
+  [ACTIONS.STATUS]: manager => manager.ctx.say('status', manager.describe()), // "co robisz?" — the work goes on
+  // "ile masz rudy?" while mining: answered now, the mining goes on
+  [ACTIONS.REPORT_INVENTORY]: (manager, params) => new ReportInventory(manager.ctx, params).start(),
+  // "jak zrobić kompostownik?" — from the game's recipes
+  [ACTIONS.RECIPE]: (manager, params) => manager.ctx.say('recipe', describeRecipe(manager.ctx.bot.registry, params)),
+  [ACTIONS.DEFEND_PLAYER]: manager => {
+    manager.reflexPauseUntil = 0
+    manager.base = ACTIONS.FOLLOW
+    manager.ctx.say('defending')
   }
 }
 

@@ -8,6 +8,7 @@ const REACH = 2 // close enough to open or use a block
 const WALK_ATTEMPTS = 3 // long walks can fail half-way; plan again from where it got to
 const PORTAL_WAIT_MS = 15000 // a survival player is moved after 4 s in a portal; the server may be slow
 const PORTAL_POLL_MS = 200
+const OPEN_MS = 20000 // as mineflayer's own wait for a window
 
 // A behavior (src/behaviors/behavior.js) that does one piece of work and finishes: start() runs the
 // async run() of the subclass, reports what went wrong (onFailure), and sets `done`; stop() sets
@@ -120,18 +121,35 @@ class ContainerJob extends Job {
     this.window = null
   }
 
-  // Opens a chest, barrel or furnace (a block, or a minecart with a chest). → the window, kept as
-  // `window`, or null when it isn't open within `ms`: a chest under a block never opens, and
-  // mineflayer would wait for ever. One that opens later is closed then.
+  // Opens a chest, barrel or furnace (a block, or a minecart with a chest; furnace: a furnace's
+  // window). → the window, kept as `window`. Throws when it doesn't open within `ms`: a chest under
+  // a block never opens. One that opens after all is closed then, not left open behind the bot.
+  async open (container, { furnace = false, ms = OPEN_MS } = {}) {
+    const { bot } = this.ctx
+    const opening = furnace ? bot.openFurnace(container) : bot.openContainer(container)
+    let timer = null
+    const timeout = new Promise((resolve, reject) => {
+      timer = setTimeout(() => reject(new Error(`it didn't open within ${ms / 1000} s`)), ms)
+    })
+    try {
+      this.window = await Promise.race([opening, timeout])
+      return this.window
+    } catch (err) {
+      opening.then(late => late?.close()).catch(() => {})
+      throw err
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+
+  // open() that doesn't throw: null when it didn't open.
   async openWithin (container, ms) {
-    const opening = this.ctx.bot.openContainer(container)
-    const window = await Promise.race([opening, sleep(ms).then(() => null)]).catch(err => {
+    try {
+      return await this.open(container, { ms })
+    } catch (err) {
       console.log(`${this.constructor.name}: opening failed: ${err.message}`)
       return null
-    })
-    if (!window) opening.then(late => late?.close()).catch(() => {})
-    this.window = window
-    return window
+    }
   }
 
   close () {

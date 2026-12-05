@@ -32,7 +32,7 @@ class Store extends ContainerJob {
     const chest = bot.blockAt(place.position)
     if (!chest || !CHESTS.includes(chest.name)) return say('chestGone')
 
-    const window = this.window = await bot.openContainer(chest)
+    const window = await this.open(chest)
     let stored = 0
     for (const item of items) {
       if (this.stopped) return

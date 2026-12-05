@@ -151,7 +151,7 @@ the LLM writes every plan.
   one bow more; "przetop żelazo" — an ingot more; going home, giving, hunting — done once it ran.
   The target is kept across a suspend; a craft of one thing the bot already has is skipped (the model
   planned a wooden pickaxe the bot carried). Collect and craft are asked only for what the target lacks.
-- **Running** (`src/plans/planRunner.js`): when the task queue is empty, the task manager asks the
+- **Running** (`src/plans/planRunner.js`; what each action's step is done at, and how much it still lacks: `src/plans/stepTargets.js`): when the task queue is empty, the task manager asks the
   runner for the next step and queues it, tagged with the plan and step; reflexes pre-empt it as any
   task. A step whose target isn't reached after it ran is tried once more; then the LLM gets the
   steps done, the one that failed and why (what the behavior said: "nie mam dość dobrego kilofa") and

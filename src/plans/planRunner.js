@@ -1,6 +1,5 @@
-const { ACTIONS } = require('../actions')
-const { RESOURCES } = require('../world/resources')
 const { holds, countOf } = require('./conditions')
+const { untilFor, targetOf, alreadyHas, standsAtHome } = require('./stepTargets')
 const { describeForPlanning, repairNote } = require('./planner')
 const { normalize } = require('../commands/normalize')
 const { nearestHome } = require('../memory/homeContents')
@@ -15,7 +14,7 @@ const HAD_SLOTS = [...WORN_SLOTS, OFF_HAND_SLOT] // worn things count as had
 // drewna", "zrób łuk" — each step a command the rules read, with their parameters.
 // The task manager asks next() whenever its queue is empty; the step it gets back is a task like any
 // other — reflexes pre-empt it, it keeps its progress — tagged with { plan, step }. When a step
-// starts, code works out when it is done (untilFor: "zetnij 6 drewna" → 6 logs more than now);
+// starts, code works out when it is done (src/plans/stepTargets.js: "zetnij 6 drewna" → 6 logs more than now);
 // when its task finishes, next() checks that: met → the next step, not met → one more try, then
 // the LLM is asked for another way from there (up to MAX_REPAIRS), and failing that the plan fails
 // and the bot says where it stopped. A bigger command from the player suspends the plan
@@ -87,12 +86,12 @@ class PlanRunner {
         return this.taskFor(step, plan, index) // one more try
       }
       // "zrób drewniany kilof" with one in the inventory: the model planned what the bot has (in trials it did)
-      if (step.until === undefined && (this.alreadyHas(step) || (index < plan.steps.length - 1 && this.isAtHome(step)))) {
+      if (step.until === undefined && (alreadyHas(step, this.items(), this.ctx.bot.registry) || (index < plan.steps.length - 1 && this.isAtHome(step)))) {
         step.status = 'done'
         continue
       }
       // pending: from here on, done is what the inventory says (a target fixed now, kept on a resume)
-      if (step.until === undefined) step.until = this.untilFor(step)
+      if (step.until === undefined) step.until = untilFor(step, this.items(), this.ctx.bot.registry)
       step.status = 'in_progress'
       this.store.save(plan)
       say('planStep', plan.id, index + 1, plan.steps.length, step.goal)
@@ -255,19 +254,10 @@ class PlanRunner {
     return this.store.all().filter(fits).sort((a, b) => (b.updated ?? '').localeCompare(a.updated ?? '') || b.id - a.id)[0] ?? null
   }
 
-  // A craft of one thing (no count) the bot already carries or wears.
-  alreadyHas ({ action, params }) {
-    return action === ACTIONS.CRAFT && params.items && params.count == null && !params.all &&
-      countOf({ items: params.items }, this.items(), this.ctx.bot.registry) > 0
-  }
-
   // "zrób piec" on the way to something else, with a furnace in the home nearby (the plan's last
   // step is what the player asked for: that one is made).
-  isAtHome ({ action, params }) {
-    if (action !== ACTIONS.CRAFT || !params.items || params.count != null) return false
-    const home = nearestHome(this.ctx)?.contents
-    return Boolean(home && ((params.items.includes('furnace') && home.furnaces.length > 0) ||
-      (params.items.includes('crafting_table') && home.tables.length > 0)))
+  isAtHome (step) {
+    return standsAtHome(step, nearestHome(this.ctx)?.contents)
   }
 
   // Why a plan's step didn't get done, as its behavior said ("nie mam dość dobrego kilofa"), for the
@@ -282,37 +272,13 @@ class PlanRunner {
     this.store.save(plan)
   }
 
-  // When a step is done, from what it gathers or makes, counted from now: "zetnij 6 drewna" — six
-  // logs more than the bot has as it starts; "zrób łuk" — one bow more; "przetop żelazo" — an ingot
-  // more. null: done once its task has run (going home, giving, equipping, hunting).
-  untilFor ({ action, params }) {
-    const have = entry => countOf(entry, this.items(), this.ctx.bot.registry)
-    const more = (entry, n) => ({ anyOf: [{ ...entry, count: have(entry) + n }] })
-    if (action === ACTIONS.COLLECT && params.resource) return more({ resource: params.resource }, params.count ?? RESOURCES[params.resource].defaultCount)
-    if (action === ACTIONS.COLLECT && params.items) return more({ items: params.items }, params.count ?? 16)
-    if (action === ACTIONS.CRAFT && params.items) return more({ items: params.items }, params.count ?? 1)
-    if (action === ACTIONS.TAKE_FROM_CHEST) return more(params.items ? { items: params.items } : { resource: params.resource }, params.count ?? 1)
-    if (action === ACTIONS.SMELT && params.metal) return more({ items: [`${params.metal}_ingot`] }, 1)
-    if (action === ACTIONS.SMELT && params.charcoal) return more({ items: ['charcoal'] }, 1)
-    return null
-  }
-
   // The step's command; for COLLECT and CRAFT asking only for what its target still lacks
   // (Collect gathers `count` more, Craft makes `count`).
   taskFor (step, plan, index) {
     const params = { ...step.params }
-    const target = this.targetOf(step)
+    const target = targetOf(step)
     if (target) params.count = Math.max(1, target.count - countOf(target, this.items(), this.ctx.bot.registry))
     return { action: step.action, params, plan: plan.id, step: index }
-  }
-
-  targetOf ({ action, params, until }) {
-    const [entry] = until?.anyOf ?? []
-    if (!entry) return null
-    if (action === ACTIONS.COLLECT && (params.resource ? entry.resource === params.resource : sameItems(entry.items, params.items))) return entry
-    if (action === ACTIONS.CRAFT && sameItems(entry.items, params.items)) return entry
-    if (action === ACTIONS.TAKE_FROM_CHEST && params.count != null) return entry // no number: as much as there is
-    return null
   }
 
   holds (condition) {
@@ -331,10 +297,6 @@ class PlanRunner {
 }
 
 const STATUS_WORDS = { active: 'w toku', repairing: 'zmieniam go', suspended: 'odłożony', failed: 'nie udał się' }
-
-function sameItems (a, b) {
-  return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((name, i) => name === b[i])
-}
 
 // "zbroję" and "zbroja" share "zbroj": the first five letters of each word of four or more
 function stemsOf (text) {

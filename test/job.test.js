@@ -141,3 +141,15 @@ test('what a container job has open is closed on every way out', async () => {
   stopped.stop()
   assert.ok(second.closed)
 })
+
+test('a container that opens too late: open() throws, and the window is closed when it comes', async () => {
+  let closed = false
+  const late = { close: () => { closed = true } }
+  const bot = { openContainer: () => new Promise(resolve => setTimeout(() => resolve(late), 30)) }
+  const job = new ContainerJob({ bot }, {})
+  await assert.rejects(job.open({}, { ms: 5 }), /didn't open within/)
+  assert.strictEqual(job.window, null)
+  assert.strictEqual(await job.openWithin({}, 5), null, 'openWithin says null instead')
+  await new Promise(resolve => setTimeout(resolve, 60))
+  assert.ok(closed, 'not left open behind the bot')
+})

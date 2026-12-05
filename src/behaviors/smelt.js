@@ -41,7 +41,7 @@ class Smelt extends ContainerJob {
     await this.goNear(furnace.position)
     if (this.stopped) return
 
-    const window = this.window = await bot.openFurnace(furnace)
+    const window = await this.open(furnace, { furnace: true })
     const batch = await this.loadFuel(window, fuel, count)
     if (batch === 0) return say('noFuel')
     await window.putInput(bot.registry.itemsByName[name].id, null, batch)

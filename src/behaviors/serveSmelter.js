@@ -98,7 +98,7 @@ class ServeSmelter extends ContainerJob {
   async openChest (block, label) {
     const { bot, say } = this.ctx
     try {
-      return await bot.openContainer(block)
+      return await this.open(block)
     } catch (err) {
       if (this.stopped) return null
       const distance = bot.entity.position.offset(0, 1.62, 0).distanceTo(block.position.offset(0.5, 0.5, 0.5)).toFixed(1)
@@ -108,7 +108,7 @@ class ServeSmelter extends ContainerJob {
     try {
       await bot.pathfinder.goto(new goals.GoalLookAtBlock(block.position, bot.world, { reach: 4 }))
       if (this.stopped) return null
-      return await bot.openContainer(block)
+      return await this.open(block)
     } catch (err) {
       if (this.stopped) return null
       console.log(`ServeSmelter: the chest for ${label} didn't open again (${err.message})`)
