@@ -7,14 +7,14 @@ const { botDimension } = require('../movement/ownerLocator')
 const { ACTIONS } = require('../actions')
 const { sleep } = require('../delay')
 const { RESOURCES } = require('../world/resources')
-const { SLOTS, ORE_SLOTS, ITEMS_PER_COAL, smelterChests, coalNeeded, tripFor } = require('../items/smelter')
+const { SLOTS, ORE_SLOTS, ITEMS_PER_COAL, smelterChests, tripFor } = require('../items/smelter')
 const { countItems } = require('../items/inventory')
+const { PICKAXE_RESERVE, hasPickaxe, pickaxeUsesLeft } = require('../items/pickaxe')
 
 const MAX_ORE = 256 // taken from the home's chests in one go: four stacks
 const RECHECK_MS = 120000 // nothing short: it looks again after this (16 ores take a blast furnace 80 s)
 const PAUSE_STEP_MS = 500
 const DRY_TRIPS = 2 // trips in a row that brought nothing: it stops serving
-const KEEP_COAL = 4 // kept for torches (one coal and a stick make four)
 
 // "Obsługuj hutę": puts the raw iron, copper and gold it has (and ore blocks) into the smelter's
 // chest for each, and as much coal into the coal chest as the ores waiting there need
@@ -55,13 +55,11 @@ class ServeSmelter extends ContainerJob {
       if (this.stopped) return
       if (filled?.put > 0) put.push([SLOTS.other.label, filled.put])
     }
-    const ores = Object.values(waiting).reduce((sum, count) => sum + count, 0)
     let fuel = null // what is in the coal chest after filling it
     if (chests.fuel) {
-      // what the waiting ores need, and the rest of its coal as a store for the next ones — but for a
-      // few, which make its torches (src/world/torches.js), unless the furnaces need those too
-      const carried = countItems(bot.inventory.items(), SLOTS.fuel.inputs)
-      const filled = await this.fill('fuel', chests.fuel.position, inside => Math.max(coalNeeded(ores, inside), carried - KEEP_COAL))
+      // all its coal: what the waiting ores need, and the rest as a store for the next ones. It kept 4
+      // for torches, until the player asked for all of it (Dec 5: "niech oddaje cały węgiel")
+      const filled = await this.fill('fuel', chests.fuel.position)
       if (this.stopped) return
       if (filled?.put > 0) put.push([SLOTS.fuel.label, filled.put])
       fuel = filled?.inside ?? null
@@ -75,12 +73,20 @@ class ServeSmelter extends ContainerJob {
     const dry = this.params.trip && put.length === 0 ? (this.params.dry ?? 0) + 1 : 0
     if (dry >= DRY_TRIPS) return say('smelterNoOre')
     const trip = tripFor({ oreSlots: Object.keys(waiting), waiting, fuel })
+    if (trip && pickaxeWornOut(bot)) {
+      // No trip with a pickaxe about to break: Collect would end it at once, empty-handed, and two such
+      // trips said "Dwa razy nie znalazłem rud dla huty" and stopped serving (Dec 5). It says why, once,
+      // and looks again in a while — given a new pickaxe, the next look goes digging.
+      this.followUps = [{ action: ACTIONS.SERVE_SMELTER, params: { waitMs: RECHECK_MS, wornPickaxe: true } }]
+      if (!this.params.wornPickaxe) say('smelterNeedsPickaxe')
+      return
+    }
     if (trip) {
       this.followUps = [
         { action: ACTIONS.COLLECT, params: trip },
         { action: ACTIONS.SERVE_SMELTER, params: { trip: true, dry } }
       ]
-      return say('smelterTrip', Object.entries(trip.each).map(([key, count]) => `${count} ${RESOURCES[key].label}`), trip.deep !== undefined)
+      return say('smelterTrip', Object.entries(trip.each).map(([key, count]) => `${count} ${RESOURCES[key].label}`), trip.deep !== undefined, Boolean(trip.first))
     }
     this.followUps = [{ action: ACTIONS.SERVE_SMELTER, params: { waitMs: RECHECK_MS } }]
     if (put.length === 0 && !this.params.waitMs) say('smelterStocked') // once, not every round
@@ -181,6 +187,12 @@ class ServeSmelter extends ContainerJob {
       wanted -= await withdrawFrom(this, chest, set, wanted)
     }
   }
+}
+
+// A pickaxe it has, but too worn to dig with (Collect stops at PICKAXE_RESERVE uses). With none at
+// all a trip still goes: Collect plans making one.
+function pickaxeWornOut (bot) {
+  return hasPickaxe(bot) && pickaxeUsesLeft(bot) < PICKAXE_RESERVE
 }
 
 module.exports = { ServeSmelter }

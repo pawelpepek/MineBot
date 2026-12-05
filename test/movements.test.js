@@ -570,3 +570,30 @@ test('already deep under water, it may still swim towards air', () => {
   const result = throughTunnel(length, {}, 2 * MAX_AIR_DISTANCE) // the middle: K + 1 from either end
   assert.strictEqual(result.status, 'success')
 })
+
+test('why a block may not be broken: a liquid beside it, gravel over it; an ore in plain rock may be', () => {
+  const blocks = new Map()
+  const set = (x, y, z, name) => {
+    const block = Block.fromProperties(name, {}, 0)
+    block.position = new Vec3(x, y, z)
+    blocks.set(`${x},${y},${z}`, block)
+    return block
+  }
+  for (let x = 8; x <= 16; x++) {
+    for (let y = 18; y <= 24; y++) set(x, y, 0, 'stone')
+  }
+  const plain = set(9, 20, 0, 'coal_ore')
+  const wet = set(12, 20, 0, 'coal_ore')
+  set(13, 20, 0, 'water')
+  const buried = set(15, 20, 0, 'iron_ore')
+  set(15, 21, 0, 'gravel')
+  const movements = new MiningMovements(fakeBot(blocks, name => pos => {
+    const block = Block.fromProperties(name, {}, 0)
+    block.position = pos
+    return block
+  }))
+  assert.strictEqual(movements.breakRefusal(plain), null)
+  assert.strictEqual(movements.breakRefusal(wet), 'water beside it')
+  assert.strictEqual(movements.breakRefusal(buried), 'gravel over it')
+  assert.ok(!movements.safeToBreak(wet) && !movements.safeToBreak(buried), 'the same blocks safeToBreak refuses')
+})

@@ -2,8 +2,9 @@ const fs = require('fs')
 const path = require('path')
 const v8 = require('v8')
 const inspector = require('inspector')
+const { logPath } = require('../paths')
 
-const LOG_DIR = path.join(__dirname, '..', '..', 'logs')
+const LOG_DIR = logPath()
 const CHECK_MS = 60000
 const REPORT_MS = 10 * 60000 // a line in the log this often, even when nothing grew
 const REPORT_GROWTH_MB = 256 // and whenever the heap grew this much since the last line

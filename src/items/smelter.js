@@ -51,7 +51,7 @@ function coalNeeded (ores, fuel) {
 
 const TRIP_ORE = 16 // dug for an empty ore chest
 const TRIP_SHARES = { iron: TRIP_ORE, gold: 8, copper: TRIP_ORE } // what a trip brings at least, of each
-const TRIP_COAL = 8 // the least coal worth a trip to the mine
+const TRIP_COAL = 16 // the least coal worth a trip to the mine; what the ores don't burn waits in the coal chest
 const DEEP_Y = -54 // diamonds lie thickest below -50; gold, at -16, is there too
 
 // What to dig when the smelter is short, after the bot filled it with what it had (Nov 22: "Nie mam
@@ -67,7 +67,10 @@ const DEEP_Y = -54 // diamonds lie thickest below -50; gold, at -16, is there to
 // nearest ore first, copper least of all — it is dug only right beside the bot (params.aside), and
 // gets a share of its own only when nothing else is short. A trip for ore lasts until it has at least
 // 16 iron and 8 gold ("ma tak długo kopać wszystkie rudy, aż ma przynajmniej 8 złota i 16 żelaza"),
-// whichever chest was empty. But not to the last piece (Dec 4: plenty of ore dug, 4 gold short, it
+// whichever chest was empty. Coal first, up where it lies, then down (params.first, Dec 5: deep down
+// there is none, and the trip kept looking for it there). It makes no torches on the way (torches: false), only puts down those it
+// carries: the coal it digs is for the smelter (Dec 5: "niech nie robi tych pochodni… niech zbiera
+// węgiel" — torches ate the coal share, and the trip went on digging coal 100 blocks down). But not to the last piece (Dec 4: plenty of ore dug, 4 gold short, it
 // kept looking): with the coal and one metal's share done, it comes back once it has dug as many ore
 // blocks of any kind as the shares add up to (params.enough — blocks, not items: a lapis ore drops
 // several). The gold still short is dug on a later trip.
@@ -87,10 +90,11 @@ function tripFor ({ oreSlots, waiting, fuel }) {
     ores: [...kinds, ...OTHER_ORES, ...aside],
     each,
     aside,
-    ...(ores.some(slot => slot !== 'copper') ? { deep: DEEP_Y } : {}),
+    ...(ores.some(slot => slot !== 'copper') ? { deep: DEEP_Y, ...(each.coal ? { first: ['coal'] } : {}) } : {}),
     count,
     ...(ores.length > 1 ? { enough: { blocks: count, full: each.coal ? ['coal'] : [], anyFull: ores } } : {}),
-    label: 'rud dla huty'
+    label: 'rud dla huty',
+    torches: false
   }
 }
 

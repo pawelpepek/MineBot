@@ -12,7 +12,7 @@ const { ComeHere, NO_PROGRESS_MS } = require('../src/behaviors/comeHere')
 function walkingBot () {
   const bot = new EventEmitter()
   bot.entity = { position: new Vec3(0, 40, 0) }
-  bot.players = { Owner: { entity: { position: new Vec3(70, 64, 0) } } }
+  bot.players = { Owner: { entity: { position: new Vec3(70, 50, 0) } } }
   bot.controlState = {}
   bot.blockAt = () => null
   bot.pathfinder = {
@@ -54,7 +54,7 @@ test('not getting any closer: it gives up, says it can\'t reach you and logs the
   assert.strictEqual(behavior.done, true)
   const [entry] = fs.readFileSync(logPath, 'utf8').trim().split('\n').map(JSON.parse)
   assert.strictEqual(entry.kind, 'comeHere')
-  assert.deepStrictEqual(entry.goal, [70, 64, 0])
+  assert.deepStrictEqual(entry.goal, [70, 50, 0])
   assert.strictEqual(entry.pathStatus, 'partial')
   assert.deepStrictEqual(entry.path, [{ at: [1, 40, 0] }, { at: [2, 41, 0], toBreak: [[2, 42, 0]] }])
   assert.strictEqual(entry.feet, 'gravel', 'what it stands in, hidden under @ in the layers')
@@ -88,4 +88,28 @@ test('stopped by another command, it says nothing more and logs nothing', async 
   await settle()
   assert.deepStrictEqual(said, ['coming'])
   assert.strictEqual(fs.existsSync(logPath), false)
+})
+
+test('far below the owner, it climbs to their height before walking over', async () => {
+  const bot = walkingBot()
+  bot.entity.position = new Vec3(0, 20, 0)
+  const searched = []
+  bot.pathfinder.movements = {}
+  bot.pathfinder.getPathFromTo = function * (movements, from, goal) {
+    searched.push(goal.y)
+    yield { result: { status: 'success', path: [new Vec3(0, goal.y, 0)], time: 1, visitedNodes: 1 } }
+  }
+  const walked = []
+  bot.pathfinder.goto = async goal => {
+    walked.push(goal.constructor.name)
+    if (goal.constructor.name === 'GoalAbove' || goal.constructor.name === 'GoalBlock') bot.entity.position = new Vec3(0, goal.y, 0)
+  }
+  const { behavior, said } = comeHere(bot)
+  behavior.start()
+  await settle()
+  await new Promise(resolve => setTimeout(resolve, 10))
+  assert.deepStrictEqual(searched, [36, 50], 'two legs up to the owner\'s height')
+  assert.strictEqual(walked.at(-1), 'GoalNear', 'then over to them')
+  assert.deepStrictEqual(said, ['coming'])
+  assert.strictEqual(behavior.done, true)
 })

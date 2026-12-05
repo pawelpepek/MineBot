@@ -1,17 +1,15 @@
-const path = require('path')
-
 const { appendJson } = require('../logging/jsonLog')
 const { surroundings, heldControls } = require('../logging/surroundings')
-const { headInWater, openAbove, nearestBank, stepCell, placeAgainst } = require('../world/waterBlocks')
+const { headInWater, openAbove, nearestBank, wallStep } = require('../world/waterBlocks')
 const { airLevel, breathLeftMs, routeToAir, rockAbove } = require('./airRoute')
+const { logPath } = require('../paths')
 
 const STUCK_MS = 2000 // in water this long without getting anywhere → swim to the shore ourselves
 const ESCAPE_MS = 5000
-const STEP_MS = 5000
 const PROGRESS_BLOCKS = 1
 const LOW_AIR = 8 // of 20 (airLevel): from here on, surfacing beats whatever pathfinder wants
 const AIR_OK = 18
-const LOG_PATH = path.join(__dirname, '..', '..', 'logs', 'stuck.log')
+const LOG_PATH = logPath('stuck.log')
 const LOG_EVERY_MS = 4000
 const REPLAN_MS = 500
 const SWIM_MS_PER_BLOCK = 600 // 2 blocks/s flat out; a route has corners
@@ -30,20 +28,18 @@ const LEVEL_SLACK = 0.1 // feet this far over the cell's floor count as at its l
 //  - in water and not pathing: hold jump to stay at the surface
 //  - in water for STUCK_MS without moving a block: steer to the nearest bank and jump out
 //  - no bank within a jump (a flooded shaft, the ground 2+ blocks above the water) or the swim there
-//    failed: put a scaffold block into the water under itself at the top of a bob, and stand on it.
+//    failed: dig a step into a natural wall at the surface (wallStep), and swim into it, as above.
 //    Pathfinder can't do it: it never pillars from water and has no move for swimming up
 // Out of the water means standing on dry ground: bobbing at the surface lifts the bot out of the water
 // for a moment every jump, and once restarted the stuck clock that often, so it never ran out — in
 // game the bot bobbed in a shaft for minutes without a single takeover.
 // Each takeover is written to logs/stuck.log (blocks around the bot, controls, air) to see what traps it.
 // Runs after pathfinder's physicsTick handler, so its controls win while escaping.
-function attachWaterHandler (bot, { logPath = LOG_PATH, scaffold = [] } = {}) {
+function attachWaterHandler (bot, { logPath = LOG_PATH } = {}) {
   let wetSince = null
   let wetFrom = null
   let escape = null // { target, until }
-  let step = null // { cell, until }: the water block it is filling to stand on
   let escapeFailed = false
-  let placing = false
   let holdingJump = false
   let emergency = false
   let lastLog = -Infinity
@@ -72,12 +68,9 @@ function attachWaterHandler (bot, { logPath = LOG_PATH, scaffold = [] } = {}) {
     }
 
     if (!bot.entity.isInWater) {
-      if (!bot.entity.onGround) { // in the air above the surface, mid-bob: still in the water
-        if (step) stepUp()
-        return
-      }
+      if (!bot.entity.onGround) return // in the air above the surface, mid-bob: still in the water
       escapeFailed = false
-      if (escape || step) stopEscape()
+      if (escape) stopEscape()
       if (holdingJump) {
         bot.setControlState('jump', false)
         holdingJump = false
@@ -105,21 +98,15 @@ function attachWaterHandler (bot, { logPath = LOG_PATH, scaffold = [] } = {}) {
       return
     }
 
-    if (step) return stepUp()
-
-    if (now - wetSince > STUCK_MS) {
+    if (now - wetSince > STUCK_MS && !digging) {
       const target = escapeFailed ? null : nearestBank(bot)
-      const cell = target ? null : stepCell(bot)
-      const canStep = Boolean(cell && scaffoldItem())
-      logStuck(target ? 'stuck in water' : canStep ? 'stuck in water, stepping up' : 'stuck in water, no bank')
+      const step = target ? null : wallStep(bot)
+      logStuck(target ? 'stuck in water' : step?.length ? 'stuck in water, digging a step' : 'stuck in water, no bank')
       if (target) {
         escape = { target, until: now + ESCAPE_MS }
         return
       }
-      if (canStep) {
-        step = { cell, until: now + STEP_MS }
-        return
-      }
+      if (step?.length) digStep(step)
     }
 
     if (!bot.pathfinder.isMoving()) {
@@ -164,14 +151,34 @@ function attachWaterHandler (bot, { logPath = LOG_PATH, scaffold = [] } = {}) {
   function digUp (block) {
     digging = true
     console.log(`Water: digging up through ${block.name} at ${block.position}`)
-    const tool = bot.pathfinder?.bestHarvestTool?.(block)
-    Promise.resolve(tool ? bot.equip(tool, 'hand') : undefined)
-      .then(() => bot.dig(block, true))
+    dig(block)
       .catch(err => console.log(`Water: digging up failed: ${err.message}`))
       .finally(() => {
         digging = false
         rescue = null // there may be a way now
       })
+  }
+
+  // The hole of a step out of a shaft (wallStep), one block after the other; meanwhile it floats.
+  // Then the bank is there to swim to.
+  function digStep (blocks) {
+    digging = true
+    console.log(`Water: digging a step out of the water at ${blocks[0].position}`)
+    blocks.reduce((before, block) => before.then(() => dig(block)), Promise.resolve())
+      .catch(err => console.log(`Water: digging a step failed: ${err.message}`))
+      .finally(() => {
+        digging = false
+        escapeFailed = false
+        wetSince = null
+      })
+  }
+
+  async function dig (block) {
+    const now = bot.blockAt(block.position)
+    if (!now || now.boundingBox === 'empty') return
+    const tool = bot.pathfinder?.bestHarvestTool?.(now)
+    if (tool) await bot.equip(tool, 'hand')
+    await bot.dig(now, true)
   }
 
   function steer (target) {
@@ -193,32 +200,8 @@ function attachWaterHandler (bot, { logPath = LOG_PATH, scaffold = [] } = {}) {
     bot.setControlState('sprint', false)
   }
 
-  function scaffoldItem () {
-    return bot.inventory.items().find(item => scaffold.includes(item.type)) ?? null
-  }
-
-  // Jumps in place and puts the block down at the top of a bob, when the bot's feet are above the
-  // cell: the server refuses a block where the bot is.
-  function stepUp () {
-    if (Date.now() > step.until) return stopEscape()
-    steer(null)
-    if (!placing && bot.entity.position.y >= step.cell.y + 1) placeStep()
-  }
-
-  function placeStep () {
-    const against = placeAgainst(bot, step.cell)
-    const item = scaffoldItem()
-    if (!against || !item || bot.blockAt(step.cell)?.name !== 'water') return
-    placing = true
-    bot.equip(item, 'hand')
-      .then(() => bot.placeBlock(against.block, against.face))
-      .catch(err => console.log(`Water: stepping up failed: ${err.message}`))
-      .finally(() => { placing = false })
-  }
-
   function stopEscape () {
     escape = null
-    step = null
     wetSince = null
     bot.setControlState('forward', false)
     bot.setControlState('jump', false)

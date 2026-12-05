@@ -1,11 +1,11 @@
-const path = require('path')
 const { appendJson } = require('./jsonLog')
 const world = require('../world/world')
 const { botDimension } = require('../movement/ownerLocator')
 const { airLevel } = require('../movement/airRoute')
 const { combatGear } = require('../items/equipment')
+const { logPath } = require('../paths')
 
-const LOG_PATH = path.join(__dirname, '..', '..', 'logs', 'hazards.jsonl')
+const LOG_PATH = logPath('hazards.jsonl')
 const HISTORY_MS = 15000
 const MOB_NEAR = 6 // a hostile this close probably did the damage — that's not what this log is for
 const DEATH_MESSAGE_WINDOW_MS = 5000

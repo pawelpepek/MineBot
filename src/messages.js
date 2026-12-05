@@ -166,8 +166,11 @@ module.exports = {
   smelterFilled: put => `Włożyłem do huty: ${put.map(([what, count]) => `${what} (${count})`).join(', ')}.`,
   smelterStocked: 'W hucie są rudy i węgiel. Będę do niej zaglądać co dwie minuty.',
   smelterNoOre: 'Dwa razy nie znalazłem rud dla huty, przestaję ją obsługiwać.',
-  smelterTrip: (what, deep) => `Brakuje w hucie, idę wykopać: ${what.join(', ')}` +
-    (deep ? '. Schodzę na poziom diamentów i złota i biorę rudy, które są najbliżej.' : ', a po drodze inne rudy.') +
+  smelterNeedsPickaxe: 'Brakuje w hucie rud, ale mój kilof zaraz pęknie. Daj mi nowy, to pójdę kopać. Zajrzę do huty co dwie minuty.',
+  smelterTrip: (what, deep, coalFirst) => `Brakuje w hucie, idę wykopać: ${what.join(', ')}` +
+    (deep
+      ? `. ${coalFirst ? 'Najpierw węgiel tu na górze, potem schodzę' : 'Schodzę'} na poziom diamentów i złota i biorę rudy, które są najbliżej.`
+      : ', a po drodze inne rudy.') +
     ' Potem wrócę ją obsłużyć.',
   smelterCantOpen: what => `Nie mogę otworzyć skrzyni huty na ${what}.`,
   smelterFailed: 'Nie udało się obsłużyć huty.',

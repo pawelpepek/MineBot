@@ -1,4 +1,3 @@
-const path = require('path')
 const { goals } = require('mineflayer-pathfinder')
 const { appendJson } = require('../logging/jsonLog')
 const { ownerEntity } = require('../world/world')
@@ -6,13 +5,15 @@ const { locateOwner, botDimension } = require('../movement/ownerLocator')
 const { surroundings } = require('../logging/surroundings')
 const { shutInWithoutPickaxe } = require('../items/pickaxe')
 const { Behavior } = require('./behavior')
+const { climbFirst, needsClimb } = require('../movement/longWalk')
+const { logPath } = require('../paths')
 
 const ARRIVE_DISTANCE = 2
 const NO_PROGRESS_MS = 30000 // not a block closer for this long: it isn't getting there
 const PROGRESS_BLOCKS = 1
 const PATH_NODES_LOGGED = 8
 const CONTROLS = ['forward', 'back', 'left', 'right', 'jump', 'sprint', 'sneak']
-const LOG_PATH = path.join(__dirname, '..', '..', 'logs', 'stuck.log')
+const LOG_PATH = logPath('stuck.log')
 
 // Walks to where the owner stands now, then finishes. If the owner is out of sight,
 // asks the server for their position first.
@@ -61,7 +62,16 @@ class ComeHere extends Behavior {
     this.goal = position.clone()
     this.bestAt = Date.now()
     bot.on('path_update', this.onPath)
-    bot.pathfinder.goto(new goals.GoalNear(x, y, z, ARRIVE_DISTANCE))
+    // out of a deep mine: up to the owner's height first (src/movement/longWalk.js climbFirst) — a way
+    // up and across at once from 90 blocks down is too much for pathfinder to find
+    const walk = () => bot.pathfinder.goto(new goals.GoalNear(x, y, z, ARRIVE_DISTANCE))
+    const going = needsClimb(bot, y)
+      ? climbFirst(bot, y, { stopped: () => this.stopped || this.gaveUp, label: 'ComeHere' }).then(up => {
+        if (!up) throw new Error('no way up')
+        return walk()
+      })
+      : walk()
+    going
       .catch(() => {
         if (this.stopped) return
         say(shutInWithoutPickaxe(bot) ? 'shutInNoPickaxe' : 'cantReach')

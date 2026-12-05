@@ -1,5 +1,5 @@
 const { Vec3 } = require('vec3')
-const { walkFar } = require('../movement/longWalk')
+const { walkFar, CLIMB_PULL } = require('../movement/longWalk')
 const { hasPickaxe } = require('../items/pickaxe')
 const { sleep } = require('../delay')
 const { Behavior } = require('./behavior')
@@ -113,7 +113,9 @@ class GoalOpenSky {
     this.bot = bot
   }
 
-  heuristic (node) { return Math.max(0, SEA_LEVEL - node.y) }
+  // each block up weighed like a step dug up (longWalk.js CLIMB_PULL), or from deep down the search
+  // spreads sideways through the rock and never ends
+  heuristic (node) { return CLIMB_PULL * Math.max(0, SEA_LEVEL - node.y) }
 
   isEnd (node) {
     if ((this.bot.blockAt(at(node, 1))?.skyLight ?? 0) < OPEN_SKY) return false

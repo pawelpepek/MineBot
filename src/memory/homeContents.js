@@ -2,8 +2,9 @@ const fs = require('fs')
 const path = require('path')
 const { botDimension } = require('../movement/ownerLocator')
 const { polishName } = require('../items/itemNames')
+const { dataPath } = require('../paths')
 
-const CONTENTS_PATH = path.join(__dirname, '..', '..', 'data', 'homes.json')
+const CONTENTS_PATH = dataPath('homes.json')
 const NEAR_HOME = 64 // a plan made or a step run this close to a home counts on what is in it
 const MAX_LISTED = 20
 

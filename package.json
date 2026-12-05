@@ -12,7 +12,8 @@
     "panel": "node scripts/panel.js",
     "panel:install": "node scripts/panel.js --install",
     "lint": "standard",
-    "test": "node --test"
+    "test": "node --test",
+    "test:game": "node --test --test-concurrency=1 gametest/*.scenario.js"
   },
   "repository": {
     "type": "git",

@@ -18,7 +18,7 @@ What the bot does without being told, next to the [commands](commands.md) it is 
 
 ## Finding you
 
-- When you are too far away to see, it asks the server for your position (`/data get entity` — the bot must be op) and walks there, however far. If it gets no closer for 30 s, it says it can't reach you and writes the spot to `logs/stuck.log`.
+- When you are too far away to see, it asks the server for your position (`/data get entity` — the bot must be op) and walks there, however far. If it gets no closer for 30 s, it says it can't reach you and writes the spot to `logs/stuck.log`. From deep in a mine (more than 16 blocks below you) it first climbs to your height, 16 blocks at a time — taking stairs or a cave going up where there are any, else digging a staircase through natural rock — and then walks over to you.
 - When you go through a nether portal while it follows you, it walks into the same portal after you (it can't follow you into the End).
 - It remembers every portal it has gone through, both ends, so once led through it later finds its way: with no portal nearby it walks to the nearest one it knows, and if it can't get to the portal (no closer for a minute) it asks you to come for it. Otherwise it never steps into a portal.
 
@@ -36,7 +36,7 @@ What the bot does without being told, next to the [commands](commands.md) it is 
 
 ## Water and lava
 
-- It swims to the nearest bank when it gets stuck in water — or, in a flooded shaft with the ground out of reach, puts a block it carries under itself to climb out.
+- It swims to the nearest bank when it gets stuck in water — or, in a flooded shaft with the ground out of reach, digs a step into a natural wall (stone, dirt; never a built one) just above the water and climbs into it. Nothing is dug where water or lava lies behind the wall.
 - When it runs low on air under water it drops whatever it is doing and swims up (or to the bank, under ice or a cave ceiling).
 - It gets out of lava straight away.
 - While mining it leaves blocks under deep water alone, and gives up a block (or, going back for its things, an item) that took it out of air.

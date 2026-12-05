@@ -79,7 +79,8 @@ class Collect extends Job {
     if (resource.dimension && resource.dimension !== botDimension(bot) && !await this.crossTo(resource)) return
     if (goal.progressAtStart === 0) this.announce('collecting', resource.label)
     this.useMovements('mining')
-    if (resource.underground) await prepareTorches(this, resource.label)
+    // a smelter trip makes no torches (params.torches false): the coal goes to the smelter
+    if (resource.underground && params.torches !== false) await prepareTorches(this, resource.label)
     if (this.stopped) return
     const mine = resource.underground ? finder.mine() : null
     if (mine && bot.entity.position.distanceTo(mine) > AT_MINE && !finder.inMine(mine) && !finder.oreNearby(resource)) {
@@ -103,7 +104,7 @@ class Collect extends Job {
     while (!this.stopped) {
       // Enough — but ore comes in veins, and leaving half a vein of diamonds behind is a waste:
       // the rest of the vein it is in still gets mined (only that vein, not every ore in sight).
-      const { collected, enough, active, wanted, extras } = goal.round()
+      const { collected, enough, active, wanted, extras, deep = true } = goal.round()
       this.task.progress = collected
       if (enough && (!resource.ore || veinExtra >= VEIN_EXTRA)) return this.announce('collected', collected)
       if (pickaxeNeeded && pickaxeUsesLeft(bot) < PICKAXE_RESERVE) return this.leaveBeforePickaxeBreaks(entrance, collected)
@@ -115,8 +116,13 @@ class Collect extends Job {
       }
       if (bot.inventory.emptySlotCount() === 0) return say('noRoomFor', resource.label)
 
-      let block = enough ? finder.inVein(active, mined) : finder.beside(extras) ?? finder.next(wanted, mine)
+      let block = enough ? finder.inVein(active, mined) : finder.beside(extras) ?? finder.next(wanted, mine, { deep })
       if (!block && enough) return this.announce('collected', collected)
+      if (!block && !deep) { // none of what comes first (coal for the smelter) up here: on with the rest
+        console.log(`Collect: no more ${wanted.blockIds.map(id => bot.registry.blocks[id].name).join(', ')} near ${bot.entity.position.floored()}, going on with the rest`)
+        this.task.firstPassed = true
+        continue
+      }
       // in a plan, why the step isn't done goes to the repair: "zetnij 4 drewna" with no tree near
       // was rewritten twice into the same steps (Nov 4)
       if (!block) return this.endShort(collected, 'nothingToCollect', `nie widzę w pobliżu: ${resource.label}`)
@@ -145,7 +151,7 @@ class Collect extends Job {
       }
       if (resource.underground) {
         // a dark corridor fills with mobs: twice in game the bot died to zombies 50 blocks down
-        await lightUp(bot).catch(err => console.log(`Collect: no torch placed (${err.message})`))
+        await lightUp(bot, { craft: this.task.params.torches !== false }).catch(err => console.log(`Collect: no torch placed (${err.message})`))
       }
       await nextTick() // never spin without letting physics, chat and timers run
     }
@@ -164,7 +170,7 @@ class Collect extends Job {
       // spun the loop until Node ran out of memory, so a block still in place counts as failed.
       if (bot.blockAt(block.position)?.type === block.type) {
         failed.add(block.position.toString())
-        console.log(`Collect: ${block.name} at ${block.position} was left in place, skipping it`)
+        console.log(`Collect: ${block.name} at ${block.position} was left in place (${this.whyLeft(block)}), skipping it`)
         return 'failed'
       }
       return 'mined'
@@ -177,6 +183,17 @@ class Collect extends Job {
     } finally {
       this.watch.clear()
     }
+  }
+
+  // Why collectblock left the block alone, for the log: pathfinder's rule against breaking it (a
+  // liquid beside it, gravel over it — the finder skips those, but the world changes on the way), the
+  // tool in hand, or neither (out of reach, or the dig never finished).
+  whyLeft (block) {
+    const { bot, movements } = this.ctx
+    const refusal = movements.mining.breakRefusal?.(bot.blockAt(block.position) ?? block)
+    if (refusal) return refusal
+    if (bot.heldItem && !block.canHarvest(bot.heldItem.type)) return `${bot.heldItem.name} can't harvest it`
+    return `not dug, bot at ${bot.entity.position.floored()}`
   }
 
   // Nothing more to take: what it got so far, or — with nothing at all — why, for a plan's repair.
@@ -224,7 +241,7 @@ class Collect extends Job {
           console.log(`Collect: no way down to ${block.name} at ${block.position} from ${bot.entity.position.floored()}`)
           return null
         }
-        await lightUp(bot).catch(err => console.log(`Collect: no torch placed (${err.message})`))
+        await lightUp(bot, { craft: this.task.params.torches !== false }).catch(err => console.log(`Collect: no torch placed (${err.message})`))
         const passed = finder.nearby(resource)
         if (passed) return passed
       }

@@ -18,6 +18,7 @@ const MIN_FREE_SLOTS = 2 // at or below this, make space…
 const TARGET_FREE_SLOTS = 4 // …until this many are free
 const SCAFFOLD = ['dirt', 'cobblestone', 'cobbled_deepslate', 'netherrack'] // what pathfinder bridges and pillars with (src/movement/movements.js)
 const SCAFFOLD_RESERVE = 64
+const TOSS_PITCH = 0.3 // radians up: tossed stacks land a few blocks off, not at its feet
 
 // Worth tiers: what may be dropped to make room for an item of a higher tier.
 const TIER = { junk: 1, common: 2, gear: 3, valuable: 4 }
@@ -107,10 +108,19 @@ function makeSpace (bot, { owner, keep = new Set(), forTier } = {}) {
   })
 }
 
+// A tossed stack flies where the bot looks. It looked straight at what is away from the owner, so
+// with the owner far above — on the surface, the bot down in its mine — it looked at its own feet,
+// and so it does while digging stairs down: the stacks landed there and were picked up again 2 s
+// later. On Dec 5, 100 blocks down, it dropped "junk" every 20 s for 7 minutes. So it looks a little
+// up, the stacks fly a few blocks, and away from the owner (sideways only) when they are around.
 async function faceAwayFrom (bot, entity) {
-  if (!entity) return
-  const away = bot.entity.position.scaled(2).minus(entity.position)
-  await bot.lookAt(away.offset(0, bot.entity.height ?? 1.6, 0), true)
+  let yaw = bot.entity.yaw ?? 0
+  if (entity) {
+    const dx = bot.entity.position.x - entity.position.x
+    const dz = bot.entity.position.z - entity.position.z
+    if (dx !== 0 || dz !== 0) yaw = Math.atan2(-dx, -dz) // mineflayer's yaw for looking along (dx, dz)
+  }
+  await bot.look(yaw, TOSS_PITCH, true)
 }
 
 module.exports = { dropPlan, makeSpace, tierOf, TIER, MIN_FREE_SLOTS, isJunk }

@@ -1,7 +1,8 @@
 const fs = require('fs')
 const path = require('path')
+const { dataPath } = require('../paths')
 
-const LOOT_PATH = path.join(__dirname, '..', '..', 'data', 'loot.json')
+const LOOT_PATH = dataPath('loot.json')
 const MAX_CHESTS = 2000
 const MAX_AREAS = 500
 

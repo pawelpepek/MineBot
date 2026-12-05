@@ -164,7 +164,7 @@ function setUp (bot, { config, ctx, tasks }) {
   setUpMovements(bot, ctx.movements, ctx.homeGround)
   // what the logs say the bot was doing: the task's action, or the behavior's name
   const activity = () => tasks.running?.task?.action ?? tasks.running?.constructor.name ?? null
-  attachWaterHandler(bot, { scaffold: ctx.movements.companion.scafoldingBlocks })
+  attachWaterHandler(bot)
   attachDoorUnstick(bot)
   attachHotFloor(bot) // it sneaks only while pathfinder isn't moving the bot
   attachHazardLog(bot, { activity })

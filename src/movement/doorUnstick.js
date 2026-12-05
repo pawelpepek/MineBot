@@ -1,8 +1,8 @@
-const path = require('path')
 const { Vec3 } = require('vec3')
 const { isHandOpenable } = require('./movements')
 const { surroundings } = require('../logging/surroundings')
 const { appendJson } = require('../logging/jsonLog')
+const { logPath } = require('../paths')
 
 const STUCK_MS = 1500 // pathing but no progress for this long, next to a door → stuck
 const PROGRESS_BLOCKS = 0.3
@@ -11,7 +11,7 @@ const ALIGNED = 0.15 // close enough to a maneuver point
 const MANEUVER_MS = 3500
 const COOLDOWN_MS = 3000
 const OFF_CENTRE = 0.15 // further than this from its block's centre, the hitbox can reach into the next column
-const LOG_PATH = path.join(__dirname, '..', '..', 'logs', 'stuck.log')
+const LOG_PATH = logPath('stuck.log')
 
 // The two points a doorway is passed through in a straight line: the centre of the cell in front
 // of the door, then the centre of the cell beyond it, beyond meaning towards where the path goes

@@ -1,4 +1,3 @@
-const path = require('path')
 const world = require('../world/world')
 const { combatGear } = require('../items/equipment')
 const { polishName } = require('../items/itemNames')
@@ -7,8 +6,9 @@ const { polishPlural } = require('../items/inventory')
 const { askQuestions } = require('./basalClient')
 const { appendJson } = require('../logging/jsonLog')
 const { QUESTION, describeSituation, optionsFor, ruleChoice } = require('./situation')
+const { logPath } = require('../paths')
 
-const LOG_PATH = path.join(__dirname, '..', '..', 'logs', 'situations.jsonl')
+const LOG_PATH = logPath('situations.jsonl')
 const TIMEOUT_MS = 1500
 const MIN_INTERVAL_MS = 2000 // events closer together are asked about once, with the newest state
 const RETRY_MS = 30000 // after Basal failed to answer
