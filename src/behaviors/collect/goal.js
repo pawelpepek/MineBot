@@ -49,6 +49,11 @@ class SingleGoal {
 // "węgiel 8 z 8, żelazo 1 z 16" became "węgiel 0 z 8, żelazo 0 z 16". A share counts only what comes
 // in, round by round: coal made into torches on the way is still dug coal — counted as carried less
 // what it had, it showed "węgiel -2 z 8".
+// params.first (src/items/smelter.js: ['coal']): shares dug before anything else, and before going
+// down to params.deep (round()'s `deep` is false meanwhile) — the other kinds only right beside the
+// bot. Coal lies above y 0: a trip that went straight down to the diamonds' level found none there and
+// went on looking for it at y -56 with its iron and gold long dug (Dec 5). When there is none to find
+// up there, Collect sets task.firstPassed and the trip goes on with the rest.
 class ShareGoal {
   constructor (bot, task, resource) {
     this.bot = bot
@@ -87,6 +92,8 @@ class ShareGoal {
     for (const share of this.shares) this.count(share)
     const open = this.shares.filter(share => !this.done(share))
     const closed = this.shares.filter(share => this.done(share))
+    const { first = [] } = task.params
+    const before = task.firstPassed ? [] : open.filter(share => first.includes(share.key))
     // what it got before is in the shares already, so not task.progress again
     const collected = this.shares.reduce((sum, share) => sum + Math.min(share.got, share.count), 0)
     // "co robisz?" names each share: "węgiel 8 z 8, żelazo 0 z 16" (src/tasks/status.js)
@@ -97,12 +104,25 @@ class ShareGoal {
       console.log(`Collect: ${task.oreBlocks} ore blocks dug, coming back with ` +
         task.shares.map(share => `${share.key} ${share.got}/${share.count}`).join(', '))
     }
+    const active = without(bot.registry, resource, closed.flatMap(share => share.part.blockIds))
+    if (before.length > 0 && !enough) {
+      const rest = [...open.filter(share => !before.includes(share)).map(share => share.part), ...this.free]
+      return {
+        collected,
+        enough,
+        active,
+        wanted: kindsOf(bot.registry, resource, before.map(share => share.part)),
+        extras: kindsOf(bot.registry, resource, [...rest, ...this.asideParts, ...closed.map(share => share.part)]),
+        deep: false
+      }
+    }
     return {
       collected,
       enough,
-      active: without(bot.registry, resource, closed.flatMap(share => share.part.blockIds)),
+      active,
       wanted: kindsOf(bot.registry, resource, [...open.map(share => share.part), ...this.free]),
-      extras: kindsOf(bot.registry, resource, [...this.asideParts, ...closed.map(share => share.part)])
+      extras: kindsOf(bot.registry, resource, [...this.asideParts, ...closed.map(share => share.part)]),
+      deep: true
     }
   }
 

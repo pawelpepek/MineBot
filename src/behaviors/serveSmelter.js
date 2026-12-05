@@ -86,7 +86,7 @@ class ServeSmelter extends ContainerJob {
         { action: ACTIONS.COLLECT, params: trip },
         { action: ACTIONS.SERVE_SMELTER, params: { trip: true, dry } }
       ]
-      return say('smelterTrip', Object.entries(trip.each).map(([key, count]) => `${count} ${RESOURCES[key].label}`), trip.deep !== undefined)
+      return say('smelterTrip', Object.entries(trip.each).map(([key, count]) => `${count} ${RESOURCES[key].label}`), trip.deep !== undefined, Boolean(trip.first))
     }
     this.followUps = [{ action: ACTIONS.SERVE_SMELTER, params: { waitMs: RECHECK_MS } }]
     if (put.length === 0 && !this.params.waitMs) say('smelterStocked') // once, not every round

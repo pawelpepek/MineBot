@@ -104,7 +104,7 @@ class Collect extends Job {
     while (!this.stopped) {
       // Enough — but ore comes in veins, and leaving half a vein of diamonds behind is a waste:
       // the rest of the vein it is in still gets mined (only that vein, not every ore in sight).
-      const { collected, enough, active, wanted, extras } = goal.round()
+      const { collected, enough, active, wanted, extras, deep = true } = goal.round()
       this.task.progress = collected
       if (enough && (!resource.ore || veinExtra >= VEIN_EXTRA)) return this.announce('collected', collected)
       if (pickaxeNeeded && pickaxeUsesLeft(bot) < PICKAXE_RESERVE) return this.leaveBeforePickaxeBreaks(entrance, collected)
@@ -116,8 +116,13 @@ class Collect extends Job {
       }
       if (bot.inventory.emptySlotCount() === 0) return say('noRoomFor', resource.label)
 
-      let block = enough ? finder.inVein(active, mined) : finder.beside(extras) ?? finder.next(wanted, mine)
+      let block = enough ? finder.inVein(active, mined) : finder.beside(extras) ?? finder.next(wanted, mine, { deep })
       if (!block && enough) return this.announce('collected', collected)
+      if (!block && !deep) { // none of what comes first (coal for the smelter) up here: on with the rest
+        console.log(`Collect: no more ${wanted.blockIds.map(id => bot.registry.blocks[id].name).join(', ')} near ${bot.entity.position.floored()}, going on with the rest`)
+        this.task.firstPassed = true
+        continue
+      }
       // in a plan, why the step isn't done goes to the repair: "zetnij 4 drewna" with no tree near
       // was rewritten twice into the same steps (Nov 4)
       if (!block) return this.endShort(collected, 'nothingToCollect', `nie widzę w pobliżu: ${resource.label}`)

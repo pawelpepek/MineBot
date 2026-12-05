@@ -438,6 +438,43 @@ test('a trip with a level to go down to looks there first, past ore nearer the s
   assert.deepStrictEqual(task.shares, [{ key: 'diamond', got: 1, count: 1 }])
 })
 
+// deepBot with these ore blocks ([name, x, y]); a mined block drops its item ('coal_ore' → 'coal').
+function tripBot (ores) {
+  const { bot } = deepBot({ ores: [] })
+  const world = new Map(ores.map(([name, x, y]) => [`${x},${y},0`, block(name, new Vec3(x, y, 0))]))
+  const dug = []
+  bot.blockAt = pos => world.get(`${pos.x},${pos.y},${pos.z}`) ?? block('air', pos.clone())
+  bot.findBlocks = ({ matching, maxDistance, point }) => {
+    const from = point ?? bot.entity.position
+    return [...world.values()].filter(b => matching.includes(b.type) && b.position.distanceTo(from) <= maxDistance)
+      .map(b => b.position).sort((a, b) => a.distanceTo(from) - b.distanceTo(from))
+  }
+  bot.collectBlock.collect = async target => {
+    world.delete(`${target.position.x},${target.position.y},${target.position.z}`)
+    bot.entity.position = target.position.clone()
+    dug.push(target.name)
+    bot.inventory.items().push({ name: target.name.replace(/^deepslate_/, '').replace(/_ore$/, ''), count: 1 })
+  }
+  return { bot, dug }
+}
+
+test('a smelter trip digs its coal first, up where it lies, and only then goes down', async () => {
+  // Dec 5: straight down to the diamonds' level, where there is no coal, the trip looked for it at y -56
+  const { bot, dug } = tripBot([['coal_ore', 20, 50], ['coal_ore', 21, 50], ['diamond_ore', 6, -54]])
+  const params = { ores: ['coal', 'diamond'], each: { coal: 2, diamond: 1 }, deep: -54, first: ['coal'], count: 3, label: 'rud dla huty', torches: false }
+  const { task } = await run(bot, params)
+  assert.deepStrictEqual(dug, ['coal_ore', 'coal_ore', 'diamond_ore'])
+  assert.deepStrictEqual(task.shares.map(share => share.got), [2, 1])
+})
+
+test('with no coal up there, the trip goes on down for the rest', async () => {
+  const { bot, dug } = tripBot([['diamond_ore', 6, -54]])
+  const params = { ores: ['coal', 'diamond'], each: { coal: 2, diamond: 1 }, deep: -54, first: ['coal'], count: 3, label: 'rud dla huty', torches: false }
+  const { task } = await run(bot, params)
+  assert.strictEqual(task.firstPassed, true)
+  assert.deepStrictEqual(dug, ['diamond_ore'])
+})
+
 test('with no way down to deep ore, it gives up after three and says so', async () => {
   const { bot, legs } = deepBot({ ores: [[6, -58], [20, -58], [30, -58], [40, -58]], noWay: true })
   const { said, task } = await run(bot, { resource: 'diamond', count: 2 })

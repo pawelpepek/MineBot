@@ -49,7 +49,8 @@ class TargetFinder {
   // minute looking for a way back down to iron next to where it had been.
   // A trip with a level to go down to ("schodź na poziom diamentów i złota") looks there first,
   // under the bot, while it is still above it; ore right beside it on the way down comes first.
-  next (resource, mine = null) {
+  // deep false: not (yet) down to that level (a share that comes first, src/behaviors/collect/goal.js).
+  next (resource, mine = null, { deep = true } = {}) {
     const at = this.ctx.bot.entity.position
     const inMine = mine && this.inMine(mine)
     const searches = mine
@@ -57,7 +58,7 @@ class TargetFinder {
           ? [{ point: undefined, maxDistance: SEARCH_RADIUS }, { point: undefined, maxDistance: MINE_RADIUS }, { point: mine, maxDistance: MINE_RADIUS }]
           : [{ point: mine, maxDistance: MINE_RADIUS }, { point: undefined, maxDistance: MINE_RADIUS }])
       : [{ point: undefined, maxDistance: SEARCH_RADIUS }, { point: undefined, maxDistance: MINE_RADIUS }]
-    if (this.deep !== undefined && at.y > this.deep + CLOSE_BELOW) {
+    if (deep && this.deep !== undefined && at.y > this.deep + CLOSE_BELOW) {
       searches.unshift({ point: new Vec3(Math.floor(at.x), this.deep, Math.floor(at.z)), maxDistance: SEARCH_RADIUS })
     }
     if (mine && resource.ore) searches.unshift({ point: undefined, maxDistance: ORE_NEARBY })

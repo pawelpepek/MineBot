@@ -124,21 +124,22 @@ test('one trip for all that is short: down to diamonds and gold, copper only bes
   assert.strictEqual(tripFor({ oreSlots: ['iron'], waiting: { iron: 16 }, fuel: [{ name: 'coal', count: 2 }] }), null)
   assert.deepStrictEqual(tripFor({ oreSlots: ['iron', 'copper', 'gold'], waiting: { iron: 0, copper: 0, gold: 0 }, fuel: [] }), {
     ores: ['coal', 'iron', 'gold', 'diamond', 'redstone', 'lapis', 'emerald', 'copper'],
-    each: { coal: 8, iron: 16, gold: 8 },
+    each: { coal: 16, iron: 16, gold: 8 },
     aside: ['copper'],
     deep: -54,
-    count: 32,
-    enough: { blocks: 32, full: ['coal'], anyFull: ['iron', 'gold'] },
+    first: ['coal'], // up where coal lies, before going down
+    count: 40,
+    enough: { blocks: 40, full: ['coal'], anyFull: ['iron', 'gold'] },
     label: 'rud dla huty',
     torches: false
   })
   // ores waiting: no ore digging, only the coal they lack, and not deep; without a coal chest, nothing
   const coal = tripFor({ oreSlots: ['iron'], waiting: { iron: 64 }, fuel: [] })
-  assert.deepStrictEqual([coal.each, coal.deep], [{ coal: 8 }, undefined])
+  assert.deepStrictEqual([coal.each, coal.deep, coal.first], [{ coal: 16 }, undefined, undefined])
   assert.strictEqual(tripFor({ oreSlots: ['iron'], waiting: { iron: 64 }, fuel: null }), null)
   // Nov 22: copper put in, iron and gold empty — those are dug too
   assert.deepStrictEqual(tripFor({ oreSlots: ['iron', 'copper', 'gold'], waiting: { iron: 0, copper: 19, gold: 0 }, fuel: [{ name: 'coal', count: 3 }] }).each,
-    { coal: 8, iron: 16, gold: 8 })
+    { coal: 16, iron: 16, gold: 8 })
   // a trip for ore always lasts until 16 iron and 8 gold, whichever chest was empty
   assert.deepStrictEqual(tripFor({ oreSlots: ['iron', 'gold'], waiting: { iron: 30, gold: 0 }, fuel: [{ name: 'coal', count: 10 }] }).each,
     { iron: 16, gold: 8 })
@@ -334,16 +335,16 @@ test('each ore goes into its chest, and the coal the ores need into the coal che
 test('too little coal: it puts in what it has and goes to dig the rest, then serves again', async () => {
   const { bot } = smelterBot([['raw_iron', 64], ['coal', 3]], { iron: [], fuel: [] })
   const { said, behavior } = await run(ServeSmelter, { bot, places: places(smelter({ iron: IRON, fuel: COAL })) })
-  assert.deepStrictEqual(said, [['smelterFilled', [['żelazo', 64], ['węgiel', 3]]], ['smelterTrip', ['8 węgla'], false]])
+  assert.deepStrictEqual(said, [['smelterFilled', [['żelazo', 64], ['węgiel', 3]]], ['smelterTrip', ['16 węgla'], false, false]])
   assert.deepStrictEqual(behavior.followUps.map(step => step.action), [ACTIONS.COLLECT, ACTIONS.SERVE_SMELTER])
-  assert.deepStrictEqual(behavior.followUps[0].params.each, { coal: 8 })
+  assert.deepStrictEqual(behavior.followUps[0].params.each, { coal: 16 })
   assert.deepStrictEqual(behavior.followUps[1].params, { trip: true, dry: 0 })
 })
 
 test('it serves on and on: after a trip that brought ore, another trip when still short', async () => {
   const { bot } = smelterBot([['raw_iron', 64], ['coal', 3]], { iron: [], fuel: [] })
   const { said, behavior } = await run(ServeSmelter, { bot, places: places(smelter({ iron: IRON, fuel: COAL })) }, { trip: true, dry: 1 })
-  assert.deepStrictEqual(said, [['smelterFilled', [['żelazo', 64], ['węgiel', 3]]], ['smelterTrip', ['8 węgla'], false]])
+  assert.deepStrictEqual(said, [['smelterFilled', [['żelazo', 64], ['węgiel', 3]]], ['smelterTrip', ['16 węgla'], false, false]])
   assert.deepStrictEqual(behavior.followUps[1].params, { trip: true, dry: 0 })
 })
 
@@ -361,10 +362,10 @@ test('trips that bring nothing: once it tries again, twice running it stops', as
 test('nothing to put in and the ore chests empty: one trip for the ores, their coal and other ores', async () => {
   const { bot } = smelterBot([['iron_pickaxe', 1]], { iron: [], copper: [['raw_copper', 2]], gold: [], fuel: [] })
   const { said, behavior } = await run(ServeSmelter, { bot, places: places(smelter()) })
-  assert.deepStrictEqual(said, [['smelterTrip', ['8 węgla', '16 żelaza', '8 złota'], true]])
+  assert.deepStrictEqual(said, [['smelterTrip', ['16 węgla', '16 żelaza', '8 złota'], true, true]])
   assert.deepStrictEqual(behavior.followUps[0], {
     action: ACTIONS.COLLECT,
-    params: { ores: ['coal', 'iron', 'gold', 'diamond', 'redstone', 'lapis', 'emerald', 'copper'], each: { coal: 8, iron: 16, gold: 8 }, aside: ['copper'], deep: -54, count: 32, enough: { blocks: 32, full: ['coal'], anyFull: ['iron', 'gold'] }, label: 'rud dla huty', torches: false }
+    params: { ores: ['coal', 'iron', 'gold', 'diamond', 'redstone', 'lapis', 'emerald', 'copper'], each: { coal: 16, iron: 16, gold: 8 }, aside: ['copper'], deep: -54, first: ['coal'], count: 40, enough: { blocks: 40, full: ['coal'], anyFull: ['iron', 'gold'] }, label: 'rud dla huty', torches: false }
   })
 })
 
@@ -440,7 +441,7 @@ test('what it lacks it takes from the home\'s chests, never from the smelter\'s'
   assert.strictEqual(total(contents.get('home'), 'bread'), 5)
   assert.deepStrictEqual(opened, ['home', 'home', 'iron', 'fuel'])
   // 24 ores waiting want 3 coal, there are 2: a trip for the least worth one
-  assert.deepStrictEqual(said, [['smelterFilled', [['żelazo', 16], ['węgiel', 2]]], ['smelterTrip', ['8 węgla'], false]])
+  assert.deepStrictEqual(said, [['smelterFilled', [['żelazo', 16], ['węgiel', 2]]], ['smelterTrip', ['16 węgla'], false, false]])
 })
 
 test('no smelter shown, or one in another dimension: it says so', async () => {

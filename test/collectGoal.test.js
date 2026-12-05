@@ -89,3 +89,20 @@ test('shares: coal used up on the way (torches) still counts as dug', () => {
   goal.round()
   assert.deepStrictEqual(task.shares[0], { key: 'coal', got: 5, count: 8 })
 })
+
+test('shares: one that comes first is all it looks for, not deep, until it has it or none is left', () => {
+  const inventory = []
+  const task = { params: { ores: ['coal', 'iron', 'gold'], each: { coal: 2, iron: 2, gold: 2 }, first: ['coal'] } }
+  const goal = collectGoal(botWith(inventory), task, resolveOreGroup(registry, ['coal', 'iron', 'gold']))
+  let round = goal.round()
+  assert.strictEqual(round.deep, false)
+  assert.deepStrictEqual(round.wanted.blockIds, ids(['coal_ore', 'deepslate_coal_ore']))
+  assert.ok(round.extras.blockIds.includes(registry.blocksByName.iron_ore.id), 'iron right beside it is still taken')
+  inventory.push({ name: 'coal', count: 2 })
+  round = goal.round()
+  assert.strictEqual(round.deep, true, 'coal done: down it goes')
+  assert.ok(round.wanted.blockIds.includes(registry.blocksByName.deepslate_gold_ore.id))
+  inventory[0].count = 1 // a fresh round with coal short again, but the coal up there is all dug
+  const again = collectGoal(botWith(inventory), { params: task.params, firstPassed: true }, resolveOreGroup(registry, ['coal', 'iron', 'gold']))
+  assert.strictEqual(again.round().deep, true)
+})
