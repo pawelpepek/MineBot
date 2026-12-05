@@ -1,7 +1,7 @@
-const path = require('path')
 const { appendJson } = require('./jsonLog')
+const { logPath } = require('../paths')
 
-const LOG_PATH = path.join(__dirname, '..', '..', 'logs', 'commands.jsonl')
+const LOG_PATH = logPath('commands.jsonl')
 
 // Appends one JSON line per owner message: what was said and which actions it produced.
 // Seed for the evaluation set (doc/command-tree.md#evaluation); timestamps let split commands be spotted.

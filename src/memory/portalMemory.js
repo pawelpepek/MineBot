@@ -3,8 +3,9 @@ const path = require('path')
 const { Vec3 } = require('vec3')
 const { botDimension } = require('../movement/ownerLocator')
 const { portalJoins } = require('../movement/portals')
+const { dataPath } = require('../paths')
 
-const PORTALS_PATH = path.join(__dirname, '..', '..', 'data', 'portals.json')
+const PORTALS_PATH = dataPath('portals.json')
 const MAX_PAIRS = 32
 const SAME_PORTAL = 4 // an end this close to a remembered one is that portal (a portal is up to 23 wide)
 

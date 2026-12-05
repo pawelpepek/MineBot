@@ -98,3 +98,13 @@ Testing a behavior needs a running server, but starting the other PC for every c
 - A separate world: `level-type=minecraft:flat`, `difficulty=peaceful`, `spawn-monsters=false`; mobs are summoned on demand (`/summon zombie ~5 ~ ~`) so each test is repeatable.
 - Same pinned version and the same `online-mode`, `spawn-protection` and `allow-flight` settings as the main server.
 - Set up with `scripts\setup-server.ps1 -Test`: every player from `config.json` is opped, no firewall rule, `-Xmx2G`.
+
+## In-game tests
+
+`npm run test:game` runs the scenarios in `gametest/` (`*.scenario.js`, `node:test`) against the test server above, so what the unit tests fake — pathfinder, physics, the server opening a chest — is checked for real. The harness (`gametest/harness.js`) starts the server from `server/` with the Java `start.bat` names, on port 25599 and with a world of its own (`gametest-world`, made anew every run), so a test world you play in is left alone. It connects the owner from `config.json` as a second client (in creative, so mobs leave it alone) and the bot as `npm start` makes it, with the rules only (no Basal, no LLM). The bot keeps its places and logs in a temporary folder (`MINEBOT_HOME`, `src/paths.js`), never in `data/` and `logs/`.
+
+Each scenario resets its scene (mobs and items gone, the bot's inventory empty, health and food full, back to following), builds it with console commands (`/fill`, `/setblock`, `/summon`, `/give`, `/place feature`), gives the command on the chat as the owner and waits, with a time limit, for the outcome in the world: what the bot carries or wears, a mob gone, the bot out of the water. Run it before and after bigger changes, not in CI: it needs Java and takes minutes, and no game client or Basal on the bot PC meanwhile (RAM). It needs the test server set up once (`scripts\setup-server.ps1 -Test`).
+
+Scenarios so far (`gametest/basics.scenario.js`): a helmet the owner throws is picked up and worn; an armed bot kills a zombie; logs stored in its chest; trees cut, "stój" in between, and cut again when asked — all passing (Dec 6). Out of a flooded shaft onto a block it put down is a `todo`: run and reported, not failing the run, as it never works yet ([plan.md](plan.md#stage-1--rule-based-bot), stuck recovery). A scenario that shows a bug stays, as a `todo` with the reason, until the bug is fixed.
+
+The console commands a scenario gives are checked: one the server refuses fails the scenario at once. Minecraft 1.21.11 renamed the game rules (`advance_time`, `advance_weather`, `spawn_mobs`, `spawn_monsters`, `immediate_respawn`); the old names were refused without a word, and zombies spawned into the night of the fight scenario.

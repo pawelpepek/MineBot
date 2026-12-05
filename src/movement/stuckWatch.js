@@ -1,8 +1,8 @@
-const path = require('path')
 const { Vec3 } = require('vec3')
 const { surroundings, heldControls } = require('../logging/surroundings')
 const { appendJson } = require('../logging/jsonLog')
 const { shutInWithoutPickaxe, pickaxeUsesLeft } = require('../items/pickaxe')
+const { logPath } = require('../paths')
 
 const CHECK_MS = 1000
 const STALLED_MS = 20000 // a goal, not reached, and not a block further for this long: stalled
@@ -14,7 +14,7 @@ const TOLD_SPOT = 4 // the owner is told once about a spot this size
 const TOLD_FORGET_MS = 10 * 60000
 const PENDING_MS = 30000 // an escape nobody took up in this long is dropped (the behavior moved on)
 const RESETS_SEEN = 3 // this many path resets of one kind while stalled: that is the cause
-const LOG_PATH = path.join(__dirname, '..', '..', 'logs', 'stuck.log')
+const LOG_PATH = logPath('stuck.log')
 
 // One stuck detector for every behavior (step 1 of stuck recovery, doc/plan.md). The door and water
 // handlers catch their own cases within seconds; this catches the rest: pathfinder has a goal it

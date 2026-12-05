@@ -1,8 +1,9 @@
 const fs = require('fs')
 const path = require('path')
 const { Vec3 } = require('vec3')
+const { dataPath } = require('../paths')
 
-const PLACES_PATH = path.join(__dirname, '..', '..', 'data', 'places.json')
+const PLACES_PATH = dataPath('places.json')
 
 // Places the player showed the bot ("tu jest kopalnia"), kept in data/places.json (git-ignored) so
 // they survive a restart: { name: { x, y, z, dimension } }.

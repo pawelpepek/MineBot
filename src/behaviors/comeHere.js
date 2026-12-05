@@ -1,4 +1,3 @@
-const path = require('path')
 const { goals } = require('mineflayer-pathfinder')
 const { appendJson } = require('../logging/jsonLog')
 const { ownerEntity } = require('../world/world')
@@ -7,13 +6,14 @@ const { surroundings } = require('../logging/surroundings')
 const { shutInWithoutPickaxe } = require('../items/pickaxe')
 const { Behavior } = require('./behavior')
 const { climbFirst, needsClimb } = require('../movement/longWalk')
+const { logPath } = require('../paths')
 
 const ARRIVE_DISTANCE = 2
 const NO_PROGRESS_MS = 30000 // not a block closer for this long: it isn't getting there
 const PROGRESS_BLOCKS = 1
 const PATH_NODES_LOGGED = 8
 const CONTROLS = ['forward', 'back', 'left', 'right', 'jump', 'sprint', 'sneak']
-const LOG_PATH = path.join(__dirname, '..', '..', 'logs', 'stuck.log')
+const LOG_PATH = logPath('stuck.log')
 
 // Walks to where the owner stands now, then finishes. If the owner is out of sight,
 // asks the server for their position first.

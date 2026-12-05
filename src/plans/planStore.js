@@ -1,7 +1,8 @@
 const fs = require('fs')
 const path = require('path')
+const { dataPath } = require('../paths')
 
-const PLANS_DIR = path.join(__dirname, '..', '..', 'data', 'plans')
+const PLANS_DIR = dataPath('plans')
 
 // Plans survive restarts (doc/agent.md): one JSON file per plan in data/plans/ (git-ignored, it
 // describes your game), plus the next plan number — numbers never shift or come back, so plan 2

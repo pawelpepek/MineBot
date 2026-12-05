@@ -1,9 +1,8 @@
-const path = require('path')
-
 const { appendJson } = require('../logging/jsonLog')
 const { surroundings, heldControls } = require('../logging/surroundings')
 const { headInWater, openAbove, nearestBank, stepCell, placeAgainst } = require('../world/waterBlocks')
 const { airLevel, breathLeftMs, routeToAir, rockAbove } = require('./airRoute')
+const { logPath } = require('../paths')
 
 const STUCK_MS = 2000 // in water this long without getting anywhere → swim to the shore ourselves
 const ESCAPE_MS = 5000
@@ -11,7 +10,7 @@ const STEP_MS = 5000
 const PROGRESS_BLOCKS = 1
 const LOW_AIR = 8 // of 20 (airLevel): from here on, surfacing beats whatever pathfinder wants
 const AIR_OK = 18
-const LOG_PATH = path.join(__dirname, '..', '..', 'logs', 'stuck.log')
+const LOG_PATH = logPath('stuck.log')
 const LOG_EVERY_MS = 4000
 const REPLAN_MS = 500
 const SWIM_MS_PER_BLOCK = 600 // 2 blocks/s flat out; a route has corners

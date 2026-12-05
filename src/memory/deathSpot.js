@@ -2,8 +2,9 @@ const fs = require('fs')
 const path = require('path')
 const { Vec3 } = require('vec3')
 const { botDimension } = require('../movement/ownerLocator')
+const { dataPath } = require('../paths')
 
-const DEATHS_PATH = path.join(__dirname, '..', '..', 'data', 'deaths.json')
+const DEATHS_PATH = dataPath('deaths.json')
 const MAX_SPOTS = 3
 
 // Where the bot died, so it can go back for what it dropped: { position, dimension, at, lost }.

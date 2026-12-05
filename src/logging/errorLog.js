@@ -1,7 +1,8 @@
 const fs = require('fs')
 const path = require('path')
+const { logPath } = require('../paths')
 
-const LOG_PATH = path.join(__dirname, '..', '..', 'logs', 'errors.log')
+const LOG_PATH = logPath('errors.log')
 
 // Prints an error with its stack and appends it to logs/errors.log (git-ignored).
 function logError (label, err, logPath = LOG_PATH) {
