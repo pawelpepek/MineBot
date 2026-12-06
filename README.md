@@ -80,4 +80,9 @@ Lint with `npm run lint` ([standard](https://standardjs.com/) style), unit tests
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+The MineBot source code is licensed under the MIT License — see [LICENSE](LICENSE).
+
+The optional [Wilga](https://huggingface.co/lion-ai/wilga) text-to-speech model
+is a separate component licensed under CC BY-NC 4.0, so it may only be used for
+non-commercial purposes and requires attribution. See [NOTICE.md](NOTICE.md)
+for the required notices and upstream components.
