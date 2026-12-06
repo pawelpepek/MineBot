@@ -41,6 +41,9 @@ function withTopology (raw, hostname) {
   }
 }
 
+// The reply voices (voice.tts), and Wilga's Polish voices: keep in step with voice/common.py.
+const TTS_ENGINES = ['piper', 'wilga']
+const WILGA_VOICES = ['dorota', 'marta', 'zosia', 'nela', 'tomasz', 'kuba', 'jerzy']
 const DEVICE = /^[^\x00-\x1f]{1,200}$/ // eslint-disable-line no-control-regex
 const MODEL = /^[\w.\-/:]{1,200}$/
 
@@ -52,7 +55,9 @@ const SETTINGS = {
   'voice.vadThreshold': value => typeof value === 'number' && value > 0 && value < 1,
   'voice.headphones': value => typeof value === 'boolean',
   'voice.whisperModel': value => typeof value === 'string' && MODEL.test(value),
+  'voice.tts': value => TTS_ENGINES.includes(value),
   'voice.piperVoice': value => typeof value === 'string' && /^[\w.-]{1,100}$/.test(value),
+  'voice.wilgaVoice': value => WILGA_VOICES.includes(value),
   'decision.basalModel': value => typeof value === 'string' && MODEL.test(value),
   'llm.model': value => typeof value === 'string' && MODEL.test(value)
 }

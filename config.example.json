@@ -33,7 +33,9 @@
     "vadThreshold": 0.0015,
     "whisperModel": "large-v3-turbo",
     "whisperDevice": "auto",
+    "tts": "piper",
     "piperVoice": "pl_PL-gosia-medium",
+    "wilgaVoice": "dorota",
     "inputDevice": null,
     "headphones": false
   },

@@ -95,7 +95,9 @@
         <label class="field"><span>LLM <small>(llm.model)</small></span><input data-model="llm.model" type="text" spellcheck="false"><small class="remote"></small></label>
         <label class="field"><span>Whisper <small>(voice.whisperModel)</small></span><input data-model="voice.whisperModel" type="text" list="whisper-models" spellcheck="false"><small class="remote"></small></label>
         <label class="field"><span>Basal <small>(decision.basalModel)</small></span><input data-model="decision.basalModel" type="text" spellcheck="false"><small class="remote"></small></label>
-        <label class="field"><span>Głos Piper <small>(voice.piperVoice)</small></span><input data-model="voice.piperVoice" type="text" spellcheck="false"><small class="remote"></small></label>
+        <label class="field"><span>Mowa bota <small>(voice.tts)</small></span><select data-model="voice.tts"><option value="piper">Piper</option><option value="wilga">Wilga</option></select><small class="remote"></small></label>
+        <label class="field" data-tts="piper"><span>Głos Piper <small>(voice.piperVoice)</small></span><input data-model="voice.piperVoice" type="text" spellcheck="false"><small class="remote"></small></label>
+        <label class="field" data-tts="wilga"><span>Głos Wilgi <small>(voice.wilgaVoice)</small></span><select data-model="voice.wilgaVoice"><option>dorota</option><option>marta</option><option>zosia</option><option>nela</option><option>tomasz</option><option>kuba</option><option>jerzy</option></select><small class="remote"></small></label>
       </div>
       <datalist id="whisper-models">
         <option value="large-v3-turbo"><option value="large-v3"><option value="medium"><option value="small"><option value="base">

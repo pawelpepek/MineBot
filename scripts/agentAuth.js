@@ -18,7 +18,9 @@ const LOCAL_SETTINGS = [
   ['decision', 'basalModel'],
   ['llm', 'model'],
   ['voice', 'whisperModel'],
-  ['voice', 'piperVoice']
+  ['voice', 'tts'],
+  ['voice', 'piperVoice'],
+  ['voice', 'wilgaVoice']
 ]
 
 // config.json as play.js sends it to an agent: without agent.token and voice.token.

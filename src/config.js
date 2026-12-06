@@ -21,7 +21,9 @@ const DEFAULTS = {
     recognizeOn: 'here', // voice side: 'here' or 'bot' (send audio to the bot's PC, see recognizer_service.py)
     whisperModel: 'large-v3-turbo',
     whisperDevice: 'auto', // 'auto' (GPU if CUDA libraries are installed), 'cuda' or 'cpu'
+    tts: 'piper', // reply voice: 'piper' (piperVoice) or 'wilga' (wilgaVoice: dorota, marta, zosia, nela, tomasz, kuba, jerzy)
     piperVoice: 'pl_PL-gosia-medium',
+    wilgaVoice: 'dorota',
     inputDevice: null,
     headphones: false // voice side: the mic can't hear the bot, so keep listening while it talks
   },

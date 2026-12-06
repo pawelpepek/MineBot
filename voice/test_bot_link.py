@@ -81,6 +81,16 @@ class ClipPathTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 clip_path(key, "text")
 
+    def test_each_voice_has_its_own_clips(self):
+        piper = clip_path("following", "Idę za tobą.")
+        wilga = clip_path("following", "Idę za tobą.", "wilga", "marta")
+        self.assertEqual(piper.parts[-4:-1], ("piper", "pl_PL-gosia-medium", "following"))
+        self.assertEqual(wilga.parts[-4:-1], ("wilga", "marta", "following"))
+        self.assertEqual(piper.name, wilga.name)
+        for engine, voice in (("espeak", "marta"), ("wilga", ".."), ("wilga", "a/b"), ("wilga", "")):
+            with self.assertRaises(ValueError):
+                clip_path("following", "text", engine, voice)
+
 
 if __name__ == "__main__":
     unittest.main()

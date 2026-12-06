@@ -46,6 +46,8 @@ test('changes are checked before they reach config.json', () => {
   assert.throws(() => applyChanges(raw, { 'voice.vadThreshold': 2 }), /vadThreshold/)
   assert.throws(() => applyChanges(raw, { 'llm.model': 'a b; rm' }), /llm.model/)
   assert.throws(() => applyChanges(raw, { 'voice.inputDevice': 'a\nb' }), /inputDevice/)
+  assert.throws(() => applyChanges(raw, { 'voice.tts': 'espeak' }), /voice.tts/)
+  assert.throws(() => applyChanges(raw, { 'voice.wilgaVoice': 'gosia' }), /wilgaVoice/)
 })
 
 test('the settings come with their defaults', () => {
@@ -54,6 +56,16 @@ test('the settings come with their defaults', () => {
   assert.strictEqual(settings['voice.vadThreshold'], 0.0015)
   assert.strictEqual(settings['decision.basalModel'], 'Remek/basal-omni-pico')
   assert.strictEqual(settings['llm.model'], 'bielik')
+  assert.strictEqual(settings['voice.tts'], 'piper')
+  assert.strictEqual(settings['voice.wilgaVoice'], 'dorota')
+})
+
+test('switching the reply voice restarts only the voice service', () => {
+  const before = applyTopology(raw, 'pc2', { token: 't'.repeat(32) })
+  const wilga = applyTopology(applyChanges(raw, { 'voice.tts': 'wilga', 'voice.wilgaVoice': 'tomasz' }), 'pc2', { token: 't'.repeat(32) })
+  const same = service => JSON.stringify(relevantConfig(before, service)) === JSON.stringify(relevantConfig(wilga, service))
+  assert.ok(!same('voice'))
+  assert.ok(same('bot') && same('recognizer'))
 })
 
 test('only settings a service uses mark it for a restart', () => {
