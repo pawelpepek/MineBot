@@ -100,7 +100,9 @@ Settings in `config.json` → `voice`:
 | `vadThreshold` | `0.0015` | minimum loudness that counts as speech; raise it if the bot reacts to noise |
 | `remote`, `botHost`, `token`, `recognizeOn` | `false`, `"127.0.0.1"`, `null`, `"here"` | voice service on another PC — see below |
 | `whisperModel`, `whisperDevice` | `"large-v3-turbo"`, `"auto"` | Whisper model (`small`, `medium`, `large-v3-turbo`, … or a Hugging Face repo id); `npm run play` / `npm run setup` downloads it into `voice/models/whisper/` when it changes. On the CPU use `small`: the large ones are too slow there. `auto` = GPU when the CUDA libraries are installed (`voice/requirements-gpu.txt`), else CPU |
-| `piperVoice`, `port`, `enabled` | | reply voice, link port, voice on/off |
+| `tts` | `"piper"` | the bot's voice: `"piper"` or `"wilga"` (seven Polish voices; non-commercial license — see [voice.md](voice.md#output-text-to-speech)). Also in the panel, under Modele |
+| `piperVoice`, `wilgaVoice` | `"pl_PL-gosia-medium"`, `"dorota"` | the voice of each: a Piper voice name, or one of Wilga's `dorota`, `marta`, `zosia`, `nela`, `tomasz`, `kuba`, `jerzy`. Downloaded on first use |
+| `port`, `enabled` | | link port, voice on/off |
 
 What the voice service heard is shown in your game chat, in gray, only to you (`[głos] chodź za mną`; `(?)` when it wasn't a command).
 

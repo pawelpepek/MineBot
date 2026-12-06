@@ -30,7 +30,7 @@ from websockets.exceptions import ConnectionClosed, InvalidStatus
 
 import push_to_talk
 from bot_link import Refused, bot_link, refusal
-from common import load_piper, load_voice_config, render_clip
+from common import load_speaker, load_voice_config, render_clip
 from segmenter import SpeechSegmenter
 from speech import MIN_SPEECH_S, WHISPER_RATE, to_whisper
 
@@ -51,8 +51,9 @@ class VoiceService:
             print(f"Whisper runs on the {self.recognizer.device.upper()}")
         else:
             print("Speech is recognized on the bot's PC")
-        print(f"Loading Piper voice '{config['piperVoice']}'...")
-        self.piper = load_piper(config["piperVoice"])
+        engine = config["tts"]
+        print(f"Loading the {engine.capitalize()} voice '{config[engine + 'Voice']}' (first run downloads it)...")
+        self.speaker = load_speaker(config)
 
         device = config["inputDevice"]
         info = sd.query_devices(device, "input")
@@ -188,7 +189,7 @@ class VoiceService:
     def speak(self, key, text):
         if self.recording:
             return  # never talk into the microphone
-        data, rate = sf.read(render_clip(self.piper, key, text), dtype="float32")
+        data, rate = sf.read(render_clip(self.speaker, key, text), dtype="float32")
         if not self.config["headphones"]:  # from speakers the mic would hear the bot as a command
             self.mute_until = time.monotonic() + len(data) / rate + ECHO_TAIL_S
         sd.play(data, rate)

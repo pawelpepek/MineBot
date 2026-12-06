@@ -295,6 +295,7 @@ function renderModels () {
     const remote = state.models[key]
     const note = input.parentElement.querySelector('.remote')
     input.readOnly = Boolean(remote)
+    if (input.tagName === 'SELECT') input.disabled = Boolean(remote) // a select has no read-only
     if (remote) {
       input.value = remote.value ?? ''
       input.placeholder = remote.value === null ? 'nieznany (brak połączenia)' : ''
@@ -305,6 +306,9 @@ function renderModels () {
       note.textContent = ''
     }
   }
+  // Only the voice field of the engine that speaks (the value as the PC with the speakers has it).
+  const tts = document.querySelector('[data-model="voice.tts"]').value
+  for (const field of document.querySelectorAll('[data-tts]')) field.hidden = field.dataset.tts !== tts
 }
 
 function wireModels () {
@@ -312,6 +316,7 @@ function wireModels () {
     input.addEventListener('change', () => {
       const value = input.value.trim()
       if (!input.readOnly && value) save({ [input.dataset.model]: value })
+      if (input.dataset.model === 'voice.tts') renderModels()
     })
   }
 }

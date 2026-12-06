@@ -19,7 +19,17 @@ const MAX_LOG = 2000
 // Changing these restarts a running voice service at once: switching the microphone should just work.
 const VOICE_LIVE = ['voice.inputDevice', 'voice.mode', 'voice.pushToTalkKey', 'voice.vadThreshold', 'voice.headphones']
 // Which service's PC decides each model (the agent there uses its own config.json for them).
-const MODEL_SERVICE = { 'llm.model': 'llm', 'decision.basalModel': 'basal', 'voice.whisperModel': 'whisper', 'voice.piperVoice': 'voice' }
+const MODEL_SERVICE = { 'llm.model': 'llm', 'decision.basalModel': 'basal', 'voice.whisperModel': 'whisper', 'voice.tts': 'voice', 'voice.piperVoice': 'voice', 'voice.wilgaVoice': 'voice' }
+
+// An agent's model settings ({ 'voice.tts': 'wilga', ... }) as a config.json would hold them.
+function rawOf (settings) {
+  const raw = {}
+  for (const [key, value] of Object.entries(settings)) {
+    const [section, name] = key.split('.')
+    raw[section] = { ...raw[section], [name]: value }
+  }
+  return raw
+}
 
 function localAddresses () {
   return Object.values(os.networkInterfaces()).flat().map(address => address.address)
@@ -235,7 +245,10 @@ class PanelController {
     for (const [key, role] of Object.entries(MODEL_SERVICE)) {
       const machine = raw.roles[role === 'whisper' ? 'whisper' : role === 'voice' ? 'microphone' : role]
       if (machine && machine !== this.here) {
-        models[key] = { machine: this.machineLabel(machine), value: this.agents.settings(machine)[key] ?? null }
+        // A connected agent leaves out what its config.json doesn't set: that is the default there.
+        const connected = this.agents.status(machine) === 'connected'
+        const value = connected ? settingsOf(rawOf(this.agents.settings(machine)))[key] : null
+        models[key] = { machine: this.machineLabel(machine), value }
       }
     }
     return {
