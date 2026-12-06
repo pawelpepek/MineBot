@@ -86,6 +86,8 @@ function describeTask (task, target) {
     case ACTIONS.SET_CHEST: return 'Zapamiętuję skrzynię.'
     case ACTIONS.SET_SMELTER: return 'Zapamiętuję skrzynię huty.'
     case ACTIONS.SERVE_SMELTER: return params.waitMs ? 'Pilnuję huty, zaraz do niej zajrzę.' : 'Zanoszę rudy i węgiel do huty.'
+    case ACTIONS.SET_ANVIL: return 'Zapamiętuję kowadło.'
+    case ACTIONS.REPAIR_PICKAXE: return 'Naprawiam kilof na kowadle.'
     case ACTIONS.RECOVER_ITEMS: return 'Wracam po swoje rzeczy.'
     case ACTIONS.LOOT_CHESTS: {
       if (task.loot?.returning) return 'Wracam z wyprawy po skarby.'

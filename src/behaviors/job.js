@@ -122,11 +122,12 @@ class ContainerJob extends Job {
   }
 
   // Opens a chest, barrel or furnace (a block, or a minecart with a chest; furnace: a furnace's
-  // window). → the window, kept as `window`. Throws when it doesn't open within `ms`: a chest under
-  // a block never opens. One that opens after all is closed then, not left open behind the bot.
-  async open (container, { furnace = false, ms = OPEN_MS } = {}) {
+  // window; anvil: an anvil's plain window). → the window, kept as `window`. Throws when it doesn't
+  // open within `ms`: a chest under a block never opens. One that opens after all is closed then,
+  // not left open behind the bot.
+  async open (container, { furnace = false, anvil = false, ms = OPEN_MS } = {}) {
     const { bot } = this.ctx
-    const opening = furnace ? bot.openFurnace(container) : bot.openContainer(container)
+    const opening = furnace ? bot.openFurnace(container) : anvil ? bot.openBlock(container) : bot.openContainer(container)
     let timer = null
     const timeout = new Promise((resolve, reject) => {
       timer = setTimeout(() => reject(new Error(`it didn't open within ${ms / 1000} s`)), ms)

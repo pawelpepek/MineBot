@@ -24,6 +24,9 @@ const ACTIONS = Object.freeze({
   // the metal smelter the player built (src/items/smelter.js): showing its chests, and filling them
   SET_SMELTER: 'SET_SMELTER',
   SERVE_SMELTER: 'SERVE_SMELTER',
+  // mending the pickaxe on an anvil the player showed (src/behaviors/repairPickaxe.js); only the rules pick these
+  SET_ANVIL: 'SET_ANVIL',
+  REPAIR_PICKAXE: 'REPAIR_PICKAXE',
   GO_TO: 'GO_TO',
   SHOOT_BOW: 'SHOOT_BOW',
   RECOVER_ITEMS: 'RECOVER_ITEMS',

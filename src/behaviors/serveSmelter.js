@@ -10,6 +10,8 @@ const { RESOURCES } = require('../world/resources')
 const { SLOTS, ORE_SLOTS, ITEMS_PER_COAL, smelterChests, tripFor } = require('../items/smelter')
 const { countItems } = require('../items/inventory')
 const { PICKAXE_RESERVE, hasPickaxe, pickaxeUsesLeft } = require('../items/pickaxe')
+const { pickaxeToRepair } = require('../items/repair')
+const { repairAtAnvil } = require('./repairPickaxe')
 
 const MAX_ORE = 256 // taken from the home's chests in one go: four stacks
 const RECHECK_MS = 120000 // nothing short: it looks again after this (16 ores take a blast furnace 80 s)
@@ -73,6 +75,8 @@ class ServeSmelter extends ContainerJob {
     const dry = this.params.trip && put.length === 0 ? (this.params.dry ?? 0) + 1 : 0
     if (dry >= DRY_TRIPS) return say('smelterNoOre')
     const trip = tripFor({ oreSlots: Object.keys(waiting), waiting, fuel })
+    if (trip) await this.mendPickaxe()
+    if (this.stopped) return
     if (trip && pickaxeWornOut(bot)) {
       // No trip with a pickaxe about to break: Collect would end it at once, empty-handed, and two such
       // trips said "Dwa razy nie znalazłem rud dla huty" and stopped serving (Dec 5). It says why, once,
@@ -90,6 +94,30 @@ class ServeSmelter extends ContainerJob {
     }
     this.followUps = [{ action: ACTIONS.SERVE_SMELTER, params: { waitMs: RECHECK_MS } }]
     if (put.length === 0 && !this.params.waitMs) say('smelterStocked') // once, not every round
+  }
+
+  // Before a trip, a pickaxe half worn is mended on the anvil the player showed ("tu masz kowadło"),
+  // with ingots from the chest under the smelter (Dec 6: "przed pęknięciem ma brać sztabki ze skrzyni
+  // pod hutą i naprawiać kilof, jak wróci oddać rudy"). A repair that can't be done is said only when
+  // the pickaxe is about to break, once: a half-worn one still goes digging, and comes back before
+  // it breaks (Collect's PICKAXE_RESERVE). Waiting for a new pickaxe, it tries again every round: the
+  // smelter makes ingots meanwhile.
+  async mendPickaxe () {
+    const { bot, places, say } = this.ctx
+    if (!places.get('anvil') || !pickaxeToRepair(bot.inventory.items())) return
+    let result
+    try {
+      result = await repairAtAnvil(this)
+    } catch (err) {
+      if (this.stopped) return
+      console.log(`ServeSmelter: mending the pickaxe: ${err.message}`)
+      this.close()
+      result = { key: 'repairFailed', args: [] }
+    }
+    if (this.stopped) return
+    if (result.key === 'pickaxeRepaired') return say(result.key, ...result.args)
+    console.log(`ServeSmelter: the pickaxe not mended (${result.key} ${result.args.join(' ')})`)
+    if (pickaxeWornOut(bot) && !this.params.wornPickaxe) say(result.key, ...result.args)
   }
 
   // Waits by the smelter before looking again; a stop ends it at once.

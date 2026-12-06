@@ -42,6 +42,12 @@ const PATTERNS = [
   // before COLLECT ("zbierz swoje rzeczy") and COME_HERE ("wróć po rzeczy")
   // "swoje rzeczy" alone isn't enough: "daj mi wszystkie swoje rzeczy" is GIVE
   [ACTIONS.RECOVER_ITEMS, /\b(po (swoje |moje )?rzeczy|(zbierz|podnies|wez)\w* (swoje|moje) rzeczy|odzyskaj\w*)\b/],
+  // The anvil (src/behaviors/repairPickaxe.js): "napraw kilof"; "tu masz kowadło", "zapomnij kowadło" —
+  // before REPORT_INVENTORY and GIVE ("masz"). Mending comes first: "napraw kilof na kowadle".
+  [ACTIONS.REPAIR_PICKAXE, /\b(napraw|naprawiaj|zreperuj|odnow)\w*\b.*\bkilof\w*\b|\bkilof\w*\b.*\bnapraw\w*\b/],
+  [ACTIONS.SET_ANVIL, forgets('\\bkowadl\\w*\\b'), { clear: true }],
+  [ACTIONS.SET_ANVIL, /\b(tu|tutaj|oto|ustaw\w*|zapamietaj)\b.*\bkowadl\w*\b|\bto (jest )?(twoje |moje )?kowadl\w*\b|\bkowadl\w*\b.*\b(tu|tutaj)\b/,
+    normalized => QUESTION.test(normalized) ? null : {}],
   // The metal smelter (src/items/smelter.js): "to skrzynia na żelazo", "zapomnij skrzynię na węgiel",
   // "zapomnij hutę"; "obsługuj hutę", "zanieś rudy do huty" — before SET_CHEST and STORE, whose
   // words these have too.

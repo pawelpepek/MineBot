@@ -8,9 +8,10 @@ const TIMEOUT_MS = 1500
 // What the rules decide without asking Basal: "stój" must never wait for a model, and the plan
 // commands aren't among Basal's options ("zrób żelazny kilof" would be its CRAFT, without the plan),
 // nor is the recipe question ("jak zrobić kompostownik?" would be its CRAFT too), nor the smelter
-// ("to skrzynia na żelazo" would be its SET_CHEST: everything the bot brings home would go into a furnace).
+// ("to skrzynia na żelazo" would be its SET_CHEST: everything the bot brings home would go into a furnace),
+// nor the anvil ("tu masz kowadło", "napraw kilof": not measured with Basal).
 const RULES_FIRST = new Set([ACTIONS.STOP, ACTIONS.PLAN, ACTIONS.RESUME_PLAN, ACTIONS.LIST_PLANS, ACTIONS.DROP_PLAN, ACTIONS.RECIPE,
-  ACTIONS.SET_SMELTER, ACTIONS.SERVE_SMELTER])
+  ACTIONS.SET_SMELTER, ACTIONS.SERVE_SMELTER, ACTIONS.SET_ANVIL, ACTIONS.REPAIR_PICKAXE])
 
 // Decision interface backed by Basal (basal-serve, /v1/systemone): one question over all actions,
 // look-alike ones grouped and resolved by a second question (basalOptions.js).

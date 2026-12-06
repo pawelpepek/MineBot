@@ -172,6 +172,19 @@ module.exports = {
       ? `. ${coalFirst ? 'Najpierw węgiel tu na górze, potem schodzę' : 'Schodzę'} na poziom diamentów i złota i biorę rudy, które są najbliżej.`
       : ', a po drodze inne rudy.') +
     ' Potem wrócę ją obsłużyć.',
+  // the anvil (src/behaviors/repairPickaxe.js)
+  anvilSet: 'Dobrze, zapamiętałem kowadło. Będę na nim naprawiał kilof sztabkami ze skrzyni pod hutą.',
+  anvilForgotten: 'Zapomniałem kowadło.',
+  noAnvilNearYou: 'Nie widzę kowadła przy tobie.',
+  noAnvil: 'Nie wiem, gdzie jest kowadło. Stań przy nim i powiedz: tu masz kowadło.',
+  anvilElsewhere: 'Kowadło jest w innym wymiarze.',
+  anvilGone: 'Nie ma już kowadła. Pokaż mi nowe: tu masz kowadło.',
+  pickaxeFine: 'Nie mam kilofa do naprawy: żelazny i złoty naprawiam, gdy są zużyte.',
+  pickaxeRepaired: (units, uses) => `Naprawiłem kilof na kowadle, ${units} ${polishPlural(units, ['sztabka', 'sztabki', 'sztabek'])}. Wytrzyma jeszcze ${uses} ${polishPlural(uses, ['użycie', 'użycia', 'użyć'])}.`,
+  repairNoIngots: what => `Nie mam ${what} do naprawy kilofu, w skrzyni pod hutą też ich nie ma.`,
+  repairNoLevels: (has, needs) => `Mam za mało doświadczenia na naprawę kilofu: ${has} ${polishPlural(has, ['poziom', 'poziomy', 'poziomów'])}, a trzeba ${needs}.`,
+  repairTooExpensive: 'Ten kilof był już naprawiany tyle razy, że kowadło go nie przyjmie. Potrzebuję nowego.',
+  repairFailed: 'Nie udało mi się naprawić kilofu na kowadle.',
   smelterCantOpen: what => `Nie mogę otworzyć skrzyni huty na ${what}.`,
   smelterFailed: 'Nie udało się obsłużyć huty.',
   whatToSmelt: 'Co mam przetopić? Na przykład: przetop żelazo.',
