@@ -2,7 +2,7 @@
 
 A local, voice-controlled companion bot for Minecraft Java Edition, taking commands in Polish. The bot joins a server as a separate player: it follows and defends the player, mines, crafts, smelts and farms, goes on chest-hunting trips and answers by voice. All AI models run locally — no cloud, no API costs.
 
-**Website (Polish and English): [pawelpepek.github.io/MineBot](https://pawelpepek.github.io/MineBot/)** · 45-second video of a game: [youtu.be/UQ50rCFQ_xI](https://youtu.be/UQ50rCFQ_xI)
+**Website (Polish and English): [pawelpepek.github.io/MineBot](https://pawelpepek.github.io/MineBot/)** · one-minute video of a game: [youtu.be/_YBvlCPRDdg](https://youtu.be/_YBvlCPRDdg)
 
 > Status: stages 1–2 done (a rule-based companion controlled by chat or voice, answering by voice); stages 3–4 in progress — Basal understands commands, a local LLM answers what they miss and writes simple plans, and Basal's decisions in fights are only logged so far. Progress: [doc/plan.md](doc/plan.md).
 
@@ -33,7 +33,7 @@ Microphone ──▶ Whisper (STT) ──▶ command text
                                      ▼
                            Minecraft Java server (LAN)
 
-                  Replies: Piper TTS (cached clips) + game chat
+                  Replies: Piper or Wilga TTS (cached clips) + game chat
 ```
 
 **The model decides, the code executes.** Models only pick from a closed list of actions; Mineflayer carries them out. Critical reactions (`stop`, low health) never wait for a model. The parts usually run on two PCs on the home network — the player's (game, server, microphone) and the bot's (bot and models on the GPU) — or all on one.
@@ -43,7 +43,7 @@ Microphone ──▶ Whisper (STT) ──▶ command text
 | Bot | game connection, task queue, behaviors | Node.js, [Mineflayer](https://github.com/PrismarineJS/mineflayer), `mineflayer-pathfinder`, `mineflayer-pvp`, `mineflayer-collectblock` |
 | Decisions | command classification | [basal-omni-pico](https://huggingface.co/Remek/basal-omni-pico) (0.8B, PL/EN) via `basal-serve` |
 | Speech in | voice → text | Whisper (`faster-whisper`, `large-v3-turbo`, GPU) |
-| Speech out | bot replies | Piper TTS |
+| Speech out | bot replies | Piper TTS, or [Wilga](https://huggingface.co/lion-ai/wilga) (switched in the panel) |
 | LLM | what Basal and the rules missed, answers, jokes, plans | Bielik 11B Q4 in [Ollama](https://ollama.com), local only |
 
 ## Getting started

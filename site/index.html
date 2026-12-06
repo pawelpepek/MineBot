@@ -77,9 +77,9 @@
 <section id="video">
   <div class="wrap">
     <h2>Zobacz, jak gra</h2>
-    <p class="section-lead">45 sekund z prawdziwej gry, bez montowanych dialogów: wszystkie polecenia są mówione do mikrofonu, a bot odpowiada głosem. Zbiera rzucone rzeczy, kosi i sieje pszenicę, prowadzi z kopalni do domu, broni przed zombie i odpowiada na pytanie modelem językowym.</p>
-    <div class="video"><iframe src="https://www.youtube-nocookie.com/embed/UQ50rCFQ_xI" title="MineBot: 45 sekund z gry" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>
-    <p class="muted" style="margin-top: 16px">Film na YouTube: <a href="https://youtu.be/UQ50rCFQ_xI">youtu.be/UQ50rCFQ_xI</a></p>
+    <p class="section-lead">Minuta z prawdziwej gry: każde polecenie padło do mikrofonu, a bot naprawdę je wykonał. Nagrywarka zapisała tylko dźwięki gry, więc głosy w filmie powstały na nowo w Wildze: gracz mówi głosem „tomasz”, bot głosem „kuba”, a słowa są te same co na czacie. Bot przedstawia się (odpowiedź modelu językowego), łapie rzucone rzeczy, na prośbę kosi i sieje pszenicę, oddaje zbiory, prowadzi z kopalni do domu i broni przed zombie.</p>
+    <div class="video"><iframe src="https://www.youtube-nocookie.com/embed/_YBvlCPRDdg" title="MineBot: minuta z gry" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>
+    <p class="muted" style="margin-top: 16px">Film na YouTube: <a href="https://youtu.be/_YBvlCPRDdg">youtu.be/_YBvlCPRDdg</a></p>
   </div>
 </section>
 
@@ -209,7 +209,7 @@
     <figure class="shot">
       <a class="zoom" href="img/panel-light.webp"><picture>
         <source srcset="img/panel-dark.webp" media="(prefers-color-scheme: dark)">
-        <img src="img/panel-light.webp" alt="Panel MineBota: lista usług z komputerem i stanem każdej, ustawienia mikrofonu, modele, wykresy GPU obu komputerów i logi z gry: bot obsługuje hutę, zasłania się tarczą przed creeperem i odpowiada na „Co robisz?”." width="1280" height="1424" loading="lazy">
+        <img src="img/panel-light.webp" alt="Panel MineBota: lista usług z komputerem i stanem każdej, ustawienia mikrofonu, modele z głosem bota (Wilga, „kuba”), wykresy GPU obu komputerów i logi z gry: bot obsługuje hutę, zasłania się tarczą przed creeperem i odpowiada na „Co robisz?”." width="1280" height="1424" loading="lazy">
       </picture></a>
       <figcaption>Najedź myszą, żeby powiększyć, albo kliknij, żeby otworzyć cały zrzut. Zrzut z gry: bot kopie rudy dla huty, a w logach widać, co usłyszał i co odpowiedział. Panel to zwykła strona HTML w oknie Edge, bez Electrona.</figcaption>
     </figure>
@@ -232,7 +232,7 @@
         <text class="t-sub" x="30" y="62">tu grasz · GTX 1060 6 GB</text>
         <rect class="node" x="30" y="90" width="320" height="78" rx="10"/>
         <text class="t-node" x="48" y="122">Usługa głosu</text>
-        <text class="t-sub" x="48" y="146">mikrofon · głośniki · Piper (mowa)</text>
+        <text class="t-sub" x="48" y="146">mikrofon · głośniki · Piper lub Wilga</text>
         <rect class="node" x="30" y="200" width="320" height="70" rx="10"/>
         <text class="t-node" x="48" y="230">Klient Minecraft</text>
         <text class="t-sub" x="48" y="252">zwykła gra, bez modów</text>
@@ -333,9 +333,9 @@
       </div>
       <div class="card tech">
         <span class="role">Głos</span>
-        <h3><a href="https://github.com/rhasspy/piper">Piper</a></h3>
-        <p>Lokalna synteza mowy z polskim głosem. Stałe odpowiedzi są nagrane z góry, nowe powstają przy pierwszym użyciu.</p>
-        <span class="fact">szybciej niż w czasie rzeczywistym</span>
+        <h3><span><a href="https://github.com/rhasspy/piper">Piper</a> i <a href="https://huggingface.co/lion-ai/wilga">Wilga</a></span></h3>
+        <p>Lokalna synteza mowy po polsku. Piper jest domyślny; Wilga ma siedem głosów i sama odmienia liczby i skróty („12 kg” czyta „dwanaście kilogramów”). Głos przełącza się w panelu. Stałe odpowiedzi są nagrane z góry, nowe powstają przy pierwszym użyciu.</p>
+        <span class="fact">szybciej niż w czasie rzeczywistym · Wilga: CC BY-NC 4.0</span>
       </div>
       <div class="card tech">
         <span class="role">Uruchamianie</span>

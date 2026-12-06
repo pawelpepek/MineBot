@@ -77,9 +77,9 @@
 <section id="video">
   <div class="wrap">
     <h2>See it play</h2>
-    <p class="section-lead">45 seconds of a real game, no staged dialogue: every command is spoken into the microphone and the bot answers by voice, in Polish. It catches items thrown to it, harvests and replants wheat, leads the way home from the mine, fights off a zombie, and answers a question with the language model.</p>
-    <div class="video"><iframe src="https://www.youtube-nocookie.com/embed/UQ50rCFQ_xI" title="MineBot: 45 seconds of play" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>
-    <p class="muted" style="margin-top: 16px">On YouTube: <a href="https://youtu.be/UQ50rCFQ_xI">youtu.be/UQ50rCFQ_xI</a></p>
+    <p class="section-lead">A minute of a real game: every command was spoken into the microphone and the bot really carried it out. The recorder kept only the game's sound, so the voices in the video were made again with Wilga: the player speaks as “tomasz”, the bot as “kuba”, with the same words as in the chat (Polish). The bot introduces itself (an answer from the language model), catches items thrown to it, harvests and replants wheat when asked, hands over the harvest, leads the way home from the mine, and fights off a zombie.</p>
+    <div class="video"><iframe src="https://www.youtube-nocookie.com/embed/_YBvlCPRDdg" title="MineBot: a minute of play" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>
+    <p class="muted" style="margin-top: 16px">On YouTube: <a href="https://youtu.be/_YBvlCPRDdg">youtu.be/_YBvlCPRDdg</a></p>
   </div>
 </section>
 
@@ -209,7 +209,7 @@
     <figure class="shot">
       <a class="zoom" href="../img/panel-light.webp"><picture>
         <source srcset="../img/panel-dark.webp" media="(prefers-color-scheme: dark)">
-        <img src="../img/panel-light.webp" alt="The MineBot panel (in Polish): the services with the PC and state of each, microphone settings, the models, GPU charts for both PCs, and the logs of a game: the bot runs the smelter, raises its shield at a creeper and answers "Co robisz?" (what are you doing?)." width="1280" height="1424" loading="lazy">
+        <img src="../img/panel-light.webp" alt="The MineBot panel (in Polish): the services with the PC and state of each, microphone settings, the models with the bot's voice (Wilga, “kuba”), GPU charts for both PCs, and the logs of a game: the bot runs the smelter, raises its shield at a creeper and answers "Co robisz?" (what are you doing?)." width="1280" height="1424" loading="lazy">
       </picture></a>
       <figcaption>Hover to magnify, or click to open the whole screenshot. The panel is a plain HTML page in an Edge window, no Electron; its labels are in Polish. Taken during a game: the bot is digging ore for the smelter, and the logs show what it heard and what it said.</figcaption>
     </figure>
@@ -232,7 +232,7 @@
         <text class="t-sub" x="30" y="62">where you play · GTX 1060 6 GB</text>
         <rect class="node" x="30" y="90" width="320" height="78" rx="10"/>
         <text class="t-node" x="48" y="122">Voice service</text>
-        <text class="t-sub" x="48" y="146">microphone · speakers · Piper (speech)</text>
+        <text class="t-sub" x="48" y="146">microphone · speakers · Piper or Wilga</text>
         <rect class="node" x="30" y="200" width="320" height="70" rx="10"/>
         <text class="t-node" x="48" y="230">Minecraft client</text>
         <text class="t-sub" x="48" y="252">the plain game, no mods</text>
@@ -333,9 +333,9 @@
       </div>
       <div class="card tech">
         <span class="role">Voice</span>
-        <h3><a href="https://github.com/rhasspy/piper">Piper</a></h3>
-        <p>Local text-to-speech with a Polish voice. Fixed replies are rendered ahead, new ones on first use.</p>
-        <span class="fact">faster than real time</span>
+        <h3><span><a href="https://github.com/rhasspy/piper">Piper</a> and <a href="https://huggingface.co/lion-ai/wilga">Wilga</a></span></h3>
+        <p>Local Polish text-to-speech. Piper is the default; Wilga has seven voices and inflects numbers and abbreviations itself (“12 kg” is read as “twelve kilograms”). The voice is switched in the panel. Fixed replies are rendered ahead, new ones on first use.</p>
+        <span class="fact">faster than real time · Wilga: CC BY-NC 4.0</span>
       </div>
       <div class="card tech">
         <span class="role">Launching</span>
